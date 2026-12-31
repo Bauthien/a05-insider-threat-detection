@@ -36,6 +36,7 @@ APK nằm ở `build/app/outputs/flutter-apk/app-release.apk`. Bản này ký b�
 - `lib/api_client.dart`: gọi API, xử lý lỗi
 - `lib/app_state.dart`: phiên đăng nhập, đồng bộ mỗi 5 giây
 - `lib/models.dart`: dữ liệu và quyền do server trả về
-- `lib/screens/`: Login, Home, Cases, Case Review, Replay, Profile
+- `lib/screens/`: Login, Home, Cases, Case Review, Behavior, Replay, Audit trail, Profile
+- `lib/charts.dart`: đồng hồ điểm và biểu đồ
 
 App cho phép HTTP không mã hóa vì backend demo chạy trong mạng LAN.

@@ -126,6 +126,18 @@ class AppState extends ChangeNotifier {
 
   Future<CaseDetail> loadCase(String id) => _guard(() => api.caseDetail(id));
 
+  Future<UserBehavior> loadBehavior(String userId, int window) =>
+      _guard(() => api.behavior(userId, window));
+
+  Future<AuditTrail> loadAudit() => _guard(api.audit);
+
+  /// Starts a new run for everyone; the server issues the next run ID.
+  Future<void> startReplay(String scenario) async {
+    final window = overview!.state.windowDays;
+    await _guard(() => api.startReplay(scenario, window));
+    await refresh();
+  }
+
   Future<Overview> preview(int threshold, int window) =>
       _guard(() => api.overview(threshold: threshold, window: window));
 

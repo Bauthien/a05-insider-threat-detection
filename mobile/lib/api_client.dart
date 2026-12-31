@@ -72,6 +72,28 @@ class ApiClient {
     await _send('GET', '/api/cases/${Uri.encodeComponent(id)}'),
   );
 
+  Future<UserBehavior> behavior(String userId, int window) async =>
+      UserBehavior.fromJson(
+        await _send(
+          'GET',
+          '/api/timeline/${Uri.encodeComponent(userId)}',
+          query: {'window': '$window'},
+        ),
+      );
+
+  Future<AuditTrail> audit() async =>
+      AuditTrail.fromJson(await _send('GET', '/api/audit'));
+
+  Future<void> startReplay(String scenario, int windowDays) => _send(
+    'POST',
+    '/api/replay/start',
+    body: {
+      'scenario': scenario,
+      'window_days': windowDays,
+      'platform': 'Mobile',
+    },
+  );
+
   Future<void> decide(String id, String action, String note) => _send(
     'POST',
     '/api/cases/${Uri.encodeComponent(id)}/decision',

@@ -5,7 +5,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../widgets.dart';
 
-/// What-if policy: preview a threshold and time window, then apply it for
+/// Start a new run, or preview a threshold and time window, then apply it for
 /// everyone (Web included).
 class ReplayTab extends StatefulWidget {
   const ReplayTab({super.key, required this.state});
@@ -21,7 +21,8 @@ class _ReplayTabState extends State<ReplayTab> {
   int? _threshold, _window;
   Overview? _preview;
   String? _error;
-  bool _applying = false;
+  bool _applying = false, _running = false;
+  String? _scenario, _runError;
   int _previewSeq = 0;
 
   void _reset() {
@@ -62,14 +63,76 @@ class _ReplayTabState extends State<ReplayTab> {
       await widget.state.applyPolicy(threshold, window);
       if (!mounted) return;
       setState(_reset);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Applied on Web and Mobile.')),
-      );
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _applying = false);
     }
+  }
+
+  Future<void> _run(SystemInfo current, String scenario) async {
+    if (scenario != current.scenario) {
+      final ok = await confirm(
+        context,
+        title: 'Switch scenario?',
+        message:
+            'Everyone on Web and Mobile will see the new scenario, and its '
+            'cases are loaded again from the start.',
+        action: 'Switch and run',
+      );
+      if (!ok || !mounted) return;
+    }
+    setState(() {
+      _running = true;
+      _runError = null;
+    });
+    try {
+      await widget.state.startReplay(scenario);
+      if (mounted) setState(() => _scenario = null);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _runError = e.message);
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  Widget _liveReplay(Overview o) {
+    final scenario = _scenario ?? o.state.scenario;
+    return Section(
+      title: 'Live replay',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RadioGroup<String>(
+            groupValue: scenario,
+            onChanged: (v) => setState(() => _scenario = v),
+            child: Column(
+              children: [
+                for (final (id, name, detail) in const [
+                  ('scenario_a', 'Scenario A', 'Normal baseline'),
+                  ('scenario_b1', 'Scenario B1', 'CERT insider pattern'),
+                ])
+                  RadioListTile<String>(
+                    key: Key(id),
+                    value: id,
+                    enabled: !_running,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(name),
+                    subtitle: Text(detail),
+                  ),
+              ],
+            ),
+          ),
+          if (_runError != null)
+            Notice(_runError!, icon: Icons.error_outline, isError: true),
+          FilledButton.icon(
+            icon: const Icon(Icons.play_arrow),
+            onPressed: _running ? null : () => _run(o.state, scenario),
+            label: Text(_running ? 'Running…' : 'Run replay'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -96,9 +159,10 @@ class _ReplayTabState extends State<ReplayTab> {
             ],
           ),
         ),
+        if (overview.permissions.canRunReplay) _liveReplay(overview),
         if (!overview.permissions.canChangePolicy)
           const Notice(
-            'Read-only access. Your role cannot change the alert policy.',
+            'Read-only access. Your role cannot run a replay or change the alert policy.',
             icon: Icons.lock_outline,
           ),
         Section(
@@ -137,21 +201,14 @@ class _ReplayTabState extends State<ReplayTab> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<int>(
-                  segments: [
-                    for (final d in const [1, 5, 7])
-                      ButtonSegment(value: d, label: Text(windowLabel(d))),
-                  ],
-                  selected: {window},
-                  onSelectionChanged: canEdit
-                      ? (s) {
-                          _window = s.first;
-                          _loadPreview();
-                        }
-                      : null,
-                ),
+              WindowPicker(
+                value: window,
+                onChanged: canEdit
+                    ? (w) {
+                        _window = w;
+                        _loadPreview();
+                      }
+                    : null,
               ),
             ],
           ),

@@ -5,11 +5,12 @@ import '../app_state.dart';
 import '../widgets.dart';
 
 /// Public demo accounts seeded by the backend (also listed on the Web login).
-const _demoAccounts = {
-  'Analyst': ('analyst', 'Analyst@123'),
-  'Manager': ('manager', 'Manager@123'),
-  'Viewer': ('viewer', 'Viewer@123'),
-};
+const _demoAccounts = [
+  ('Analyst', 'Reviews cases', 'analyst', 'Analyst@123'),
+  ('Manager', 'Reviews and closes cases', 'manager', 'Manager@123'),
+  ('Admin', 'Runs the demo, no case decisions', 'admin', '123'),
+  ('Viewer', 'Sees anonymized data only', 'viewer', 'Viewer@123'),
+];
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.state});
@@ -121,22 +122,34 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Text(_busy ? 'Signing in…' : 'Sign in'),
           ),
           const SizedBox(height: 28),
-          const Text('Fill in a demo account', style: TextStyle(color: kMuted)),
+          const Text(
+            'Or sign in with a demo account',
+            style: TextStyle(color: kMuted),
+          ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final MapEntry(key: label, value: account)
-                  in _demoAccounts.entries)
-                ActionChip(
-                  label: Text(label),
-                  onPressed: () => setState(() {
-                    _username.text = account.$1;
-                    _password.text = account.$2;
-                    _error = null;
-                  }),
-                ),
-            ],
+          Material(
+            color: Colors.white,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: kLine),
+            ),
+            child: Column(
+              children: [
+                for (final (role, detail, username, password) in _demoAccounts)
+                  ListTile(
+                    enabled: !_busy,
+                    title: Text(role),
+                    subtitle: Text(detail),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      _username.text = username;
+                      _password.text = password;
+                      _submit();
+                    },
+                  ),
+              ],
+            ),
           ),
         ],
       ),

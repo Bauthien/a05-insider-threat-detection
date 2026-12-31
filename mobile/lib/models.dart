@@ -16,6 +16,7 @@ class Permissions {
   bool get canDecide => _can('can_decide_review_monitor');
   bool get canCloseCase => _can('can_close_case');
   bool get canChangePolicy => _can('can_drag_threshold');
+  bool get canRunReplay => _can('can_run_replay');
   bool get canViewLogs => _can('can_view_log_metadata');
   bool get canViewHistory => _can('can_view_audit');
 
@@ -46,11 +47,12 @@ class SystemInfo {
   SystemInfo.fromJson(Json j)
     : runId = _str(j['current_run_id']),
       modelVersion = _str(j['model_version']),
+      scenario = _str(j['active_scenario']),
       scenarioLabel = _str(j['scenario_label']),
       threshold = _int(j['threshold']),
       windowDays = _int(j['window_days']);
 
-  final String runId, modelVersion, scenarioLabel;
+  final String runId, modelVersion, scenario, scenarioLabel;
   final int threshold, windowDays;
 }
 
@@ -89,12 +91,22 @@ class Overview {
       high = _int(j['kpi']['high_count']),
       medium = _int(j['kpi']['medium_count']),
       low = _int(j['kpi']['low_count']),
+      trend = _list(j['trend']).map(TrendPoint.fromJson).toList(),
       events = _list(j['events']).map(RiskEvent.fromJson).toList();
 
   final SystemInfo state;
   final Permissions permissions;
   final int alerts, openCases, high, medium, low;
+  final List<TrendPoint> trend;
   final List<RiskEvent> events;
+}
+
+class TrendPoint {
+  TrendPoint.fromJson(Json j)
+    : label = _str(j['label']),
+      deviations = _int(j['deviations']);
+  final String label;
+  final int deviations;
 }
 
 class TimelinePoint {
@@ -107,26 +119,31 @@ class TimelinePoint {
 class RelatedLog {
   RelatedLog.fromJson(Json j)
     : time = _str(j['display_time']),
+      logType = _str(j['log_type']),
       type = _str(j['activity_subtype']),
       severity = _str(j['severity']),
       device = _str(j['device_code']),
       resource = _str(j['resource_target']),
-      summary = _str(j['summary']),
+      // The case and timeline endpoints name this field differently.
+      summary = _str(j['summary'] ?? j['action_summary']),
       outsideGeofence = j['is_outside_geofence'] == true;
-  final String time, type, severity, device, resource, summary;
+  final String time, logType, type, severity, device, resource, summary;
   final bool outsideGeofence;
 }
 
 class HistoryEntry {
   HistoryEntry.fromJson(Json j)
     : timestamp = _str(j['timestamp']),
+      eventId = _str(j['event_id']),
+      userId = _str(j['user_id']),
       reviewer = _str(j['reviewer']),
       action = _str(j['action']),
       note = _str(j['reason_note']),
       platform = _str(j['platform']),
       runId = _str(j['run_id']),
       modelVersion = _str(j['model_version']);
-  final String timestamp, reviewer, action, note, platform, runId, modelVersion;
+  final String timestamp, eventId, userId, reviewer, action, note, platform;
+  final String runId, modelVersion;
 }
 
 class CaseDetail {
@@ -140,4 +157,46 @@ class CaseDetail {
   final Permissions permissions;
   final List<RelatedLog> logs;
   final List<HistoryEntry> history;
+}
+
+/// Activity in one channel: this user's normal level against now.
+class ChannelComparison {
+  ChannelComparison.fromJson(Json j)
+    : channel = _str(j['channel']),
+      baseline = _int(j['baseline']),
+      current = _int(j['current']),
+      deltaPct = _int(j['delta_pct']);
+  final String channel;
+  final int baseline, current, deltaPct;
+}
+
+class UserBehavior {
+  UserBehavior.fromJson(Json j)
+    : userId = _str(j['user_id']),
+      department = _str(j['department']),
+      jobRole = _str(j['job_role']),
+      summary = _str(j['context_summary']),
+      restricted = j['timeline_restricted'] != false,
+      channels = _list(j['comparison'])
+          .map(ChannelComparison.fromJson)
+          .toList(),
+      logs = _list(j['timeline_events']).map(RelatedLog.fromJson).toList();
+
+  final String userId, department, jobRole, summary;
+  final bool restricted;
+  final List<ChannelComparison> channels;
+  final List<RelatedLog> logs;
+}
+
+class AuditTrail {
+  AuditTrail.fromJson(Json j)
+    : ownOnly = j['scoped_own_only'] == true,
+      total = _int(j['summary']['total_records']),
+      web = _int(j['summary']['web_count']),
+      mobile = _int(j['summary']['mobile_count']),
+      entries = _list(j['entries']).map(HistoryEntry.fromJson).toList();
+
+  final bool ownOnly;
+  final int total, web, mobile;
+  final List<HistoryEntry> entries;
 }

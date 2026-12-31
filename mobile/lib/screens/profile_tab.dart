@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../widgets.dart';
+import 'audit_screen.dart';
 
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key, required this.state});
@@ -34,6 +35,11 @@ class ProfileTab extends StatelessWidget {
           child: Column(
             children: [
               InfoRow('Case decisions', p.canDecide ? 'Allowed' : 'Read-only'),
+              InfoRow(
+                'Close cases',
+                p.canCloseCase ? 'Allowed' : 'Not allowed',
+              ),
+              InfoRow('Run replay', p.canRunReplay ? 'Allowed' : 'Not allowed'),
               InfoRow('Activity logs', p.canViewLogs ? 'Visible' : 'Hidden'),
               InfoRow(
                 'Alert policy',
@@ -57,6 +63,18 @@ class ProfileTab extends StatelessWidget {
             ],
           ),
         ),
+        if (p.canViewHistory) ...[
+          FilledButton.icon(
+            icon: const Icon(Icons.fact_check_outlined),
+            label: const Text('Open audit trail'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AuditScreen(state: state),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         OutlinedButton(onPressed: state.logout, child: const Text('Sign out')),
       ],
     );
