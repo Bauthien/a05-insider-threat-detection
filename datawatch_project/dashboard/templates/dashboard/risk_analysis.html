@@ -1,0 +1,162 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<!-- 4-Tier Risk Scale Reference & Ethical Notice -->
+<section class="bg-white rounded-xl border border-[#E2E8F0] p-4 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+  <div class="flex flex-wrap items-center gap-3 text-xs">
+    <span class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">0–29: Low / Thấp</span>
+    <span class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold">30–49: Medium / Trung bình</span>
+    <span class="px-3 py-1.5 rounded-lg bg-orange-50 text-orange-800 border border-orange-200 font-semibold">50–74: High / Cao</span>
+    <span class="px-3 py-1.5 rounded-lg bg-red-50 text-red-800 border border-red-200 font-semibold">75–100: Critical / Nghiêm trọng</span>
+  </div>
+  <p class="text-xs italic text-slate-500 font-medium">
+    Note: Risk scores highlight accounts requiring human verification; they do not conclude data leakage (Illustrative score; not a verdict).
+  </p>
+</section>
+
+<!-- Charts Row: Department Risk Distribution + Risk Trend Over Time + Top 10 Highest-Risk Accounts -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+  <!-- Department Risk Distribution -->
+  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <h2 id="ra-dept-title" class="text-sm font-bold text-[#1E293B] mb-3">Risk Distribution by Department</h2>
+    <div id="ra-dept-bars" class="space-y-3"></div>
+  </div>
+
+  <!-- Risk Trend Over Time -->
+  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <h2 id="ra-trend-title" class="text-sm font-bold text-[#1E293B] mb-3">Average Risk Score Trend</h2>
+    <div class="h-52">
+      <svg id="ra-trend-svg" class="w-full h-full" viewBox="0 0 380 190"></svg>
+    </div>
+  </div>
+
+  <!-- Top 10 Accounts -->
+  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <h2 id="ra-top10-title" class="text-sm font-bold text-[#1E293B] mb-3">Top 10 Highest-Risk Accounts</h2>
+    <div id="ra-top10-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+  </div>
+</section>
+
+<!-- Full Risk Ranking Table with Cause Explanation -->
+<section class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
+  <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+    <h2 id="ra-table-title" class="text-base font-bold text-[#1E293B]">Account Risk Ranking &amp; Cause Analysis</h2>
+    <span class="text-xs text-slate-400">Sorted by anomaly score descending</span>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs text-left">
+      <thead class="font-semibold uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+        <tr>
+          <th class="py-3 px-4">#</th>
+          <th class="py-3 px-4" data-i18n="common.user_id">User ID</th>
+          <th class="py-3 px-4" data-i18n="common.department">Department</th>
+          <th class="py-3 px-4 text-center">Anomalies</th>
+          <th class="py-3 px-4" data-i18n="common.score">Risk Score</th>
+          <th class="py-3 px-4" data-i18n="common.severity">Risk Tier</th>
+          <th class="py-3 px-4">Latest Suspicious Activity &amp; Explanation</th>
+          <th class="py-3 px-4 text-right" data-i18n="common.action">Action</th>
+        </tr>
+      </thead>
+      <tbody id="ra-ranking-tbody" class="divide-y divide-slate-100"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let cachedRisk = null;
+
+  function renderRiskAnalysis(d) {
+    cachedRisk = d;
+    const vi = DataWatch.getLang() === 'vi';
+    document.getElementById('ra-dept-title').textContent = vi ? 'Phân bố rủi ro theo phòng ban' : 'Risk Distribution by Department';
+    document.getElementById('ra-trend-title').textContent = vi ? 'Xu hướng điểm rủi ro theo thời gian' : 'Average Risk Score Trend';
+    document.getElementById('ra-top10-title').textContent = vi ? 'Top 10 tài khoản rủi ro cao nhất' : 'Top 10 Highest-Risk Accounts';
+    document.getElementById('ra-table-title').textContent = vi ? 'Bảng xếp hạng rủi ro & Giải thích nguyên nhân' : 'Account Risk Ranking & Cause Analysis';
+
+    document.getElementById('ra-dept-bars').innerHTML = (d.department_risk || []).slice(0, 6).map((dep) => `
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="font-semibold text-slate-700">${DataWatch.escapeHtml(dep.department)}</span>
+          <span class="font-mono font-bold text-slate-900">Avg ${dep.avg_score}</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2.5">
+          <div class="h-2.5 rounded-full ${dep.avg_score >= 75 ? 'bg-[#DC2626]' : dep.avg_score >= 50 ? 'bg-[#EA580C]' : 'bg-[#2563EB]'}" style="width:${Math.min(100, dep.avg_score)}%"></div>
+        </div>
+      </div>
+    `).join('');
+
+    // Trend SVG
+    const tr = d.risk_trend || [];
+    const svg = document.getElementById('ra-trend-svg');
+    if (tr.length) {
+      const W = 380, H = 190, padL = 32, padR = 16, padT = 18, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const stepX = plotW / Math.max(1, tr.length - 1);
+      const pts = tr.map((p, i) => ({
+        x: padL + i * stepX,
+        y: padT + plotH - (p.avg_score / 100) * plotH,
+        ...p,
+      }));
+      const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+      svg.innerHTML = `
+        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#E2E8F0" />
+        <path d="${path}" fill="none" stroke="#EA580C" stroke-width="2.8" />
+        ${pts.map((p) => `
+          <circle cx="${p.x}" cy="${p.y}" r="5" fill="#EA580C" stroke="#fff" stroke-width="2" />
+          <text x="${p.x}" y="${p.y - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E293B">${p.avg_score}</text>
+          <text x="${p.x}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="#64748B">${p.label}</text>
+        `).join('')}
+      `;
+    }
+
+    document.getElementById('ra-top10-list').innerHTML = (d.top_10 || []).map((u, idx) => `
+      <a href="/timeline/${encodeURIComponent(u.user_id)}" class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 border border-slate-100 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-slate-800 text-white text-[10px] font-bold flex items-center justify-center">${idx + 1}</span>
+          <span class="font-mono font-bold text-slate-900">${DataWatch.escapeHtml(u.user_id)}</span>
+          <span class="text-slate-400">${DataWatch.escapeHtml(u.department)}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="font-mono font-extrabold text-slate-900">${u.score}</span>
+          ${DataWatch.riskBadgeHtml(u.risk_tier_4)}
+        </div>
+      </a>
+    `).join('');
+
+    document.getElementById('ra-ranking-tbody').innerHTML = (d.ranking || []).map((r, i) => `
+      <tr class="hover:bg-slate-50">
+        <td class="py-3 px-4 font-mono font-bold text-slate-400">${i + 1}</td>
+        <td class="py-3 px-4 font-mono font-bold text-slate-900">${DataWatch.escapeHtml(r.user_id)}</td>
+        <td class="py-3 px-4 text-slate-700">${DataWatch.escapeHtml(r.department)}</td>
+        <td class="py-3 px-4 text-center font-mono font-bold">${r.anomaly_count}</td>
+        <td class="py-3 px-4 font-mono font-extrabold text-slate-900">${r.score}/100</td>
+        <td class="py-3 px-4">${DataWatch.riskBadgeHtml(r.risk_tier_4)}</td>
+        <td class="py-3 px-4 max-w-md">
+          <p class="font-semibold text-slate-800">${DataWatch.escapeHtml(r.latest_suspicious)}</p>
+          <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${DataWatch.escapeHtml(r.explanation)}</p>
+        </td>
+        <td class="py-3 px-4 text-right">
+          <a href="/timeline/${encodeURIComponent(r.user_id)}" class="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-[#2563EB] rounded-lg hover:bg-blue-100">Timeline →</a>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function loadRiskAnalysis() {
+    const tbody = document.getElementById('ra-ranking-tbody');
+    if (!cachedRisk) tbody.innerHTML = DataWatch.loadingRowHtml(8);
+    const res = await DataWatch.apiFetch('/api/risk-analysis');
+    if (!res.ok) {
+      tbody.innerHTML = DataWatch.errorRowHtml(8, res.data.error, 'loadRiskAnalysis()');
+      return;
+    }
+    renderRiskAnalysis(res.data);
+  }
+
+  window.onDataWatchStateChanged = () => loadRiskAnalysis();
+  window.onLanguageChanged = () => { if (cachedRisk) renderRiskAnalysis(cachedRisk); };
+  loadRiskAnalysis();
+</script>
+{% endblock %}
+

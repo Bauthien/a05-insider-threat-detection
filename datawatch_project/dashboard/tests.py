@@ -1,0 +1,294 @@
+import json
+
+from django.core.exceptions import PermissionDenied
+from django.db import DatabaseError, connection
+from django.test import Client, TestCase
+
+from dashboard.models import ActivityLog, AuditLog, DatasetVersion, FacilityZone, RiskEvent, SimulationRun, SystemState
+from dashboard.services import ensure_seed_data
+
+
+class DataWatchRBACAndWorkflowTests(TestCase):
+    def setUp(self):
+        ensure_seed_data()
+
+    def _login_api(self, username, password):
+        client = Client()
+        resp = client.post(
+            '/api/auth/login',
+            data=json.dumps({'username': username, 'password': password}),
+            content_type='application/json',
+        )
+        return client, resp
+
+    def test_unauthenticated_redirects_and_api_401(self):
+        client = Client()
+        for url in ['/overview', '/timeline/', '/cases', '/logs', '/audit', '/admin-panel', '/profile']:
+            r = client.get(url)
+            self.assertEqual(r.status_code, 302, f'Expected redirect on {url}')
+            self.assertTrue(r['Location'].startswith('/login'))
+
+        api_r = client.get('/api/overview')
+        self.assertEqual(api_r.status_code, 401)
+
+    def test_login_returns_jwt_and_enforces_locked_account(self):
+        admin_client, resp = self._login_api('admin', '123')
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertIn('token', body)
+        self.assertEqual(body['user']['role'], 'admin')
+
+        # Test JWT Bearer token auth on a fresh anonymous client
+        jwt_client = Client()
+        r_jwt = jwt_client.get('/api/overview', HTTP_AUTHORIZATION=f"Bearer {body['token']}")
+        self.assertEqual(r_jwt.status_code, 200)
+
+        # Lock viewer account via Admin API and verify viewer cannot sign in
+        users_resp = admin_client.get('/api/admin/users').json()
+        viewer_id = next(u['id'] for u in users_resp['users'] if u['username'] == 'viewer')
+        lock_r = admin_client.patch(
+            f'/api/admin/users/{viewer_id}',
+            data=json.dumps({'is_locked': True}),
+            content_type='application/json',
+        )
+        self.assertEqual(lock_r.status_code, 200)
+
+        _, locked_login = self._login_api('viewer', 'Viewer@123')
+        self.assertEqual(locked_login.status_code, 403)
+
+    def test_viewer_rbac_restrictions_every_matrix_row(self):
+        client, resp = self._login_api('viewer', 'Viewer@123')
+        self.assertEqual(resp.status_code, 200)
+
+        # Overview anonymized
+        ov = client.get('/api/overview').json()
+        self.assertTrue(all(ev['user_id'].startswith('USR-') for ev in ov['events']))
+
+        # Replay, Threshold, Reset blocked
+        self.assertEqual(client.post('/api/replay/start', '{}', content_type='application/json').status_code, 403)
+        self.assertEqual(client.post('/api/threshold', json.dumps({'threshold': 80}), content_type='application/json').status_code, 403)
+        self.assertEqual(client.post('/api/replay/reset', '{}', content_type='application/json').status_code, 403)
+
+        # Timeline summary only (detailed milestones hidden)
+        tl = client.get('/api/timeline/U-015').json()
+        self.assertTrue(tl['timeline_restricted'])
+        self.assertEqual(tl['timeline_events'], [])
+
+        # Cases decision blocked
+        self.assertEqual(
+            client.post('/api/cases/EV-210/decision', json.dumps({'action': 'open_review', 'reason_note': 'test'}), content_type='application/json').status_code,
+            403,
+        )
+
+        # Log Explorer counts only + raw_detail 403
+        logs_res = client.get('/api/logs').json()
+        self.assertTrue(logs_res['restricted'])
+        self.assertEqual(logs_res['rows'], [])
+        first_log = ActivityLog.objects.first()
+        self.assertEqual(client.get(f'/api/logs/{first_log.id}/detail').status_code, 403)
+
+        # Audit Trail & Admin Panel blocked (Web + API)
+        self.assertEqual(client.get('/audit').status_code, 403)
+        self.assertEqual(client.get('/api/audit').status_code, 403)
+        self.assertEqual(client.get('/api/audit/export?format=csv').status_code, 403)
+        self.assertEqual(client.get('/admin-panel').status_code, 403)
+        self.assertEqual(client.get('/api/admin/models').status_code, 403)
+
+    def test_analyst_workflow_mandatory_reason_mobile_sync_and_rbac(self):
+        client, resp = self._login_api('analyst', 'Analyst@123')
+        self.assertEqual(resp.status_code, 200)
+        token = resp.json()['token']
+
+        # Mandatory reason note enforced (empty blocked with 400)
+        empty_note = client.post(
+            '/api/cases/EV-210/decision',
+            data=json.dumps({'action': 'open_review', 'reason_note': '   ', 'platform': 'Web'}),
+            content_type='application/json',
+        )
+        self.assertEqual(empty_note.status_code, 400)
+
+        # Mobile sync decision via JWT Bearer token with platform=Mobile
+        mobile_client = Client()
+        mob_resp = mobile_client.post(
+            '/api/cases/EV-210/decision',
+            data=json.dumps({
+                'action': 'open_review',
+                'reason_note': 'Verified off-hours USB copy from Flutter Mobile triage.',
+                'platform': 'Mobile',
+            }),
+            content_type='application/json',
+            HTTP_AUTHORIZATION=f'Bearer {token}',
+        )
+        self.assertEqual(mob_resp.status_code, 200)
+        self.assertEqual(RiskEvent.objects.get(event_id='EV-210').case_status, RiskEvent.STATUS_IN_REVIEW)
+
+        # Analyst cannot Close case
+        close_resp = client.post(
+            '/api/cases/EV-210/decision',
+            data=json.dumps({'action': 'close_case', 'reason_note': 'Trying to close'}),
+            content_type='application/json',
+        )
+        self.assertEqual(close_resp.status_code, 403)
+
+        # Analyst CAN inspect raw_detail
+        first_log = ActivityLog.objects.first()
+        raw_resp = client.get(f'/api/logs/{first_log.id}/detail')
+        self.assertEqual(raw_resp.status_code, 200)
+        self.assertIn('raw_detail', raw_resp.json())
+
+        # Analyst Audit Trail scoped to own only & cannot export
+        aud = client.get('/api/audit').json()
+        self.assertTrue(aud['scoped_own_only'])
+        self.assertTrue(all(e['reviewer'] == 'analyst' for e in aud['entries']))
+        self.assertTrue(any(e['event_id'] == 'EV-210' and e['platform'] == 'Mobile' for e in aud['entries']))
+        self.assertEqual(client.get('/api/audit/export?format=csv').status_code, 403)
+
+        # Analyst can view Model Lab read-only but cannot switch model or reset demo
+        self.assertEqual(client.get('/admin-panel').status_code, 200)
+        self.assertEqual(client.get('/api/admin/models').status_code, 200)
+        self.assertEqual(client.post('/api/admin/models/activate', json.dumps({'model_key': 'autoencoder'}), content_type='application/json').status_code, 403)
+        self.assertEqual(client.post('/api/replay/reset', '{}', content_type='application/json').status_code, 403)
+
+    def test_manager_close_case_full_audit_and_exports(self):
+        client, _ = self._login_api('manager', 'Manager@123')
+
+        close_r = client.post(
+            '/api/cases/EV-210/decision',
+            data=json.dumps({
+                'action': 'close_case',
+                'reason_note': 'Reviewed with synthetic finance manager; legitimate scheduled audit backup.',
+                'platform': 'Web',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(close_r.status_code, 200)
+        self.assertEqual(RiskEvent.objects.get(event_id='EV-210').case_status, RiskEvent.STATUS_CLOSED)
+
+        # Manager sees all reviewers in Audit Trail and can export CSV & JSON
+        aud = client.get('/api/audit').json()
+        self.assertFalse(aud['scoped_own_only'])
+        csv_r = client.get('/api/audit/export?format=csv')
+        self.assertEqual(csv_r.status_code, 200)
+        self.assertIn('text/csv', csv_r['Content-Type'])
+        json_r = client.get('/api/audit/export?format=json')
+        self.assertEqual(json_r.status_code, 200)
+        self.assertIn('application/json', json_r['Content-Type'])
+
+    def test_admin_separation_of_duties_replay_reset_and_model_switch(self):
+        client, _ = self._login_api('admin', '123')
+
+        # Separation of duties: Admin cannot issue case decisions or read raw_detail
+        self.assertEqual(
+            client.post('/api/cases/EV-210/decision', json.dumps({'action': 'open_review', 'reason_note': 'Admin note'}), content_type='application/json').status_code,
+            403,
+        )
+        first_log = ActivityLog.objects.first()
+        self.assertEqual(client.get(f'/api/logs/{first_log.id}/detail').status_code, 403)
+
+        # Admin CAN switch model version, run replay, and reset demo
+        sw = client.post('/api/admin/models/activate', json.dumps({'model_key': 'isolation_forest'}), content_type='application/json')
+        self.assertEqual(sw.status_code, 200)
+        self.assertEqual(SystemState.get_solo().model_version, 'iso-forest-v2.1')
+
+        old_run = SystemState.get_solo().current_run_id
+        rep = client.post('/api/replay/start', json.dumps({'scenario': 'scenario_a'}), content_type='application/json')
+        self.assertEqual(rep.status_code, 200)
+        self.assertNotEqual(SystemState.get_solo().current_run_id, old_run)
+
+        rst = client.post('/api/replay/reset', json.dumps({'scenario': 'scenario_b1', 'seed': 42}), content_type='application/json')
+        self.assertEqual(rst.status_code, 200)
+        self.assertEqual(SystemState.get_solo().active_scenario, SystemState.SCENARIO_B1)
+
+    def test_audit_log_immutability_and_qa_labels(self):
+        entry = AuditLog.objects.first()
+        entry.reason_note = 'Tampered'
+        with self.assertRaises(PermissionDenied):
+            entry.save()
+        with self.assertRaises(PermissionDenied):
+            entry.delete()
+
+        # Verify mandatory QA labels on rendered pages
+        client, _ = self._login_api('analyst', 'Analyst@123')
+        ov_html = client.get('/overview').content.decode('utf-8')
+        self.assertIn('ILLUSTRATIVE DATA', ov_html)
+        self.assertIn('Illustrative score; not a verdict', ov_html)
+        self.assertIn('Activity deviation over time', ov_html)
+
+        login_html = Client().get('/login').content.decode('utf-8')
+        self.assertIn('Offline / Sandbox Environment', login_html)
+        self.assertIn('Quick Demo Account', login_html)
+
+    def test_postgis_spatial_geofence_api_and_db_level_trigger(self):
+        self.assertTrue(DatasetVersion.objects.exists())
+        self.assertEqual(FacilityZone.objects.count(), 4)
+        self.assertTrue(SimulationRun.objects.exists())
+
+        analyst_client, _ = self._login_api('analyst', 'Analyst@123')
+        sp_resp = analyst_client.get('/api/spatial/geofence')
+        self.assertEqual(sp_resp.status_code, 200)
+        sp_data = sp_resp.json()
+        self.assertEqual(sp_data['srid'], 4326)
+        self.assertEqual(sp_data['geojson']['type'], 'FeatureCollection')
+        self.assertGreaterEqual(len(sp_data['geojson']['features']), 5)
+
+        # Viewer receives anonymized user_id on spatial GeoJSON endpoint too
+        viewer_client, _ = self._login_api('viewer', 'Viewer@123')
+        v_data = viewer_client.get('/api/spatial/geofence').json()
+        event_feats = [f for f in v_data['geojson']['features'] if f['properties']['feature_kind'] == 'activity_event']
+        self.assertTrue(all(f['properties']['user_id'].startswith('USR-') for f in event_feats))
+
+        # Verify PostgreSQL DB-level trigger blocks raw SQL UPDATE/DELETE on dashboard_auditlog
+        if connection.vendor == 'postgresql':
+            audit_id = AuditLog.objects.first().id
+            with self.assertRaises(DatabaseError):
+                with connection.cursor() as cur:
+                    cur.execute('DELETE FROM dashboard_auditlog WHERE id = %s;', [audit_id])
+
+    def test_unified_9_modules_bilingual_flag_toggle_and_alert_actions(self):
+        client, _ = self._login_api('analyst', 'Analyst@123')
+
+        # Verify all 9 unified module routes render HTTP 200 and include horizontal circular VN/US flags
+        routes = [
+            '/overview', '/logs', '/anomalies', '/risk-analysis',
+            '/alerts', '/cases', '/timeline/U-015', '/monitored-users',
+            '/reports', '/audit', '/admin-panel', '/profile',
+        ]
+        for rt in routes:
+            resp = client.get(rt)
+            self.assertEqual(resp.status_code, 200, f'Failed on {rt}')
+            html = resp.content.decode('utf-8')
+            self.assertIn('dw-flag-vn', html)
+            self.assertIn('dw-flag-us', html)
+
+        # Verify new JSON APIs (5 KPIs + 4 charts on Overview, Anomalies, Risk Analysis, Monitored Users, Reports, Notifications)
+        ov = client.get('/api/overview').json()
+        self.assertIn('activities_today', ov['kpi'])
+        self.assertIn('tier4_distribution', ov['charts'])
+        self.assertIn('normal_vs_anomalous', ov['charts'])
+        self.assertIn('anomaly_categories', ov['charts'])
+
+        self.assertEqual(client.get('/api/anomalies').status_code, 200)
+        self.assertEqual(client.get('/api/risk-analysis').status_code, 200)
+        self.assertEqual(client.get('/api/monitored-users').status_code, 200)
+        self.assertEqual(client.get('/api/reports').status_code, 200)
+        self.assertEqual(client.get('/api/notifications').status_code, 200)
+
+        # Verify Alert Assign, Escalate, and Dismiss (False Positive) actions
+        assign_r = client.post('/api/cases/EV-210/assign', json.dumps({'assignee': 'analyst'}), content_type='application/json')
+        self.assertEqual(assign_r.status_code, 200)
+
+        esc_r = client.post('/api/cases/EV-212/decision', json.dumps({
+            'action': 'escalate',
+            'reason_note': 'Escalating outbound attachment burst to Security Manager.',
+        }), content_type='application/json')
+        self.assertEqual(esc_r.status_code, 200)
+        self.assertEqual(RiskEvent.objects.get(event_id='EV-212').case_status, RiskEvent.STATUS_ESCALATED)
+
+        fp_r = client.post('/api/cases/EV-213/decision', json.dumps({
+            'action': 'mark_false_positive',
+            'reason_note': 'Confirmed authorized legal review batch.',
+        }), content_type='application/json')
+        self.assertEqual(fp_r.status_code, 200)
+        self.assertEqual(RiskEvent.objects.get(event_id='EV-213').case_status, RiskEvent.STATUS_DISMISSED)
+
+

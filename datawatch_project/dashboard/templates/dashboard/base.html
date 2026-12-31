@@ -1,0 +1,298 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page_title }} — INSIGHT SECURITY (DataWatch A05)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}" />
+</head>
+<body class="bg-[#F8FAFC] text-[#1E293B] font-sans antialiased">
+  <div class="flex min-h-screen">
+    <!-- Left Enterprise Navy Sidebar (#172B4D) — 9 Menu Modules -->
+    <aside id="dw-sidebar" class="w-64 shrink-0 dw-sidebar-navy flex flex-col justify-between p-4 hidden lg:flex">
+      <div>
+        <!-- Logo & System Name -->
+        <a href="/overview" class="flex items-center gap-3 px-2 py-2 mb-5">
+          <div class="w-9 h-9 rounded-xl bg-[#2563EB] text-white font-extrabold text-base flex items-center justify-center shadow-md">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <span class="font-bold text-sm tracking-wide text-white block truncate" data-i18n="brand.title">INSIGHT SECURITY</span>
+            <span class="text-[11px] text-slate-300 block truncate" data-i18n="brand.subtitle">DataWatch • Insider Risk DSS</span>
+          </div>
+        </a>
+
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 px-3" data-i18n="nav.section.main">Security Modules</p>
+        <nav class="space-y-1">
+          <!-- 1. Overview -->
+          <a href="/overview" class="dw-nav-link {% if active_nav == 'overview' %}active{% endif %}">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span data-i18n="nav.overview">Overview</span>
+            </span>
+          </a>
+          <!-- 2. Activity Monitoring -->
+          <a href="/logs" class="dw-nav-link {% if active_nav == 'logs' %}active{% endif %}">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+              <span data-i18n="nav.logs">Activity Monitoring</span>
+            </span>
+          </a>
+          <!-- 3. Anomaly Detection -->
+          <a href="/anomalies" class="dw-nav-link {% if active_nav == 'anomalies' %}active{% endif %}">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+              <span data-i18n="nav.anomalies">Anomaly Detection</span>
+            </span>
+          </a>
+          <!-- 4. Risk Analysis -->
+          <a href="/risk-analysis" class="dw-nav-link {% if active_nav == 'risk_analysis' %}active{% endif %}">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3v18M6 13v8M16 8v13M21 16v5"/></svg>
+              <span data-i18n="nav.risk_analysis">Risk Analysis</span>
+            </span>
+          </a>
+          <!-- 5. Security Alerts -->
+          <a href="/alerts" class="dw-nav-link {% if active_nav == 'alerts' %}active{% endif %}">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+              <span data-i18n="nav.alerts">Security Alerts</span>
+            </span>
+          </a>
+          <!-- 6. Incident Investigation (Cases + Timeline) -->
+          <a href="/cases" class="dw-nav-link {% if active_nav == 'cases' or active_nav == 'timeline' %}active{% endif %}">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+              <span data-i18n="nav.cases">Incident Investigation</span>
+            </span>
+          </a>
+          <!-- 7. Monitored User Management -->
+          <a href="/monitored-users" class="dw-nav-link {% if active_nav == 'monitored_users' %}active{% endif %}">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+              <span data-i18n="nav.monitored_users">User Management</span>
+            </span>
+          </a>
+          <!-- 8. Reports & Audit Trail -->
+          <a href="/reports" class="dw-nav-link {% if active_nav == 'reports' or active_nav == 'audit' %}active{% endif %}">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-3M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+              <span data-i18n="nav.reports">Reports</span>
+            </span>
+          </a>
+          <!-- 9. System Settings & Model Lab -->
+          {% if perms.can_view_admin_panel %}
+          <a href="/admin-panel" class="dw-nav-link {% if active_nav == 'admin_panel' %}active{% endif %}">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+              <span data-i18n="nav.admin_panel">Settings</span>
+            </span>
+          </a>
+          {% endif %}
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Avatar, Name, Role & Sign out -->
+      <div class="pt-4 border-t border-slate-700/70 space-y-3">
+        {% if request.user.is_authenticated %}
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+          <a href="/profile" class="flex items-center gap-2.5 group">
+            <div class="w-9 h-9 rounded-full bg-blue-500 text-white font-bold text-xs flex items-center justify-center shrink-0 ring-2 ring-white/20">
+              {{ user_initials }}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold text-white truncate group-hover:text-blue-300">{{ profile.display_name|default:request.user.username }}</p>
+              <p class="text-[11px] text-slate-300 truncate">{{ role_label }}</p>
+            </div>
+          </a>
+          <a href="/logout" onclick="localStorage.removeItem('dw_jwt_token');"
+            class="mt-2.5 block w-full text-center py-1.5 text-xs font-semibold text-slate-200 bg-white/10 rounded-lg hover:bg-white/20 transition"
+            data-i18n="nav.signout">Sign out</a>
+        </div>
+        {% endif %}
+        <div class="text-[11px] text-slate-400 px-1">
+          <p class="font-semibold text-slate-200">PostgreSQL 17 &bull; PostGIS 3.7</p>
+          <p>Offline / Sandbox &bull; Synthetic Data</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Right Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Enterprise Header (Breadcrumb, Global Search, VN/US Flag Toggle, Notification Bell, Date, Avatar) -->
+      <header class="bg-white border-b border-[#E2E8F0] px-6 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Left: Mobile Toggle + Breadcrumb -->
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="document.getElementById('dw-sidebar').classList.toggle('hidden')" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <div>
+              <nav class="flex items-center gap-1.5 text-xs text-[#64748B]">
+                <a href="/overview" class="font-semibold text-[#172B4D] hover:text-[#2563EB]">INSIGHT SECURITY</a>
+                <span>/</span>
+                <span class="font-medium text-[#2563EB]" data-i18n="{{ i18n_title_key }}">{{ page_title }}</span>
+              </nav>
+              <h1 class="text-lg font-bold text-[#1E293B] leading-snug mt-0.5" data-i18n="{{ i18n_title_key }}">{{ page_title }}</h1>
+            </div>
+          </div>
+
+          <!-- Right: Global Search + Circular Flag Switcher + Bell + Date + User Avatar -->
+          <div class="flex flex-wrap items-center gap-3">
+            <!-- Global Search -->
+            <form onsubmit="DataWatch.handleGlobalSearch(event)" class="relative hidden md:block w-64">
+              <input id="hdr-global-search" type="text" data-i18n-placeholder="hdr.search"
+                placeholder="Search User ID (U-015), Event (EV-210)..."
+                class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+            </form>
+
+            <!-- HORIZONTAL CIRCULAR VIETNAM & US FLAG TOGGLE BUTTON -->
+            <button type="button" onclick="DataWatch.toggleLang()" title="Chuyển đổi Tiếng Việt / Switch English"
+              class="dw-flag-toggle" aria-label="Toggle Vietnamese / English">
+              <!-- Circular Vietnam Flag SVG -->
+              <span class="dw-flag-circle dw-flag-vn" title="Tiếng Việt">
+                <svg viewBox="0 0 36 36" class="w-full h-full">
+                  <circle cx="18" cy="18" r="18" fill="#DA251D"/>
+                  <polygon fill="#FFFF00" points="18,7.5 20.6,15.3 28.8,15.3 22.2,20.1 24.7,27.9 18,23.1 11.3,27.9 13.8,20.1 7.2,15.3 15.4,15.3"/>
+                </svg>
+              </span>
+              <!-- Circular United States Flag SVG -->
+              <span class="dw-flag-circle dw-flag-us" title="English">
+                <svg viewBox="0 0 36 36" class="w-full h-full">
+                  <defs>
+                    <clipPath id="usCircleClipHdr"><circle cx="18" cy="18" r="18"/></clipPath>
+                  </defs>
+                  <g clip-path="url(#usCircleClipHdr)">
+                    <rect width="36" height="36" fill="#FFFFFF"/>
+                    <rect y="0" width="36" height="2.8" fill="#B22234"/>
+                    <rect y="5.5" width="36" height="2.8" fill="#B22234"/>
+                    <rect y="11.1" width="36" height="2.8" fill="#B22234"/>
+                    <rect y="16.6" width="36" height="2.8" fill="#B22234"/>
+                    <rect y="22.2" width="36" height="2.8" fill="#B22234"/>
+                    <rect y="27.7" width="36" height="2.8" fill="#B22234"/>
+                    <rect y="33.2" width="36" height="2.8" fill="#B22234"/>
+                    <rect x="0" y="0" width="19" height="19.4" fill="#3C3B6E"/>
+                    <circle cx="4.5" cy="4.5" r="1.1" fill="#FFFFFF"/>
+                    <circle cx="9.5" cy="4.5" r="1.1" fill="#FFFFFF"/>
+                    <circle cx="14.5" cy="4.5" r="1.1" fill="#FFFFFF"/>
+                    <circle cx="7" cy="9.5" r="1.1" fill="#FFFFFF"/>
+                    <circle cx="12" cy="9.5" r="1.1" fill="#FFFFFF"/>
+                    <circle cx="4.5" cy="14.5" r="1.1" fill="#FFFFFF"/>
+                    <circle cx="9.5" cy="14.5" r="1.1" fill="#FFFFFF"/>
+                    <circle cx="14.5" cy="14.5" r="1.1" fill="#FFFFFF"/>
+                  </g>
+                </svg>
+              </span>
+            </button>
+
+            <!-- Notification Bell Dropdown -->
+            <div class="relative">
+              <button type="button" onclick="document.getElementById('hdr-notif-dropdown').classList.toggle('hidden')"
+                class="relative p-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0"/></svg>
+                <span id="hdr-notif-badge" class="hidden absolute -top-1 -right-1 px-1.5 py-0.2 text-[10px] font-bold bg-red-600 text-white rounded-full">0</span>
+              </button>
+              <div id="hdr-notif-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-xl border border-slate-200 shadow-xl z-40 overflow-hidden">
+                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-800" data-i18n="hdr.notifications">Unread Security Alerts</span>
+                  <a href="/alerts" class="text-[11px] font-semibold text-blue-600 hover:underline" data-i18n="hdr.view_all_alerts">View all →</a>
+                </div>
+                <div id="hdr-notif-list" class="max-h-72 overflow-y-auto"></div>
+              </div>
+            </div>
+
+            <!-- Current Date -->
+            <span id="hdr-current-date" class="hidden xl:inline-block px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-lg"></span>
+
+            <!-- User Avatar & Account Info on Header -->
+            <a href="/profile" class="flex items-center gap-2 pl-2 border-l border-slate-200">
+              <div class="w-8 h-8 rounded-full bg-[#172B4D] text-white text-xs font-bold flex items-center justify-center">
+                {{ user_initials }}
+              </div>
+              <div class="hidden sm:block text-left">
+                <p class="text-xs font-bold text-slate-800 leading-none">{{ profile.display_name|default:request.user.username }}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">{{ role_label }}</p>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <!-- Compact DSS Simulation & Replay Sub-Toolbar (Preserves 100% File 1 Controls & QA Badges) -->
+        <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2 text-slate-500">
+            <span class="px-2 py-0.5 text-[11px] font-bold tracking-wide bg-blue-100 text-blue-800 border border-blue-200 rounded">ILLUSTRATIVE DATA</span>
+            <span>Run ID: <strong id="hdr-run-id" class="text-slate-800 font-mono">{{ state.current_run_id }}</strong></span>
+            <span>&bull;</span>
+            <span>Model: <strong id="hdr-model-version" class="text-slate-800 font-mono">{{ state.model_version }}</strong></span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="hdr-scenario-select" class="text-xs font-medium text-slate-500 hidden sm:inline" data-i18n="hdr.session">Demo session:</label>
+            <select id="hdr-scenario-select" {% if not perms.can_run_replay %}disabled{% endif %}
+              class="text-xs font-medium bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 disabled:bg-slate-100 disabled:text-slate-400">
+              {% for val, label in scenario_choices %}
+              <option value="{{ val }}" {% if state.active_scenario == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+
+            {% if perms.can_reset_demo %}
+            <button id="hdr-reset-btn" type="button" onclick="DataWatch.runGlobalReset()"
+              class="px-3 py-1.5 text-xs font-semibold bg-white text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 transition"
+              data-i18n="hdr.reset">Reset demo</button>
+            {% endif %}
+
+            {% if perms.can_run_replay %}
+            <button id="hdr-start-btn" type="button" onclick="DataWatch.runGlobalReplay()"
+              class="px-3.5 py-1.5 text-xs font-semibold bg-[#2563EB] text-white rounded-lg hover:bg-blue-700 shadow-sm transition"
+              data-i18n="hdr.start">Start / Analyze</button>
+            {% else %}
+            <button type="button" disabled class="px-3.5 py-1.5 text-xs font-semibold bg-slate-200 text-slate-400 rounded-lg cursor-not-allowed">
+              Start / Analyze (Restricted)
+            </button>
+            {% endif %}
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Page Body -->
+      <main class="flex-1 p-6 max-w-[1600px] w-full mx-auto">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Global Confirmation Dialog Modal -->
+  <div id="dw-confirm-modal" class="dw-modal-backdrop" onclick="if (event.target === this) DataWatch.closeConfirmModal()">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6">
+      <h3 id="dw-modal-title" class="text-base font-bold text-slate-900">Confirm Action</h3>
+      <p id="dw-modal-msg" class="text-xs text-slate-600 mt-1.5 leading-relaxed"></p>
+      <div id="dw-modal-note-wrap" class="mt-4 hidden">
+        <label class="block text-xs font-semibold text-slate-700 mb-1">
+          <span data-i18n="ov.sel.note">Decision note / Reason</span> <span class="text-red-600">*</span>
+        </label>
+        <textarea id="dw-modal-note" rows="3" placeholder="Enter mandatory verification reason..."
+          class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      </div>
+      <p id="dw-modal-err" class="hidden mt-2 text-xs font-semibold text-red-600"></p>
+      <div class="mt-5 flex items-center justify-end gap-2.5">
+        <button type="button" onclick="DataWatch.closeConfirmModal()"
+          class="px-4 py-2 text-xs font-semibold bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200" data-i18n="common.cancel">Cancel</button>
+        <button type="button" onclick="DataWatch.submitConfirmModal()"
+          class="px-4 py-2 text-xs font-semibold bg-[#2563EB] text-white rounded-lg hover:bg-blue-700" data-i18n="common.confirm">Confirm Action</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Toast Container -->
+  <div id="dw-toast-container"></div>
+
+  <script src="{% static 'dashboard/i18n.js' %}"></script>
+  <script src="{% static 'dashboard/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

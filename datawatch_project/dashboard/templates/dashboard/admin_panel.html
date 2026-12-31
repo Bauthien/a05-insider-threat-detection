@@ -1,0 +1,442 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+{% if not perms.can_edit_admin_panel %}
+<div
+  class="mb-5 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-center justify-between gap-3">
+  <div>
+    <strong>Read-Only Model Lab Access ({{ role_label }}):</strong> You can inspect active ML model versions and
+    experimental CERT evaluation metrics. User Management and Demo Sandbox Controls require System Admin privileges.
+  </div>
+  <span class="px-2.5 py-0.5 font-bold bg-blue-100 text-blue-800 rounded">READ-ONLY</span>
+</div>
+{% endif %}
+
+<!-- Tab Navigation -->
+<div class="flex flex-wrap items-center gap-2 border-b border-slate-200 mb-6">
+  {% if perms.can_manage_users %}
+  <button type="button" data-tab="users" onclick="switchAdminTab('users')"
+    class="admin-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 transition">
+    1. User &amp; Role Management
+  </button>
+  {% endif %}
+  <button type="button" data-tab="models" onclick="switchAdminTab('models')"
+    class="admin-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 transition">
+    2. Model &amp; Threshold Lab
+  </button>
+  {% if perms.can_control_sandbox %}
+  <button type="button" data-tab="sandbox" onclick="switchAdminTab('sandbox')"
+    class="admin-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 transition">
+    3. Demo Sandbox Controls
+  </button>
+  {% endif %}
+</div>
+
+<!-- TAB 1: User & Role Management (Admin Only) -->
+{% if perms.can_manage_users %}
+<section id="tab-users" class="admin-tab-panel space-y-6">
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Create Portal User -->
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <h2 class="text-base font-bold text-slate-900">Create Portal Account</h2>
+      <p class="text-xs text-slate-500 mt-0.5 mb-4">Add a new system operator and assign an RBAC role</p>
+      <form id="create-user-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+          <input id="nu-username" type="text" required placeholder="e.g. analyst2"
+            class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Display Name</label>
+          <input id="nu-display" type="text" required placeholder="e.g. Casey Nguyen"
+            class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Department</label>
+          <input id="nu-dept" type="text" value="Security Operations"
+            class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Initial Password (min 3 chars)</label>
+          <input id="nu-password" type="password" required minlength="3" placeholder="Temporary password"
+            class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Assigned RBAC Role</label>
+          <select id="nu-role" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+            {% for rval, rlabel in role_choices %}
+            <option value="{{ rval }}">{{ rlabel }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit"
+          class="w-full py-2.5 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+          Create Portal Account
+        </button>
+      </form>
+    </div>
+
+    <!-- Users Table -->
+    <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Portal Accounts &amp; Role Assignments</h2>
+          <p class="text-xs text-slate-500">Manage RBAC roles and portal access lock state</p>
+        </div>
+        <span class="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-700 rounded-md">RBAC Active</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs font-semibold uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 px-3">Account</th>
+              <th class="py-2.5 px-3">Department</th>
+              <th class="py-2.5 px-3">Role</th>
+              <th class="py-2.5 px-3">Portal Access</th>
+              <th class="py-2.5 px-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="admin-users-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- TAB 2: Model & Threshold Lab (Admin R/W, Analyst & Manager Read-only) -->
+<section id="tab-models" class="admin-tab-panel space-y-6">
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="model-cards-grid"></div>
+
+  <!-- Experimental Benchmark Table -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="text-base font-bold text-slate-900">CERT Dataset Experimental Model Comparison</h2>
+        <p class="text-xs text-slate-500">Evaluation metrics comparing baseline heuristics against ML anomaly models</p>
+      </div>
+      <button id="latency-bench-btn" type="button" onclick="measureLiveLatency()"
+        class="px-4 py-2 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition">
+        Measure Live API Latency
+      </button>
+    </div>
+
+    <div id="latency-result-box"
+      class="hidden mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-mono">
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="text-xs font-semibold uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+          <tr>
+            <th class="py-3 px-4">Model</th>
+            <th class="py-3 px-4">Model Version</th>
+            <th class="py-3 px-4">PR-AUC</th>
+            <th class="py-3 px-4">Event Recall</th>
+            <th class="py-3 px-4">False Alerts / User-Day</th>
+            <th class="py-3 px-4">Avg API Latency</th>
+            <th class="py-3 px-4">Status</th>
+          </tr>
+        </thead>
+        <tbody id="model-metrics-tbody" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 3: Demo Sandbox Controls (Admin Only) -->
+{% if perms.can_control_sandbox %}
+<section id="tab-sandbox" class="admin-tab-panel space-y-6">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Scenario & Seed Control -->
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+      <h2 class="text-base font-bold text-slate-900">Deterministic Demo Sandbox Controls</h2>
+      <p class="text-xs text-slate-500 mt-1 mb-5">Load synthetic or CERT scenarios with a fixed random seed for 100%
+        reproducible evaluations across Web and Mobile.</p>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Dataset Scenario</label>
+          <select id="sb-scenario" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+            {% for val, label in scenario_choices %}
+            <option value="{{ val }}" {% if state.active_scenario == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Fixed Reproducibility Seed</label>
+          <input id="sb-seed" type="number" value="{{ state.seed }}"
+            class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" />
+          <p class="text-[11px] text-slate-400 mt-1">Same seed guarantees identical synthetic scores and log timestamps
+            across demos.</p>
+        </div>
+
+        <label class="flex items-start gap-2.5 p-3 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
+          <input id="sb-sod-toggle" type="checkbox" {% if state.admin_raw_log_restricted %}checked{% endif %}
+            class="mt-0.5 rounded border-slate-300 text-blue-600" />
+          <span class="text-xs text-slate-700">
+            <strong>Separation of Duties (Admin Raw Log Isolation):</strong> Block System Admin from inspecting
+            sensitive <code class="font-mono">raw_detail</code> in Log Explorer (recommended security standard).
+          </span>
+        </label>
+
+        <div class="flex flex-wrap items-center gap-3 pt-2">
+          <button type="button" onclick="applySandboxConfig()"
+            class="px-4 py-2.5 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 shadow-sm">
+            Load Scenario &amp; Apply Seed
+          </button>
+          <button type="button" onclick="DataWatch.runGlobalReset()"
+            class="px-4 py-2.5 text-xs font-semibold bg-white text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50">
+            Reset Demo Sandbox
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shared Web-Mobile REST API Reference -->
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-bold text-slate-900">Web &ndash; Flutter Mobile Sync API</h2>
+        <span class="px-2.5 py-0.5 text-[11px] font-bold bg-purple-100 text-purple-800 rounded-full">Shared Django
+          API</span>
+      </div>
+      <p class="text-xs text-slate-500 mb-4">
+        Both the Web Portal and the Flutter Mobile app communicate with the same Django REST endpoints and database.
+        Every Mobile decision immediately sets <code class="font-mono">Platform = Mobile</code> in the Audit Trail.
+      </p>
+
+      <div class="space-y-2 text-xs font-mono bg-slate-900 text-slate-200 p-4 rounded-xl overflow-x-auto">
+        <div><span class="text-emerald-400">POST</span> /api/auth/login &nbsp;&rarr; JWT Bearer Token + Role</div>
+        <div><span class="text-sky-400">GET </span> /api/mobile/overview &nbsp;&rarr; Mobile Home &amp; Cases payload
+        </div>
+        <div><span class="text-sky-400">GET </span> /api/cases/&lt;event_id&gt; &nbsp;&rarr; Case Review signals &amp;
+          history</div>
+        <div><span class="text-amber-400">POST</span> /api/cases/&lt;event_id&gt;/decision &nbsp;&rarr;
+          {"action","reason_note","platform":"Mobile"}</div>
+        <div><span class="text-sky-400">GET </span> /api/audit &nbsp;&rarr; Immutable Web + Mobile Audit Trail</div>
+      </div>
+
+      <div class="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+        <strong>Sync Verification Flow:</strong> Sign in as <code class="font-mono">analyst</code> on Flutter Mobile (or
+        send a Bearer JWT POST with <code class="font-mono">"platform": "Mobile"</code> to <code
+          class="font-mono">/api/cases/EV-210/decision</code>), then refresh <strong>User Cases</strong> or
+        <strong>Audit Trail</strong> on Web to confirm synchronized status and Mobile platform attribution.
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const canEditAdmin = "{{ perms.can_edit_admin_panel }}" === "True";
+  let currentTab = "{{ default_tab }}";
+
+  function switchAdminTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.admin-tab-panel').forEach((p) => {
+      p.classList.toggle('hidden', p.id !== `tab-${tab}`);
+    });
+    document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
+      const active = btn.dataset.tab === tab;
+      btn.className = active
+        ? 'admin-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-blue-600 text-blue-700'
+        : 'admin-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+    });
+  }
+
+  async function loadAdminUsers() {
+    if (!canEditAdmin) return;
+    const res = await DataWatch.apiFetch('/api/admin/users');
+    if (!res.ok) return;
+    const tbody = document.getElementById('admin-users-tbody');
+    tbody.innerHTML = res.data.users.map((u) => `
+      <tr class="hover:bg-slate-50">
+        <td class="py-3 px-3">
+          <div class="font-semibold text-slate-900 text-xs">${DataWatch.escapeHtml(u.display_name)}</div>
+          <div class="font-mono text-[11px] text-slate-400">@${DataWatch.escapeHtml(u.username)} &bull; Last login: ${DataWatch.escapeHtml(u.last_login)}</div>
+        </td>
+        <td class="py-3 px-3 text-xs text-slate-600">${DataWatch.escapeHtml(u.department)}</td>
+        <td class="py-3 px-3">
+          <select onchange="updateUserRole(${u.id}, this.value)" class="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white">
+            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>System Admin</option>
+            <option value="analyst" ${u.role === 'analyst' ? 'selected' : ''}>Security Analyst</option>
+            <option value="manager" ${u.role === 'manager' ? 'selected' : ''}>Security Manager</option>
+            <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Viewer / Observer</option>
+          </select>
+        </td>
+        <td class="py-3 px-3">
+          ${u.is_locked
+        ? '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-red-100 text-red-700">Locked</span>'
+        : '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-700">Active</span>'}
+        </td>
+        <td class="py-3 px-3 text-right">
+          <button type="button" onclick="toggleUserLock(${u.id}, ${!u.is_locked})"
+            class="px-3 py-1 text-xs font-semibold rounded-lg border ${u.is_locked ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'}">
+            ${u.is_locked ? 'Unlock Portal' : 'Lock Portal'}
+          </button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function updateUserRole(userId, role) {
+    const res = await DataWatch.apiFetch(`/api/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+    if (!res.ok) {
+      DataWatch.showToast(res.data.error || 'Failed to update role.', 'error');
+      loadAdminUsers();
+      return;
+    }
+    DataWatch.showToast(`Updated role for @${res.data.user.username} to ${res.data.user.role_label}.`, 'success');
+    loadAdminUsers();
+  }
+
+  async function toggleUserLock(userId, isLocked) {
+    const res = await DataWatch.apiFetch(`/api/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_locked: isLocked }),
+    });
+    if (!res.ok) {
+      DataWatch.showToast(res.data.error || 'Failed to update account lock.', 'error');
+      return;
+    }
+    DataWatch.showToast(isLocked ? `Portal account @${res.data.user.username} locked.` : `Portal account @${res.data.user.username} unlocked.`, 'success');
+    loadAdminUsers();
+  }
+
+  const createForm = document.getElementById('create-user-form');
+  if (createForm) {
+    createForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        username: document.getElementById('nu-username').value.trim(),
+        display_name: document.getElementById('nu-display').value.trim(),
+        department: document.getElementById('nu-dept').value.trim(),
+        password: document.getElementById('nu-password').value,
+        role: document.getElementById('nu-role').value,
+      };
+      const res = await DataWatch.apiFetch('/api/admin/users', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        DataWatch.showToast(res.data.error || 'Could not create user.', 'error');
+        return;
+      }
+      createForm.reset();
+      DataWatch.showToast(`Created portal user @${res.data.user.username}.`, 'success');
+      loadAdminUsers();
+    });
+  }
+
+  async function loadModels() {
+    const res = await DataWatch.apiFetch('/api/admin/models');
+    if (!res.ok) return;
+    const models = res.data.models || [];
+    const canEdit = res.data.can_edit;
+
+    document.getElementById('model-cards-grid').innerHTML = models.map((m) => `
+      <div class="bg-white rounded-xl border p-5 shadow-sm flex flex-col justify-between ${m.is_active ? 'border-blue-500 ring-2 ring-blue-100' : 'border-slate-200'}">
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900">${DataWatch.escapeHtml(m.display_name)}</h3>
+            ${m.is_active
+        ? '<span class="px-2 py-0.5 text-[10px] font-bold bg-blue-600 text-white rounded-full">ACTIVE</span>'
+        : '<span class="px-2 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-500 rounded-full">Standby</span>'}
+          </div>
+          <p class="font-mono text-xs text-blue-700 mt-1">${DataWatch.escapeHtml(m.version)}</p>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">${DataWatch.escapeHtml(m.description)}</p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100">
+          ${canEdit
+        ? (m.is_active
+          ? '<button type="button" disabled class="w-full py-2 text-xs font-semibold bg-blue-50 text-blue-700 rounded-lg cursor-default">Currently Active</button>'
+          : `<button type="button" onclick="activateModel('${DataWatch.escapeHtml(m.model_key)}')" class="w-full py-2 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-blue-600 transition">Activate Model</button>`)
+        : '<span class="block text-center text-[11px] text-slate-400 font-medium">Admin required to switch model</span>'}
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('model-metrics-tbody').innerHTML = models.map((m) => `
+      <tr class="${m.is_active ? 'bg-blue-50/40' : 'hover:bg-slate-50'}">
+        <td class="py-3 px-4 font-semibold text-slate-900 text-xs">${DataWatch.escapeHtml(m.display_name)}</td>
+        <td class="py-3 px-4 font-mono text-xs text-slate-600">${DataWatch.escapeHtml(m.version)}</td>
+        <td class="py-3 px-4 font-mono text-xs font-bold text-slate-900">${m.pr_auc.toFixed(2)}</td>
+        <td class="py-3 px-4 font-mono text-xs font-bold text-emerald-700">${(m.event_recall * 100).toFixed(0)}%</td>
+        <td class="py-3 px-4 font-mono text-xs text-slate-700">${m.false_alerts_per_user_day.toFixed(2)}</td>
+        <td class="py-3 px-4 font-mono text-xs text-slate-700">${m.avg_latency_ms.toFixed(1)} ms</td>
+        <td class="py-3 px-4">
+          ${m.is_active
+        ? '<span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">Active</span>'
+        : '<span class="px-2.5 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-500">Available</span>'}
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function activateModel(modelKey) {
+    const res = await DataWatch.apiFetch('/api/admin/models/activate', {
+      method: 'POST',
+      body: JSON.stringify({ model_key: modelKey }),
+    });
+    if (!res.ok) {
+      DataWatch.showToast(res.data.error || 'Failed to activate model.', 'error');
+      return;
+    }
+    DataWatch.updateHeaderState(res.data.state);
+    DataWatch.showToast(res.data.message, 'success');
+    loadModels();
+  }
+
+  async function measureLiveLatency() {
+    const btn = document.getElementById('latency-bench-btn');
+    const out = document.getElementById('latency-result-box');
+    btn.disabled = true;
+    btn.textContent = 'Measuring (5 probes)...';
+    const samples = [];
+    for (let i = 0; i < 5; i++) {
+      const t0 = performance.now();
+      await DataWatch.apiFetch('/api/overview');
+      samples.push(performance.now() - t0);
+    }
+    const avg = (samples.reduce((a, b) => a + b, 0) / samples.length).toFixed(1);
+    const min = Math.min(...samples).toFixed(1);
+    const max = Math.max(...samples).toFixed(1);
+    out.textContent = `Live API Benchmark (/api/overview, 5 runs): avg=${avg} ms | min=${min} ms | max=${max} ms`;
+    out.classList.remove('hidden');
+    btn.disabled = false;
+    btn.textContent = 'Measure Live API Latency';
+  }
+
+  async function applySandboxConfig() {
+    const payload = {
+      scenario: document.getElementById('sb-scenario').value,
+      seed: Number(document.getElementById('sb-seed').value || 42),
+      admin_raw_log_restricted: document.getElementById('sb-sod-toggle').checked,
+    };
+    const res = await DataWatch.apiFetch('/api/admin/sandbox', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      DataWatch.showToast(res.data.error || 'Failed to update sandbox.', 'error');
+      return;
+    }
+    DataWatch.updateHeaderState(res.data.state);
+    DataWatch.showToast(res.data.message, 'success');
+  }
+
+  window.onDataWatchStateChanged = () => {
+    loadModels();
+    loadAdminUsers();
+  };
+
+  switchAdminTab(currentTab);
+  loadAdminUsers();
+  loadModels();
+</script>
+{% endblock %}

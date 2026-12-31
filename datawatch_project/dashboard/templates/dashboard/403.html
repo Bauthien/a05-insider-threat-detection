@@ -1,0 +1,14 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="max-w-xl mx-auto mt-12 bg-white rounded-2xl border border-red-200 p-8 text-center shadow-sm">
+  <div class="w-14 h-14 mx-auto rounded-2xl bg-red-50 border border-red-200 text-red-600 font-bold text-xl flex items-center justify-center mb-4">403</div>
+  <span class="px-2.5 py-1 text-xs font-bold bg-red-100 text-red-800 rounded-md">RESTRICTED BY RBAC</span>
+  <h2 class="text-xl font-bold text-slate-900 mt-3">{{ error_title }}</h2>
+  <p class="text-sm text-slate-600 mt-2 leading-relaxed">{{ error_message }}</p>
+  <div class="mt-6 flex items-center justify-center gap-3">
+    <a href="/overview" class="px-4 py-2 text-sm font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700">Return to Overview</a>
+    <a href="/profile" class="px-4 py-2 text-sm font-semibold bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">View My Permissions</a>
+  </div>
+</div>
+{% endblock %}
+

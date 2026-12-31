@@ -1,0 +1,175 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<!-- 5 Alert Classification Tabs -->
+<section class="bg-white rounded-xl border border-[#E2E8F0] p-4 mb-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+  <div class="flex flex-wrap items-center gap-1.5">
+    <button type="button" data-status="All" onclick="setAlertTab('All')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">All Alerts / Tất cả</button>
+    <button type="button" data-status="Pending" onclick="setAlertTab('Pending')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">New / Cảnh báo mới</button>
+    <button type="button" data-status="Verifying" onclick="setAlertTab('Verifying')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">Verifying / Đang xác minh</button>
+    <button type="button" data-status="Closed" onclick="setAlertTab('Closed')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">Resolved / Đã xử lý</button>
+    <button type="button" data-status="Dismissed" onclick="setAlertTab('Dismissed')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">Dismissed / Đã loại bỏ</button>
+  </div>
+
+  <div class="flex items-center gap-2">
+    <input id="al-q" type="text" oninput="loadAlerts()" placeholder="Search Alert ID, User ID..."
+      class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-48" />
+    <select id="al-tier" onchange="loadAlerts()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+      <option value="All">All severities</option>
+      <option value="Critical">Critical (75–100)</option>
+      <option value="High">High (50–74)</option>
+      <option value="Medium">Medium (30–49)</option>
+      <option value="Low">Low (0–29)</option>
+    </select>
+  </div>
+</section>
+
+<!-- Security Alerts Table -->
+<section class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs text-left">
+      <thead class="font-semibold uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+        <tr>
+          <th class="py-3 px-3">Alert ID</th>
+          <th class="py-3 px-3" data-i18n="common.time">Detected Time</th>
+          <th class="py-3 px-3" data-i18n="common.user_id">User ID</th>
+          <th class="py-3 px-3">Alert Type</th>
+          <th class="py-3 px-3" data-i18n="common.score">Risk Score</th>
+          <th class="py-3 px-3" data-i18n="common.severity">Severity</th>
+          <th class="py-3 px-3" data-i18n="common.assignee">Assignee</th>
+          <th class="py-3 px-3" data-i18n="common.status">Status</th>
+          <th class="py-3 px-3 text-right" data-i18n="common.action">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="alerts-tbody" class="divide-y divide-slate-100"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script id="alerts-handlers-json" type="application/json">[{% for h in handlers %}"{{ h }}"{% if not forloop.last %},{% endif %}{% endfor %}]</script>
+<script>
+  const canDecide = "{{ perms.can_decide_review_monitor }}" === "True";
+  const canClose = "{{ perms.can_close_case }}" === "True";
+  const availableHandlers = JSON.parse(document.getElementById('alerts-handlers-json').textContent || '[]');
+  let activeAlertTab = 'All';
+  let cachedAlerts = null;
+
+  function highlightAlertTabs() {
+    document.querySelectorAll('.al-tab').forEach((btn) => {
+      const s = btn.dataset.status;
+      btn.className = s === activeAlertTab
+        ? 'al-tab px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] text-white shadow-sm'
+        : 'al-tab px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-50 text-slate-600 hover:bg-slate-100';
+    });
+  }
+
+  function setAlertTab(status) {
+    activeAlertTab = status;
+    highlightAlertTabs();
+    loadAlerts();
+  }
+
+  function renderAlerts(d) {
+    cachedAlerts = d;
+    const tbody = document.getElementById('alerts-tbody');
+    const items = d.cases || [];
+    if (!items.length) {
+      tbody.innerHTML = DataWatch.emptyRowHtml(9);
+      return;
+    }
+
+    tbody.innerHTML = items.map((a) => {
+      const assigneeCell = canDecide
+        ? `<select onchange="assignAlertHandler('${DataWatch.escapeHtml(a.event_id)}', this.value)" class="text-xs border border-slate-200 rounded px-2 py-1 bg-white">
+            <option value="">${DataWatch.escapeHtml(DataWatch.term(a.assigned_to))}</option>
+            ${availableHandlers.map((h) => `<option value="${h}" ${a.assigned_to === h ? 'selected' : ''}>@${h}</option>`).join('')}
+          </select>`
+        : `<span class="text-slate-600">${DataWatch.escapeHtml(DataWatch.term(a.assigned_to))}</span>`;
+
+      const actionBtns = `
+        <div class="inline-flex items-center gap-1.5">
+          <a href="/cases?event_id=${encodeURIComponent(a.event_id)}" class="px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200">Detail</a>
+          ${canDecide ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(a.event_id)}','open_review','Move ${DataWatch.escapeHtml(a.event_id)} to Verifying')" class="px-2.5 py-1 rounded bg-blue-50 text-[#2563EB] font-semibold hover:bg-blue-100">Verify</button>` : ''}
+          ${canClose ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(a.event_id)}','close_case','Mark ${DataWatch.escapeHtml(a.event_id)} as Resolved')" class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-100">Resolve</button>` : ''}
+          ${canDecide ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(a.event_id)}','dismiss_alert','Dismiss ${DataWatch.escapeHtml(a.event_id)} as Invalid / False Positive')" class="px-2.5 py-1 rounded bg-amber-50 text-amber-800 font-semibold hover:bg-amber-100">Dismiss</button>` : ''}
+        </div>
+      `;
+
+      return `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-3 font-mono font-bold text-slate-900">${DataWatch.escapeHtml(a.event_id)}</td>
+          <td class="py-3 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">${DataWatch.escapeHtml(a.occurred_at)}</td>
+          <td class="py-3 px-3 font-mono font-bold text-slate-800">${DataWatch.escapeHtml(a.user_id)} <span class="font-sans font-normal text-slate-400">(${DataWatch.escapeHtml(a.department)})</span></td>
+          <td class="py-3 px-3 font-medium text-slate-700">${DataWatch.escapeHtml(DataWatch.term(a.anomaly_pattern_label))}</td>
+          <td class="py-3 px-3 font-mono font-bold text-slate-900">${a.score}</td>
+          <td class="py-3 px-3">${DataWatch.riskBadgeHtml(a.risk_tier_4)}</td>
+          <td class="py-3 px-3">${assigneeCell}</td>
+          <td class="py-3 px-3">${DataWatch.caseStatusBadgeHtml(a.case_status)}</td>
+          <td class="py-3 px-3 text-right whitespace-nowrap">${actionBtns}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function loadAlerts() {
+    const tbody = document.getElementById('alerts-tbody');
+    if (!cachedAlerts) tbody.innerHTML = DataWatch.loadingRowHtml(9);
+    const p = new URLSearchParams({
+      status: activeAlertTab,
+      risk: document.getElementById('al-tier').value,
+      q: document.getElementById('al-q').value.trim(),
+    });
+    const res = await DataWatch.apiFetch(`/api/cases?${p.toString()}`);
+    if (!res.ok) {
+      tbody.innerHTML = DataWatch.errorRowHtml(9, res.data.error, 'loadAlerts()');
+      return;
+    }
+    renderAlerts(res.data);
+  }
+
+  async function assignAlertHandler(eventId, username) {
+    if (!username) return;
+    const res = await DataWatch.apiFetch(`/api/cases/${encodeURIComponent(eventId)}/assign`, {
+      method: 'POST',
+      body: JSON.stringify({ assignee: username }),
+    });
+    if (!res.ok) {
+      DataWatch.showToast(res.data.error || 'Could not assign alert.', 'error');
+      return;
+    }
+    DataWatch.showToast(res.data.message, 'success');
+    loadAlerts();
+  }
+
+  function promptAlertDecision(eventId, action, title) {
+    const vi = DataWatch.getLang() === 'vi';
+    DataWatch.openConfirmModal({
+      title,
+      message: vi
+        ? 'Thao tác này sẽ cập nhật trạng thái cảnh báo và ghi bất biến vào Nhật ký kiểm toán (Audit Trail).'
+        : 'This action updates the alert status and records an immutable entry in the Web–Mobile Audit Trail.',
+      requireNote: true,
+      onConfirm: async (note) => {
+        const res = await DataWatch.apiFetch(`/api/cases/${encodeURIComponent(eventId)}/decision`, {
+          method: 'POST',
+          body: JSON.stringify({ action, reason_note: note, platform: 'Web' }),
+        });
+        if (!res.ok) {
+          DataWatch.showToast(res.data.error || 'Action failed.', 'error');
+          return;
+        }
+        DataWatch.showToast(res.data.message, 'success');
+        DataWatch.loadNotifications();
+        loadAlerts();
+      },
+    });
+  }
+
+  window.onDataWatchStateChanged = () => loadAlerts();
+  window.onLanguageChanged = () => { if (cachedAlerts) renderAlerts(cachedAlerts); };
+  highlightAlertTabs();
+  loadAlerts();
+</script>
+{% endblock %}
+

@@ -1,0 +1,630 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+{% if perms.is_anonymized_overview %}
+<div class="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-4 text-xs text-amber-900">
+  <div>
+    <strong>Viewer / Observer (Anonymized Read-Only):</strong> Monitored user identities are masked. Interactive What-if threshold controls, Live Replay, and case decisions are restricted by RBAC.
+  </div>
+  <span class="shrink-0 px-2 py-0.5 font-bold bg-amber-100 text-amber-800 rounded">READ-ONLY</span>
+</div>
+{% endif %}
+
+<!-- What-if Policy & Observation Window Control Bar -->
+<section class="bg-white rounded-xl border border-[#E2E8F0] p-4 mb-6 shadow-sm">
+  <div class="flex flex-wrap items-center justify-between gap-5">
+    <div class="flex-1 min-w-[280px]">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-600" data-i18n="ov.whatif.title">What-if Threshold Simulation</span>
+          <span class="text-[11px] text-slate-400" data-i18n="ov.whatif.sub">(Decoupled from ML model — re-tiers alerts without retraining)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-500" data-i18n="ov.whatif.threshold">Alert threshold:</span>
+          <span id="threshold-value-pill" class="px-2.5 py-0.5 text-sm font-bold bg-[#2563EB] text-white rounded-md font-mono">{{ state.threshold }}</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-xs font-mono text-slate-400">50</span>
+        <input id="threshold-slider" type="range" min="50" max="90" step="1" value="{{ state.threshold }}"
+          {% if not perms.can_drag_threshold %}disabled{% endif %} class="dw-slider flex-1" />
+        <span class="text-xs font-mono text-slate-400">90</span>
+        {% if perms.can_drag_threshold %}
+        <div class="flex items-center gap-1 ml-1">
+          <button type="button" onclick="setThresholdPreset(60)" class="px-2 py-1 text-xs font-semibold rounded border border-slate-200 hover:bg-slate-100">60</button>
+          <button type="button" onclick="setThresholdPreset(70)" class="px-2 py-1 text-xs font-semibold rounded border border-slate-200 hover:bg-slate-100">70</button>
+          <button type="button" onclick="setThresholdPreset(80)" class="px-2 py-1 text-xs font-semibold rounded border border-slate-200 hover:bg-slate-100">80</button>
+          <button type="button" onclick="saveThresholdPolicy()"
+            class="ml-1 px-3 py-1 text-xs font-semibold rounded-lg bg-[#172B4D] text-white hover:bg-slate-800 transition"
+            data-i18n="ov.whatif.save">Save policy</button>
+        </div>
+        {% endif %}
+      </div>
+      <div class="flex flex-wrap items-center gap-4 mt-2 text-[11px] text-slate-500">
+        <span><strong class="text-[#16A34A]">0–29:</strong> Low / Thấp</span>
+        <span><strong class="text-[#F59E0B]">30–49:</strong> Medium / Trung bình</span>
+        <span><strong class="text-[#EA580C]">50–<span id="band-high-top">74</span>:</strong> High / Cao</span>
+        <span><strong class="text-[#DC2626]">&ge; <span id="band-crit">{{ state.threshold }}</span>:</strong> Critical / Nghiêm trọng</span>
+      </div>
+    </div>
+
+    <div class="border-l border-slate-200 pl-5">
+      <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2" data-i18n="ov.whatif.window">Observation Window</p>
+      <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+        <button type="button" data-window="1" onclick="setWindowDays(1)" {% if not perms.can_drag_threshold %}disabled{% endif %} class="win-btn px-3 py-1.5 text-xs font-semibold rounded-md">24h</button>
+        <button type="button" data-window="5" onclick="setWindowDays(5)" {% if not perms.can_drag_threshold %}disabled{% endif %} class="win-btn px-3 py-1.5 text-xs font-semibold rounded-md">5 days</button>
+        <button type="button" data-window="7" onclick="setWindowDays(7)" {% if not perms.can_drag_threshold %}disabled{% endif %} class="win-btn px-3 py-1.5 text-xs font-semibold rounded-md">7 days</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 KPI Statistics Cards (Icon + Value + Label + % vs Previous Period) -->
+<section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6">
+  <!-- 1. Monitored Accounts -->
+  <div class="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <div class="flex items-center justify-between">
+      <span class="p-2 rounded-lg bg-blue-50 text-[#2563EB]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      </span>
+      <span id="kpi-delta-users" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-full">+0.0%</span>
+    </div>
+    <p id="kpi-users" class="text-2xl font-extrabold text-[#1E293B] mt-3">120</p>
+    <p class="text-xs font-semibold text-[#64748B] mt-0.5" data-i18n="ov.kpi.users">Monitored Accounts</p>
+  </div>
+
+  <!-- 2. Activities Today -->
+  <div class="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <div class="flex items-center justify-between">
+      <span class="p-2 rounded-lg bg-indigo-50 text-indigo-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+      </span>
+      <span id="kpi-delta-activities" class="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 rounded-full">+11.4%</span>
+    </div>
+    <p id="kpi-activities" class="text-2xl font-extrabold text-[#1E293B] mt-3">1,080</p>
+    <p class="text-xs font-semibold text-[#64748B] mt-0.5" data-i18n="ov.kpi.activities">Activities Today</p>
+  </div>
+
+  <!-- 3. Anomalies Detected -->
+  <div class="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <div class="flex items-center justify-between">
+      <span class="p-2 rounded-lg bg-amber-50 text-[#F59E0B]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+      </span>
+      <span id="kpi-delta-anomalies" class="px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-700 rounded-full">+24.8%</span>
+    </div>
+    <p id="kpi-anomalies" class="text-2xl font-extrabold text-[#1E293B] mt-3">17</p>
+    <p class="text-xs font-semibold text-[#64748B] mt-0.5" data-i18n="ov.kpi.anomalies">Anomalies Detected</p>
+  </div>
+
+  <!-- 4. High & Critical Risk Accounts -->
+  <div class="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <div class="flex items-center justify-between">
+      <span class="p-2 rounded-lg bg-red-50 text-[#DC2626]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/></svg>
+      </span>
+      <span id="kpi-delta-high" class="px-2 py-0.5 text-[11px] font-semibold bg-red-50 text-red-700 rounded-full">+16.7%</span>
+    </div>
+    <p id="kpi-high-users" class="text-2xl font-extrabold text-[#DC2626] mt-3">6</p>
+    <p class="text-xs font-semibold text-[#64748B] mt-0.5" data-i18n="ov.kpi.high_users">High &amp; Critical Accounts</p>
+  </div>
+
+  <!-- 5. Unresolved Alerts -->
+  <div class="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <div class="flex items-center justify-between">
+      <span class="p-2 rounded-lg bg-emerald-50 text-[#16A34A]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </span>
+      <span id="kpi-delta-open" class="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 rounded-full">-8.3%</span>
+    </div>
+    <p id="kpi-open-cases" class="text-2xl font-extrabold text-[#1E293B] mt-3">4</p>
+    <p class="text-xs font-semibold text-[#64748B] mt-0.5" data-i18n="ov.kpi.open_cases">Unresolved Alerts</p>
+  </div>
+</section>
+
+<!-- 4 Charts Grid (Line Trend + Donut Ratio + 4-Tier Bar + Horizontal Anomaly Categories) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+  <!-- Chart 1: Line Chart - Activity deviation over time (7 cols) -->
+  <div class="lg:col-span-7 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div>
+        <h2 class="text-sm font-bold text-[#1E293B]" data-i18n="ov.chart.trend">Activity deviation over time</h2>
+        <p class="text-xs text-[#64748B]" data-i18n="ov.chart.trend_sub">Account activity &amp; anomaly signals over time</p>
+      </div>
+      <span class="text-[11px] text-slate-400">Activity deviation over time</span>
+    </div>
+    <div class="relative w-full h-52" id="trend-chart-wrapper">
+      <svg id="trend-svg" class="w-full h-full" viewBox="0 0 680 200" preserveAspectRatio="none"></svg>
+      <div id="trend-tooltip" class="dw-chart-tooltip"></div>
+    </div>
+  </div>
+
+  <!-- Chart 2: Donut Chart - Normal vs Anomalous Activity Ratio (5 cols) -->
+  <div class="lg:col-span-5 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm flex flex-col justify-between">
+    <h2 class="text-sm font-bold text-[#1E293B] mb-2" data-i18n="ov.chart.donut">Normal vs Anomalous Ratio</h2>
+    <div class="flex items-center justify-around gap-4 my-auto py-2">
+      <div class="relative w-36 h-36">
+        <svg id="donut-svg" viewBox="0 0 42 42" class="w-full h-full -rotate-90"></svg>
+        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span id="donut-center-pct" class="text-lg font-extrabold text-[#1E293B]">73%</span>
+          <span class="text-[10px] text-slate-400 uppercase font-semibold">Normal</span>
+        </div>
+      </div>
+      <div id="donut-legend" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Chart 3: Vertical Bar Chart - 4-Tier Risk Distribution (6 cols) -->
+  <div class="lg:col-span-6 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <h2 class="text-sm font-bold text-[#1E293B] mb-3" data-i18n="ov.chart.tier4">Risk Level Distribution (4 Tiers)</h2>
+    <div class="w-full h-48">
+      <svg id="tier4-bar-svg" class="w-full h-full" viewBox="0 0 520 185"></svg>
+    </div>
+  </div>
+
+  <!-- Chart 4: Horizontal Bar Chart - Anomaly Categories Breakdown (6 cols) -->
+  <div class="lg:col-span-6 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <h2 class="text-sm font-bold text-[#1E293B] mb-3" data-i18n="ov.chart.categories">Anomalous Behavior Breakdown</h2>
+    <div id="horiz-categories-chart" class="space-y-2.5"></div>
+  </div>
+</section>
+
+<!-- Bottom Grid: Recent Security Events Table (2/3) + Selected Item Context Panel (1/3) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <!-- Recent Security Events Table -->
+  <div class="lg:col-span-8 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="font-bold text-base text-[#1E293B]" data-i18n="ov.table.title">Recent Security Events</h2>
+        <p class="text-xs text-[#64748B]">Click any event to inspect explainable DSS signals on the right</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="filter-log-type" onchange="loadOverview()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
+          <option value="All">All channels</option>
+          <option value="Logon">Logon</option>
+          <option value="File">File</option>
+          <option value="Device">Device</option>
+          <option value="Email">Email</option>
+        </select>
+        <select id="filter-risk" onchange="loadOverview()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
+          <option value="All">All tiers</option>
+          <option value="Critical">Critical (75–100)</option>
+          <option value="High">High (50–74)</option>
+          <option value="Medium">Medium (30–49)</option>
+          <option value="Low">Low (0–29)</option>
+        </select>
+        <a href="/alerts" class="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-[#2563EB] border border-blue-200 rounded-lg hover:bg-blue-100" data-i18n="ov.table.view_all">View all events →</a>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="font-semibold uppercase text-slate-500 border-b border-slate-200 bg-slate-50">
+          <tr>
+            <th class="py-2.5 px-2.5" data-i18n="common.time">Time</th>
+            <th class="py-2.5 px-2.5" data-i18n="common.event_id">Event ID</th>
+            <th class="py-2.5 px-2.5" data-i18n="common.user_id">User ID</th>
+            <th class="py-2.5 px-2.5" data-i18n="common.department">Department</th>
+            <th class="py-2.5 px-2.5" data-i18n="common.activity_type">Type</th>
+            <th class="py-2.5 px-2.5" data-i18n="common.score">Score</th>
+            <th class="py-2.5 px-2.5" data-i18n="common.severity">Severity</th>
+            <th class="py-2.5 px-2.5" data-i18n="common.status">Status</th>
+          </tr>
+        </thead>
+        <tbody id="risk-events-tbody" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Selected Item Detail Panel -->
+  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm flex flex-col justify-between">
+    <div>
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-400" data-i18n="ov.sel.title">Selected item</p>
+          <h3 id="sel-user-title" class="text-xl font-bold text-slate-900 mt-0.5">User U-015</h3>
+          <p id="sel-event-meta" class="text-xs text-slate-500 mt-0.5 font-mono">EV-210 &bull; Finance</p>
+        </div>
+        <span id="sel-status-label" class="px-2.5 py-1 text-[11px] font-bold bg-red-50 text-red-700 border border-red-200 rounded-md">VERIFY CONTEXT</span>
+      </div>
+
+      <div class="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="flex items-baseline justify-between">
+          <div class="flex items-baseline gap-2">
+            <span id="sel-score" class="text-4xl font-extrabold text-[#DC2626]">86</span>
+            <span class="text-xs font-medium text-slate-500">/ 100</span>
+          </div>
+          <div id="sel-risk-badge"></div>
+        </div>
+        <p class="text-xs text-slate-500 italic mt-1.5 font-medium">Illustrative score; not a verdict</p>
+      </div>
+
+      <div class="mt-4 space-y-2.5">
+        <p class="text-xs font-bold uppercase tracking-wide text-slate-500" data-i18n="ov.sel.signals">Explainable Signals</p>
+        <div id="sel-signals-list" class="space-y-2.5"></div>
+      </div>
+
+      <div class="mt-4 flex items-center gap-2">
+        <a id="sel-timeline-link" href="/timeline/U-015" class="flex-1 text-center py-1.5 text-xs font-semibold text-[#2563EB] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100">Risk Timeline</a>
+        <a id="sel-case-link" href="/cases?event_id=EV-210" class="flex-1 text-center py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded-lg hover:bg-slate-200">Investigate</a>
+      </div>
+    </div>
+
+    <!-- Quick Decision Controls -->
+    <div class="mt-5 pt-4 border-t border-slate-200">
+      {% if perms.can_decide_review_monitor %}
+      <label for="quick-decision-note" class="block text-xs font-semibold text-slate-700 mb-1.5">
+        <span data-i18n="ov.sel.note">Decision note / Reason</span> <span class="text-red-600">*</span>
+      </label>
+      <textarea id="quick-decision-note" rows="2" placeholder="Mandatory verification note..."
+        class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-2"></textarea>
+      <p id="quick-note-error" class="hidden text-xs text-red-600 font-medium mb-2"></p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="submitQuickDecision('open_review')"
+          class="py-2 px-3 bg-[#2563EB] text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition" data-i18n="ov.sel.open_review">Open review</button>
+        <button type="button" onclick="submitQuickDecision('keep_monitoring')"
+          class="py-2 px-3 bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold rounded-lg hover:bg-slate-200 transition" data-i18n="ov.sel.monitor">Monitor</button>
+      </div>
+      {% else %}
+      <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600">
+        {% if role == 'admin' %}
+        <strong>Separation of Duties:</strong> System Admin cannot submit analyst case decisions.
+        {% else %}
+        <strong>Restricted by RBAC:</strong> Viewer role is read-only.
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let currentThreshold = {{ state.threshold }};
+  let currentWindow = {{ state.window_days }};
+  let lastOverviewPayload = null;
+  let currentEvents = [];
+  let selectedEventId = null;
+
+  function updateBandLabels(t) {
+    document.getElementById('threshold-value-pill').textContent = t;
+    const critFloor = Math.max(65, t);
+    document.getElementById('band-crit').textContent = critFloor;
+    document.getElementById('band-high-top').textContent = Math.max(51, critFloor - 1);
+  }
+
+  function highlightWindowButtons() {
+    document.querySelectorAll('.win-btn').forEach((btn) => {
+      const w = Number(btn.dataset.window);
+      btn.className = w === currentWindow
+        ? 'win-btn px-3 py-1.5 text-xs font-semibold rounded-md bg-[#2563EB] text-white shadow-sm'
+        : 'win-btn px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:bg-white';
+    });
+  }
+
+  function setThresholdPreset(val) {
+    currentThreshold = val;
+    document.getElementById('threshold-slider').value = val;
+    updateBandLabels(val);
+    loadOverview();
+  }
+
+  function setWindowDays(days) {
+    currentWindow = days;
+    highlightWindowButtons();
+    loadOverview();
+  }
+
+  async function saveThresholdPolicy() {
+    const res = await DataWatch.apiFetch('/api/threshold', {
+      method: 'POST',
+      body: JSON.stringify({ threshold: currentThreshold, window_days: currentWindow, platform: 'Web' }),
+    });
+    if (!res.ok) {
+      DataWatch.showToast(res.data.error || 'Failed to save policy.', 'error');
+      return;
+    }
+    DataWatch.showToast(`Saved policy (Threshold=${currentThreshold}, Window=${currentWindow}d).`, 'success');
+    loadOverview();
+  }
+
+  function renderTrendChart(series) {
+    const svg = document.getElementById('trend-svg');
+    const tooltip = document.getElementById('trend-tooltip');
+    const wrapper = document.getElementById('trend-chart-wrapper');
+    if (!series || !series.length) { svg.innerHTML = ''; return; }
+
+    const W = 680, H = 200, padL = 38, padR = 20, padT = 18, padB = 30;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const maxVal = Math.max(8, ...series.map((d) => d.deviations + 2));
+
+    let gridHtml = '';
+    for (let i = 0; i <= 4; i++) {
+      const val = Math.round((maxVal / 4) * i);
+      const y = padT + plotH - (plotH * i) / 4;
+      gridHtml += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E2E8F0" stroke-dasharray="4 4" />`;
+      gridHtml += `<text x="${padL - 7}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#94a3b8">${val}</text>`;
+    }
+
+    const stepX = series.length > 1 ? plotW / (series.length - 1) : plotW;
+    const pts = series.map((d, idx) => ({
+      x: padL + idx * stepX,
+      y: padT + plotH - (d.deviations / maxVal) * plotH,
+      ...d,
+    }));
+
+    const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${padT + plotH} L ${pts[0].x.toFixed(1)} ${padT + plotH} Z`;
+
+    let dotsHtml = '';
+    pts.forEach((p, idx) => {
+      dotsHtml += `<text x="${p.x}" y="${H - 9}" text-anchor="middle" font-size="11" fill="#64748B" font-weight="600">${DataWatch.escapeHtml(p.label)}</text>`;
+      dotsHtml += `<circle cx="${p.x}" cy="${p.y}" r="5.5" fill="#2563EB" stroke="#fff" stroke-width="2" class="cursor-pointer trend-dot" data-idx="${idx}" />`;
+      if (p.high_alerts > 0) {
+        dotsHtml += `<circle cx="${p.x}" cy="${Math.max(padT + 5, p.y - 12)}" r="3.2" fill="#DC2626" />`;
+      }
+    });
+
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="dwAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2563EB" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#2563EB" stop-opacity="0.01" />
+        </linearGradient>
+      </defs>
+      ${gridHtml}
+      <path d="${areaPath}" fill="url(#dwAreaGrad)" />
+      <path d="${linePath}" fill="none" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      ${dotsHtml}
+    `;
+
+    svg.querySelectorAll('.trend-dot').forEach((dot) => {
+      dot.addEventListener('mouseenter', () => {
+        const p = pts[Number(dot.dataset.idx)];
+        const rect = wrapper.getBoundingClientRect();
+        tooltip.innerHTML = `<strong>${DataWatch.escapeHtml(p.label)}</strong><br/>Deviations: <strong>${p.deviations}</strong><br/>High/Critical: <strong>${p.high_alerts}</strong>`;
+        tooltip.style.left = `${(p.x / W) * rect.width}px`;
+        tooltip.style.top = `${(p.y / H) * rect.height}px`;
+        tooltip.classList.add('visible');
+      });
+      dot.addEventListener('mouseleave', () => tooltip.classList.remove('visible'));
+    });
+  }
+
+  function renderDonutChart(ratio) {
+    const svg = document.getElementById('donut-svg');
+    const normPct = ratio.normal_pct || 0;
+    const anomPct = ratio.anomalous_pct || 0;
+    document.getElementById('donut-center-pct').textContent = `${Math.round(normPct)}%`;
+
+    svg.innerHTML = `
+      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#E2E8F0" stroke-width="5.5"></circle>
+      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#16A34A" stroke-width="5.5"
+        stroke-dasharray="${normPct} ${100 - normPct}" stroke-dashoffset="0"></circle>
+      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#DC2626" stroke-width="5.5"
+        stroke-dasharray="${anomPct} ${100 - anomPct}" stroke-dashoffset="-${normPct}"></circle>
+    `;
+
+    const vi = DataWatch.getLang() === 'vi';
+    document.getElementById('donut-legend').innerHTML = `
+      <div class="flex items-center gap-2">
+        <span class="w-3 h-3 rounded-full bg-[#16A34A] inline-block"></span>
+        <div>
+          <p class="font-semibold text-slate-800">${vi ? 'Hoạt động bình thường' : 'Normal Activity'}</p>
+          <p class="text-slate-500 font-mono">${ratio.normal_count} (${normPct}%)</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="w-3 h-3 rounded-full bg-[#DC2626] inline-block"></span>
+        <div>
+          <p class="font-semibold text-slate-800">${vi ? 'Hành vi bất thường' : 'Anomalous Activity'}</p>
+          <p class="text-slate-500 font-mono">${ratio.anomalous_count} (${anomPct}%)</p>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderTier4BarChart(tiers) {
+    const svg = document.getElementById('tier4-bar-svg');
+    const colors = { Low: '#16A34A', Medium: '#F59E0B', High: '#EA580C', Critical: '#DC2626' };
+    const W = 520, H = 185, padL = 36, padR = 20, padT = 22, padB = 32;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const maxVal = Math.max(4, ...tiers.map((t) => t.count));
+
+    let html = '';
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + plotH - (plotH * i) / 4;
+      html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E2E8F0" stroke-dasharray="3 3" />`;
+    }
+
+    const colW = plotW / tiers.length;
+    tiers.forEach((item, idx) => {
+      const barW = 54;
+      const cx = padL + idx * colW + colW / 2;
+      const h = (item.count / maxVal) * plotH;
+      const x = cx - barW / 2;
+      const y = padT + plotH - h;
+      html += `<rect x="${x}" y="${y}" width="${barW}" height="${Math.max(3, h)}" rx="6" fill="${colors[item.tier] || '#2563EB'}" />`;
+      html += `<text x="${cx}" y="${y - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="#1E293B">${item.count}</text>`;
+      html += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#475569">${DataWatch.escapeHtml(DataWatch.term(item.tier))}</text>`;
+    });
+    svg.innerHTML = html;
+  }
+
+  function renderHorizontalCategories(cats) {
+    const container = document.getElementById('horiz-categories-chart');
+    const maxCount = Math.max(1, ...cats.map((c) => c.count));
+    container.innerHTML = cats.map((c) => {
+      const pct = Math.round((c.count / maxCount) * 100);
+      return `
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-medium text-slate-700">${DataWatch.escapeHtml(DataWatch.term(c.label))}</span>
+            <span class="font-mono font-bold text-slate-800">${c.count}</span>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+            <div class="bg-[#2563EB] h-2.5 rounded-full transition-all duration-300" style="width:${Math.max(4, pct)}%"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function selectEvent(eventId) {
+    const ev = currentEvents.find((e) => e.event_id === eventId) || currentEvents[0];
+    if (!ev) return;
+    selectedEventId = ev.event_id;
+
+    document.querySelectorAll('#risk-events-tbody tr').forEach((tr) => {
+      tr.classList.toggle('dw-row-active', tr.dataset.eventId === selectedEventId);
+    });
+
+    document.getElementById('sel-user-title').textContent = `User ${ev.user_id}`;
+    document.getElementById('sel-event-meta').textContent = `${ev.event_id} • ${ev.department}`;
+    document.getElementById('sel-status-label').textContent = ev.status_label;
+    const scoreEl = document.getElementById('sel-score');
+    scoreEl.textContent = ev.score;
+    scoreEl.className = ev.risk_tier_4 === 'Critical'
+      ? 'text-4xl font-extrabold text-[#DC2626]'
+      : ev.risk_tier_4 === 'High'
+      ? 'text-4xl font-extrabold text-[#EA580C]'
+      : ev.risk_tier_4 === 'Medium'
+      ? 'text-4xl font-extrabold text-[#F59E0B]'
+      : 'text-4xl font-extrabold text-[#16A34A]';
+
+    document.getElementById('sel-risk-badge').innerHTML = DataWatch.riskBadgeHtml(ev.risk_tier_4);
+
+    document.getElementById('sel-signals-list').innerHTML = ev.signals.map((sig) => `
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="font-medium text-slate-700">${DataWatch.escapeHtml(DataWatch.term(sig.name))}</span>
+          <span class="font-mono text-slate-500">${sig.value}%</span>
+        </div>
+        <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+          <div class="${sig.color} h-2 rounded-full" style="width:${sig.value}%"></div>
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('sel-timeline-link').href = `/timeline/${encodeURIComponent(ev.user_id)}`;
+    document.getElementById('sel-case-link').href = `/cases?event_id=${encodeURIComponent(ev.event_id)}`;
+  }
+
+  function renderOverviewData(d) {
+    lastOverviewPayload = d;
+    DataWatch.updateHeaderState(d.state);
+    document.getElementById('kpi-users').textContent = d.kpi.users;
+    document.getElementById('kpi-activities').textContent = (d.kpi.activities_today || 0).toLocaleString();
+    document.getElementById('kpi-anomalies').textContent = d.kpi.anomalies_detected;
+    document.getElementById('kpi-high-users').textContent = d.kpi.high_risk_users;
+    document.getElementById('kpi-open-cases').textContent = d.kpi.open_cases;
+
+    if (d.kpi.deltas) {
+      document.getElementById('kpi-delta-users').textContent = d.kpi.deltas.users;
+      document.getElementById('kpi-delta-activities').textContent = d.kpi.deltas.activities;
+      document.getElementById('kpi-delta-anomalies').textContent = d.kpi.deltas.anomalies;
+      document.getElementById('kpi-delta-high').textContent = d.kpi.deltas.high_users;
+      document.getElementById('kpi-delta-open').textContent = d.kpi.deltas.open_cases;
+    }
+
+    renderTrendChart(d.trend);
+    if (d.charts) {
+      renderDonutChart(d.charts.normal_vs_anomalous);
+      renderTier4BarChart(d.charts.tier4_distribution);
+      renderHorizontalCategories(d.charts.anomaly_categories);
+    }
+
+    currentEvents = d.events || [];
+    const tbody = document.getElementById('risk-events-tbody');
+    if (!currentEvents.length) {
+      tbody.innerHTML = DataWatch.emptyRowHtml(8);
+      return;
+    }
+
+    tbody.innerHTML = currentEvents.map((ev) => `
+      <tr data-event-id="${DataWatch.escapeHtml(ev.event_id)}" onclick="selectEvent('${DataWatch.escapeHtml(ev.event_id)}')" class="hover:bg-slate-50 cursor-pointer transition">
+        <td class="py-2.5 px-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">${DataWatch.escapeHtml(ev.occurred_at.slice(5, 16))}</td>
+        <td class="py-2.5 px-2.5 font-bold font-mono text-slate-900">${DataWatch.escapeHtml(ev.event_id)}</td>
+        <td class="py-2.5 px-2.5 font-semibold text-slate-800">${DataWatch.escapeHtml(ev.user_id)}</td>
+        <td class="py-2.5 px-2.5 text-slate-600">${DataWatch.escapeHtml(ev.department)}</td>
+        <td class="py-2.5 px-2.5">${DataWatch.logTypeBadgeHtml(ev.primary_log_type)}</td>
+        <td class="py-2.5 px-2.5 font-mono font-bold text-slate-900">${ev.score}</td>
+        <td class="py-2.5 px-2.5">${DataWatch.riskBadgeHtml(ev.risk_tier_4)}</td>
+        <td class="py-2.5 px-2.5">${DataWatch.caseStatusBadgeHtml(ev.case_status)}</td>
+      </tr>
+    `).join('');
+
+    const keep = currentEvents.find((e) => e.event_id === selectedEventId);
+    selectEvent(keep ? keep.event_id : currentEvents[0].event_id);
+  }
+
+  async function loadOverview() {
+    const tbody = document.getElementById('risk-events-tbody');
+    if (!lastOverviewPayload) tbody.innerHTML = DataWatch.loadingRowHtml(8);
+    const logType = document.getElementById('filter-log-type').value;
+    const risk = document.getElementById('filter-risk').value;
+    const url = `/api/overview?threshold=${currentThreshold}&window=${currentWindow}&log_type=${encodeURIComponent(logType)}&risk=${encodeURIComponent(risk)}`;
+    const res = await DataWatch.apiFetch(url);
+    if (!res.ok) {
+      tbody.innerHTML = DataWatch.errorRowHtml(8, res.data.error, 'loadOverview()');
+      return;
+    }
+    renderOverviewData(res.data);
+  }
+
+  async function submitQuickDecision(action) {
+    if (!selectedEventId) return;
+    const noteEl = document.getElementById('quick-decision-note');
+    const errEl = document.getElementById('quick-note-error');
+    const note = noteEl.value.trim();
+
+    if (!note) {
+      errEl.textContent = DataWatch.getLang() === 'vi'
+        ? 'Vui lòng nhập lý do xác minh bắt buộc trước khi lưu.'
+        : 'Decision note / Reason is required before submitting.';
+      errEl.classList.remove('hidden');
+      noteEl.focus();
+      return;
+    }
+    errEl.classList.add('hidden');
+
+    const res = await DataWatch.apiFetch(`/api/cases/${encodeURIComponent(selectedEventId)}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ action, reason_note: note, platform: 'Web' }),
+    });
+    if (!res.ok) {
+      errEl.textContent = res.data.error || 'Action failed.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    noteEl.value = '';
+    DataWatch.showToast(res.data.message, 'success');
+    loadOverview();
+  }
+
+  document.getElementById('threshold-slider').addEventListener('input', (e) => {
+    currentThreshold = Number(e.target.value);
+    updateBandLabels(currentThreshold);
+    loadOverview();
+  });
+
+  window.onDataWatchStateChanged = (state) => {
+    if (state) {
+      currentThreshold = state.threshold;
+      currentWindow = state.window_days;
+      document.getElementById('threshold-slider').value = currentThreshold;
+      updateBandLabels(currentThreshold);
+      highlightWindowButtons();
+    }
+    loadOverview();
+  };
+
+  window.onLanguageChanged = () => {
+    if (lastOverviewPayload) renderOverviewData(lastOverviewPayload);
+  };
+
+  updateBandLabels(currentThreshold);
+  highlightWindowButtons();
+  loadOverview();
+</script>
+{% endblock %}

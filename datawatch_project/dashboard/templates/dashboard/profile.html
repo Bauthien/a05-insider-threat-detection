@@ -1,0 +1,129 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <!-- Left Column: Account Details & Change Password -->
+  <section class="lg:col-span-5 space-y-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <p class="text-xs font-bold uppercase text-slate-400">Signed-In Identity</p>
+          <h2 class="text-xl font-bold text-slate-900 mt-0.5">{{ profile.display_name|default:request.user.username }}</h2>
+          <p class="text-xs font-mono text-slate-500">@{{ request.user.username }}</p>
+        </div>
+        <span class="px-3 py-1 text-xs font-bold uppercase rounded-lg bg-blue-100 text-blue-800">{{ role_label }}</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 text-xs pt-3 border-t border-slate-100">
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+          <span class="text-slate-400 block">Department</span>
+          <strong class="text-slate-800 mt-0.5 block">{{ profile.department }}</strong>
+        </div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+          <span class="text-slate-400 block">Role Key</span>
+          <strong class="font-mono text-slate-800 mt-0.5 block">{{ role }}</strong>
+        </div>
+      </div>
+
+      <!-- Short-lived JWT Bearer Token (for Flutter Mobile / API testing) -->
+      <div class="mt-4 pt-4 border-t border-slate-100">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-bold text-slate-700">Active Short-Lived JWT Token</span>
+          <button type="button" onclick="copyJwtToken()" class="text-xs font-semibold text-blue-600 hover:underline">Copy Bearer Token</button>
+        </div>
+        <textarea id="jwt-token-box" readonly rows="3" class="w-full p-2.5 text-[11px] font-mono bg-slate-900 text-emerald-300 rounded-lg resize-none">{{ jwt_token }}</textarea>
+        <p class="text-[11px] text-slate-400 mt-1">Valid for 2 hours. Use as <code class="font-mono">Authorization: Bearer &lt;token&gt;</code> for Flutter Mobile or REST API clients.</p>
+      </div>
+    </div>
+
+    <!-- Change Password Form -->
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+      <h3 class="text-base font-bold text-slate-900">Change Password</h3>
+      <p class="text-xs text-slate-500 mt-0.5 mb-4">Update your hashed portal password securely</p>
+
+      <div id="pwd-msg" class="hidden mb-3 p-3 rounded-lg text-xs font-medium"></div>
+
+      <form id="change-password-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Current Password</label>
+          <input id="cp-current" type="password" required class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">New Password (min 3 characters)</label>
+          <input id="cp-new" type="password" required minlength="3" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+          <input id="cp-confirm" type="password" required minlength="3" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+        </div>
+        <button type="submit" class="w-full py-2.5 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+          Update Password
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Right Column: Effective RBAC Permission Matrix -->
+  <section class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Your Effective RBAC Permissions</h3>
+        <p class="text-xs text-slate-500">Enforced across both Web UI and Django REST API endpoints</p>
+      </div>
+      <span class="px-2.5 py-1 text-xs font-bold bg-slate-100 text-slate-700 rounded-md">{{ role_label }}</span>
+    </div>
+
+    <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+      {% for label, allowed in matrix_rows %}
+      <div class="flex items-center justify-between px-4 py-3 text-xs {% if allowed %}bg-white{% else %}bg-slate-50/70{% endif %}">
+        <span class="font-medium text-slate-800">{{ label }}</span>
+        {% if allowed %}
+        <span class="px-2.5 py-0.5 font-semibold rounded-full bg-emerald-100 text-emerald-800">Allowed</span>
+        {% else %}
+        <span class="px-2.5 py-0.5 font-semibold rounded-full bg-red-100 text-red-700">Restricted</span>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function copyJwtToken() {
+    const box = document.getElementById('jwt-token-box');
+    navigator.clipboard?.writeText(box.value).then(() => {
+      DataWatch.showToast('JWT Bearer token copied to clipboard.', 'success');
+    }).catch(() => {
+      box.select();
+      document.execCommand('copy');
+      DataWatch.showToast('JWT Bearer token copied.', 'success');
+    });
+  }
+
+  document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('pwd-msg');
+    msg.classList.add('hidden');
+    const res = await DataWatch.apiFetch('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        current_password: document.getElementById('cp-current').value,
+        new_password: document.getElementById('cp-new').value,
+        confirm_password: document.getElementById('cp-confirm').value,
+      }),
+    });
+    msg.classList.remove('hidden');
+    if (!res.ok) {
+      msg.className = 'mb-3 p-3 rounded-lg text-xs font-medium bg-red-50 border border-red-200 text-red-700';
+      msg.textContent = res.data.error || 'Could not change password.';
+      return;
+    }
+    msg.className = 'mb-3 p-3 rounded-lg text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-800';
+    msg.textContent = res.data.message || 'Password updated successfully.';
+    e.target.reset();
+    DataWatch.showToast('Password updated.', 'success');
+  });
+</script>
+{% endblock %}
+

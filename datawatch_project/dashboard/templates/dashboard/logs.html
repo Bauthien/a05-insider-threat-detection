@@ -1,0 +1,368 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<!-- Channel Summary Counts (Visible to all roles including Viewer) -->
+<section class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-5">
+  <div class="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <p class="text-[11px] font-bold uppercase text-slate-400">Total Logs</p>
+    <p id="cnt-total" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+  </div>
+  <div class="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <p class="text-[11px] font-bold uppercase text-red-500">Anomalous</p>
+    <p id="cnt-anomalous" class="text-2xl font-bold text-red-600 mt-1">0</p>
+  </div>
+  <div class="bg-white p-4 rounded-xl border border-indigo-100 shadow-sm">
+    <p class="text-[11px] font-bold uppercase text-indigo-500">Logon</p>
+    <p id="cnt-Logon" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+  </div>
+  <div class="bg-white p-4 rounded-xl border border-sky-100 shadow-sm">
+    <p class="text-[11px] font-bold uppercase text-sky-500">File Access / Copy</p>
+    <p id="cnt-File" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+  </div>
+  <div class="bg-white p-4 rounded-xl border border-orange-100 shadow-sm">
+    <p class="text-[11px] font-bold uppercase text-orange-500">Device USB</p>
+    <p id="cnt-Device" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+  </div>
+  <div class="bg-white p-4 rounded-xl border border-violet-100 shadow-sm">
+    <p class="text-[11px] font-bold uppercase text-violet-500">Email</p>
+    <p id="cnt-Email" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+  </div>
+</section>
+
+{% if perms.can_view_log_counts_only %}
+<!-- Access Restricted Notice for Viewer -->
+<section class="bg-white rounded-2xl border border-red-200 p-8 shadow-sm text-center max-w-2xl mx-auto">
+  <span class="px-3 py-1 text-xs font-bold bg-red-100 text-red-800 rounded-md">RESTRICTED BY RBAC (403)</span>
+  <h2 class="text-xl font-bold text-slate-900 mt-3">Sensitive Activity Logs Are Restricted for Viewer Role</h2>
+  <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+    Viewer / Observer accounts can inspect aggregate log counts only. Detailed rows, IP addresses, file paths, and <code
+      class="px-1.5 py-0.5 bg-slate-100 rounded text-xs">raw_detail</code> require Security Analyst or Security Manager
+    authorization.
+  </p>
+  <div class="mt-5">
+    <button type="button" onclick="openRawLogDrawer(1)"
+      class="px-4 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+      Test Raw Log Detail API (Verify HTTP 403)
+    </button>
+  </div>
+</section>
+{% else %}
+<!-- 6-Criteria Filter Bar -->
+<section class="bg-white rounded-xl border border-[#E2E8F0] p-4 mb-5 shadow-sm">
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-3 items-end">
+    <div class="xl:col-span-2">
+      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Keyword / IP</label>
+      <input id="log-q" type="text" value="{{ preselect_q }}" placeholder="User ID, IP, resource, summary..."
+        class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+    </div>
+    <div>
+      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.user_id">User
+        ID</label>
+      <select id="log-user" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+        <option value="All">All users</option>
+        {% for u in monitored_users %}
+        <option value="{{ u }}" {% if u == preselect_user %}selected{% endif %}>{{ u }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.activity_type">Activity
+        Type</label>
+      <select id="log-subtype" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+        <option value="All">All 5 types</option>
+        <option value="Logon">Logon / Đăng nhập</option>
+        <option value="File Access">File Access / Truy cập tệp</option>
+        <option value="File Copy">File Copy / Sao chép tệp</option>
+        <option value="Device Connect">Device Connect / Kết nối thiết bị</option>
+        <option value="Email Activity">Email Activity / Hoạt động email</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.device">Device</label>
+      <select id="log-device" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+        <option value="All">All devices</option>
+        {% for dev in devices %}
+        <option value="{{ dev }}">{{ dev }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1"
+        data-i18n="common.department">Department</label>
+      <select id="log-dept" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+        <option value="All">All departments</option>
+        {% for d in departments %}
+        <option value="{{ d }}">{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.result">Result</label>
+      <select id="log-result" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+        <option value="All">All statuses</option>
+        <option value="Success">Success / Thành công</option>
+        <option value="Flagged">Flagged / Đáng ngờ</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Date From</label>
+      <input id="log-from" type="date" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg" />
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center justify-between gap-3 mt-3 pt-3 border-t border-slate-100">
+    <div class="flex items-center gap-4">
+      <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+        <input id="log-anom-only" type="checkbox" onchange="loadLogs(1)"
+          class="rounded border-slate-300 text-blue-600" />
+        Anomalous only / Chỉ hiện bất thường
+      </label>
+      <div class="flex items-center gap-1.5 text-xs text-slate-500">
+        <span>To:</span>
+        <input id="log-to" type="date" class="px-2 py-1 text-xs border border-slate-300 rounded-lg" />
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      {% if not perms.can_view_raw_detail %}
+      <span class="px-2.5 py-1 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded-md">
+        Separation of Duties: raw_detail restricted for Admin
+      </span>
+      {% endif %}
+      <button type="button" onclick="resetLogFilters()"
+        class="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200"
+        data-i18n="common.reset">Reset</button>
+      <button type="button" onclick="loadLogs(1)"
+        class="px-4 py-1.5 text-xs font-semibold text-white bg-[#2563EB] rounded-lg hover:bg-blue-700"
+        data-i18n="common.apply">Apply filters</button>
+    </div>
+  </div>
+</section>
+
+<!-- Paginated & Sortable Activity Logs Table -->
+<section class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs text-left">
+      <thead class="font-semibold uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+        <tr>
+          <th class="py-3 px-3 dw-sortable" onclick="toggleSort('timestamp')"><span
+              data-i18n="common.time">Timestamp</span> &updownarrow;</th>
+          <th class="py-3 px-3 dw-sortable" onclick="toggleSort('user_id')"><span data-i18n="common.user_id">User
+              ID</span> &updownarrow;</th>
+          <th class="py-3 px-3" data-i18n="common.department">Department</th>
+          <th class="py-3 px-3 dw-sortable" onclick="toggleSort('log_type')"><span
+              data-i18n="common.activity_type">Event Type</span> &updownarrow;</th>
+          <th class="py-3 px-3" data-i18n="common.resource">File / Resource</th>
+          <th class="py-3 px-3 dw-sortable" onclick="toggleSort('device')"><span data-i18n="common.device">Device</span>
+            &updownarrow;</th>
+          <th class="py-3 px-3" data-i18n="common.ip">IP Address</th>
+          <th class="py-3 px-3" data-i18n="common.result">Result</th>
+          <th class="py-3 px-3 dw-sortable" onclick="toggleSort('score')"><span data-i18n="common.score">Risk
+              Score</span> &updownarrow;</th>
+          <th class="py-3 px-3 text-right">Raw</th>
+        </tr>
+      </thead>
+      <tbody id="logs-tbody" class="divide-y divide-slate-100"></tbody>
+    </table>
+  </div>
+
+  <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+    <span id="logs-page-info">Page 1 of 1</span>
+    <div class="flex items-center gap-2">
+      <button id="logs-prev-btn" type="button" onclick="changeLogPage(-1)"
+        class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold hover:bg-slate-100 disabled:opacity-40"
+        data-i18n="common.prev">Previous</button>
+      <button id="logs-next-btn" type="button" onclick="changeLogPage(1)"
+        class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold hover:bg-slate-100 disabled:opacity-40"
+        data-i18n="common.next">Next</button>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Slide-over Raw Log Drawer -->
+<div id="raw-drawer-backdrop" class="dw-drawer-backdrop" onclick="if (event.target === this) closeRawDrawer()">
+  <div class="dw-drawer-panel">
+    <div class="flex items-center justify-between pb-4 border-b border-slate-200">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Evidence Verification</span>
+        <h3 class="text-lg font-bold text-slate-900">Raw Log Drawer</h3>
+      </div>
+      <button type="button" onclick="closeRawDrawer()"
+        class="px-3 py-1.5 text-xs font-semibold bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">Close</button>
+    </div>
+    <div id="raw-drawer-body" class="mt-5"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let logPage = 1;
+  let logNumPages = 1;
+  let sortBy = 'timestamp';
+  let sortDir = 'desc';
+  let lastLogsData = null;
+
+  function toggleSort(col) {
+    if (sortBy === col) {
+      sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+    } else {
+      sortBy = col;
+      sortDir = 'desc';
+    }
+    loadLogs(1);
+  }
+
+  function resetLogFilters() {
+    document.getElementById('log-q').value = '';
+    document.getElementById('log-user').value = 'All';
+    document.getElementById('log-subtype').value = 'All';
+    document.getElementById('log-device').value = 'All';
+    document.getElementById('log-dept').value = 'All';
+    document.getElementById('log-result').value = 'All';
+    document.getElementById('log-from').value = '';
+    document.getElementById('log-to').value = '';
+    document.getElementById('log-anom-only').checked = false;
+    loadLogs(1);
+  }
+
+  function changeLogPage(delta) {
+    const next = logPage + delta;
+    if (next >= 1 && next <= logNumPages) loadLogs(next);
+  }
+
+  function renderLogsTable(d) {
+    lastLogsData = d;
+    document.getElementById('cnt-total').textContent = d.total_logs;
+    document.getElementById('cnt-anomalous').textContent = d.anomalous_total;
+    ['Logon', 'File', 'Device', 'Email'].forEach((t) => {
+      const el = document.getElementById(`cnt-${t}`);
+      if (el) el.textContent = d.counts_by_type[t] || 0;
+    });
+
+    const tbody = document.getElementById('logs-tbody');
+    if (!tbody || d.restricted) return;
+
+    logNumPages = d.num_pages || 1;
+    document.getElementById('logs-page-info').textContent = `Page ${d.page} / ${d.num_pages} (${d.filtered_total} records)`;
+    document.getElementById('logs-prev-btn').disabled = !d.has_prev;
+    document.getElementById('logs-next-btn').disabled = !d.has_next;
+
+    if (!d.rows.length) {
+      tbody.innerHTML = DataWatch.emptyRowHtml(10);
+      return;
+    }
+
+    tbody.innerHTML = d.rows.map((r) => `
+      <tr class="hover:bg-slate-50 transition ${r.is_anomalous ? 'bg-red-50/25' : ''}">
+        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+          <div class="font-semibold text-slate-800">${DataWatch.escapeHtml(r.display_time)}</div>
+          <div class="text-[10px] text-slate-400">${DataWatch.escapeHtml(r.timestamp.slice(0, 10))}</div>
+        </td>
+        <td class="py-2.5 px-3 font-mono font-bold text-slate-900">${DataWatch.escapeHtml(r.user_id)}</td>
+        <td class="py-2.5 px-3 text-slate-600">${DataWatch.escapeHtml(r.department)}</td>
+        <td class="py-2.5 px-3">${DataWatch.logTypeBadgeHtml(r.activity_subtype)}</td>
+        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-700 max-w-[200px] truncate" title="${DataWatch.escapeHtml(r.resource_target)}">${DataWatch.escapeHtml(r.resource_target)}</td>
+        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-700">${DataWatch.escapeHtml(r.device_code)}</td>
+        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-500">${DataWatch.escapeHtml(r.source_ip)}</td>
+        <td class="py-2.5 px-3">
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full ${r.result_status === 'Flagged' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">
+            ${DataWatch.escapeHtml(DataWatch.term(r.result_status))}
+          </span>
+        </td>
+        <td class="py-2.5 px-3">
+          <span class="font-mono font-bold mr-1">${r.event_risk_score}</span>
+          ${DataWatch.riskBadgeHtml(r.risk_tier_4)}
+        </td>
+        <td class="py-2.5 px-3 text-right">
+          <button type="button" onclick="openRawLogDrawer(${r.id})"
+            class="px-2.5 py-1 text-[11px] font-semibold rounded-lg border ${d.can_view_raw_detail ? 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100' : 'border-amber-200 bg-amber-50 text-amber-800'}">
+            ${d.can_view_raw_detail ? 'Detail' : '403'}
+          </button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function loadLogs(page = 1) {
+    logPage = page;
+    const tbody = document.getElementById('logs-tbody');
+    if (tbody && !lastLogsData) tbody.innerHTML = DataWatch.loadingRowHtml(10);
+
+    const params = new URLSearchParams();
+    params.set('page', String(page));
+    params.set('sort_by', sortBy);
+    params.set('sort_dir', sortDir);
+
+    const qEl = document.getElementById('log-q');
+    if (qEl) {
+      params.set('q', qEl.value.trim());
+      params.set('user_id', document.getElementById('log-user').value);
+      params.set('subtype', document.getElementById('log-subtype').value);
+      params.set('device', document.getElementById('log-device').value);
+      params.set('department', document.getElementById('log-dept').value);
+      params.set('result_status', document.getElementById('log-result').value);
+      params.set('date_from', document.getElementById('log-from').value);
+      params.set('date_to', document.getElementById('log-to').value);
+      params.set('anomalous_only', document.getElementById('log-anom-only').checked ? 'true' : 'false');
+    }
+
+    const res = await DataWatch.apiFetch(`/api/logs?${params.toString()}`);
+    if (!res.ok) {
+      if (tbody) tbody.innerHTML = DataWatch.errorRowHtml(10, res.data.error, 'loadLogs(1)');
+      return;
+    }
+    renderLogsTable(res.data);
+  }
+
+  async function openRawLogDrawer(logId) {
+    const backdrop = document.getElementById('raw-drawer-backdrop');
+    const body = document.getElementById('raw-drawer-body');
+    body.innerHTML = '<p class="text-xs text-slate-500">Fetching evidence payload...</p>';
+    backdrop.classList.add('open');
+
+    const res = await DataWatch.apiFetch(`/api/logs/${logId}/detail`);
+    if (res.status === 403) {
+      body.innerHTML = `
+        <div class="p-6 rounded-xl bg-red-50 border border-red-200 text-center">
+          <div class="w-12 h-12 mx-auto rounded-xl bg-red-100 text-red-700 font-bold text-base flex items-center justify-center mb-3">403</div>
+          <span class="px-2.5 py-1 text-xs font-bold bg-red-100 text-red-800 rounded">RESTRICTED BY RBAC</span>
+          <h4 class="text-base font-bold text-slate-900 mt-3">${DataWatch.escapeHtml(res.data.error || 'Access Restricted')}</h4>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">${DataWatch.escapeHtml(res.data.message)}</p>
+        </div>
+      `;
+      return;
+    }
+    if (!res.ok) {
+      body.innerHTML = `<p class="text-xs text-red-600">${DataWatch.escapeHtml(res.data.error)}</p>`;
+      return;
+    }
+
+    const lg = res.data;
+    const kvRows = Object.entries(lg.raw_detail || {}).map(([k, v]) => `
+      <div class="flex justify-between gap-4 py-2 border-b border-slate-100 text-xs">
+        <span class="font-semibold text-slate-500 font-mono">${DataWatch.escapeHtml(k)}</span>
+        <span class="text-slate-900 font-mono text-right break-all">${DataWatch.escapeHtml(typeof v === 'object' ? JSON.stringify(v) : v)}</span>
+      </div>
+    `).join('');
+
+    body.innerHTML = `
+      <div class="p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-900 mb-4">${DataWatch.escapeHtml(lg.notice)}</div>
+      <div class="grid grid-cols-2 gap-3 mb-4 text-xs">
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-400 block">User &amp; Dept</span><strong class="font-mono text-slate-900">${DataWatch.escapeHtml(lg.user_id)} (${DataWatch.escapeHtml(lg.department)})</strong></div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-400 block">Device &amp; IP</span><strong class="font-mono text-slate-900">${DataWatch.escapeHtml(lg.device_code)} &bull; ${DataWatch.escapeHtml(lg.source_ip)}</strong></div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 col-span-2"><span class="text-slate-400 block">PostGIS Location</span><strong class="text-slate-800">${DataWatch.escapeHtml(lg.location_label)}</strong> ${lg.is_outside_geofence ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-red-100 text-red-700 rounded">OUTSIDE GEOFENCE</span>' : ''}</div>
+      </div>
+      <div class="mb-4"><p class="text-xs font-bold uppercase text-slate-400 mb-2">Synthetic Evidence Fields</p><div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-1">${kvRows}</div></div>
+      <div><p class="text-xs font-bold uppercase text-slate-400 mb-1.5">Raw JSONB Payload</p><pre class="p-4 rounded-xl bg-slate-900 text-emerald-300 text-xs overflow-x-auto font-mono">${DataWatch.escapeHtml(JSON.stringify(lg.raw_detail, null, 2))}</pre></div>
+    `;
+  }
+
+  function closeRawDrawer() {
+    document.getElementById('raw-drawer-backdrop').classList.remove('open');
+  }
+
+  window.onDataWatchStateChanged = () => loadLogs(1);
+  window.onLanguageChanged = () => { if (lastLogsData) renderLogsTable(lastLogsData); };
+  loadLogs(1);
+</script>
+{% endblock %}

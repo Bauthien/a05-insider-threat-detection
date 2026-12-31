@@ -1,0 +1,2738 @@
+--
+-- PostgreSQL database dump
+--
+
+\restrict vxnpaeCjfEJP1wQGZYEezdk7wlNcGYKcmWuN8viKTB0PGQfAj8IzFvk8fyTHD6s
+
+-- Dumped from database version 17.12
+-- Dumped by pg_dump version 17.12
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+--
+-- Name: topology; Type: SCHEMA; Schema: -; Owner: postgres
+--
+
+CREATE SCHEMA topology;
+
+
+ALTER SCHEMA topology OWNER TO postgres;
+
+--
+-- Name: SCHEMA topology; Type: COMMENT; Schema: -; Owner: postgres
+--
+
+COMMENT ON SCHEMA topology IS 'PostGIS Topology schema';
+
+
+--
+-- Name: pgcrypto; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
+
+
+--
+-- Name: EXTENSION pgcrypto; Type: COMMENT; Schema: -; Owner: 
+--
+
+COMMENT ON EXTENSION pgcrypto IS 'cryptographic functions';
+
+
+--
+-- Name: postgis; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA public;
+
+
+--
+-- Name: EXTENSION postgis; Type: COMMENT; Schema: -; Owner: 
+--
+
+COMMENT ON EXTENSION postgis IS 'PostGIS geometry and geography spatial types and functions';
+
+
+--
+-- Name: postgis_topology; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS postgis_topology WITH SCHEMA topology;
+
+
+--
+-- Name: EXTENSION postgis_topology; Type: COMMENT; Schema: -; Owner: 
+--
+
+COMMENT ON EXTENSION postgis_topology IS 'PostGIS topology spatial types and functions';
+
+
+--
+-- Name: uuid-ossp; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA public;
+
+
+--
+-- Name: EXTENSION "uuid-ossp"; Type: COMMENT; Schema: -; Owner: 
+--
+
+COMMENT ON EXTENSION "uuid-ossp" IS 'generate universally unique identifiers (UUIDs)';
+
+
+--
+-- Name: fn_prevent_auditlog_mutation(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.fn_prevent_auditlog_mutation() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'Security Policy Violation: dashboard_auditlog is an immutable append-only ledger. % is prohibited.', TG_OP;
+END;
+$$;
+
+
+ALTER FUNCTION public.fn_prevent_auditlog_mutation() OWNER TO postgres;
+
+--
+-- Name: fn_sync_activitylog_postgis(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.fn_sync_activitylog_postgis() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    inside_authorized BOOLEAN;
+BEGIN
+    IF NEW.longitude IS NOT NULL AND NEW.latitude IS NOT NULL THEN
+        NEW.geom_point := ST_SetSRID(ST_MakePoint(NEW.longitude, NEW.latitude), 4326);
+        IF EXISTS (SELECT 1 FROM dashboard_facilityzone WHERE is_authorized_zone = TRUE AND geom IS NOT NULL) THEN
+            SELECT EXISTS (
+                SELECT 1
+                FROM dashboard_facilityzone z
+                WHERE z.is_authorized_zone = TRUE
+                  AND z.geom IS NOT NULL
+                  AND ST_Contains(z.geom, NEW.geom_point)
+            ) INTO inside_authorized;
+            NEW.is_outside_geofence := NOT inside_authorized;
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION public.fn_sync_activitylog_postgis() OWNER TO postgres;
+
+--
+-- Name: fn_sync_facilityzone_geom(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.fn_sync_facilityzone_geom() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF NEW.wkt_polygon IS NOT NULL AND NEW.wkt_polygon <> '' THEN
+        NEW.geom := ST_GeomFromText(NEW.wkt_polygon, 4326);
+        IF NOT ST_IsValid(NEW.geom) THEN
+            NEW.geom := ST_MakeValid(NEW.geom);
+        END IF;
+        NEW.center_lon := ST_X(ST_Centroid(NEW.geom));
+        NEW.center_lat := ST_Y(ST_Centroid(NEW.geom));
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION public.fn_sync_facilityzone_geom() OWNER TO postgres;
+
+--
+-- Name: fn_sync_workstation_geom(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.fn_sync_workstation_geom() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF NEW.longitude IS NOT NULL AND NEW.latitude IS NOT NULL THEN
+        NEW.geom := ST_SetSRID(ST_MakePoint(NEW.longitude, NEW.latitude), 4326);
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION public.fn_sync_workstation_geom() OWNER TO postgres;
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: auth_group; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.auth_group (
+    id integer NOT NULL,
+    name character varying(150) NOT NULL
+);
+
+
+ALTER TABLE public.auth_group OWNER TO postgres;
+
+--
+-- Name: auth_group_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.auth_group ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.auth_group_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: auth_group_permissions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.auth_group_permissions (
+    id bigint NOT NULL,
+    group_id integer NOT NULL,
+    permission_id integer NOT NULL
+);
+
+
+ALTER TABLE public.auth_group_permissions OWNER TO postgres;
+
+--
+-- Name: auth_group_permissions_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.auth_group_permissions ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.auth_group_permissions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: auth_permission; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.auth_permission (
+    id integer NOT NULL,
+    name character varying(255) NOT NULL,
+    content_type_id integer NOT NULL,
+    codename character varying(100) NOT NULL
+);
+
+
+ALTER TABLE public.auth_permission OWNER TO postgres;
+
+--
+-- Name: auth_permission_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.auth_permission ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.auth_permission_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: auth_user; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.auth_user (
+    id integer NOT NULL,
+    password character varying(128) NOT NULL,
+    last_login timestamp with time zone,
+    is_superuser boolean NOT NULL,
+    username character varying(150) NOT NULL,
+    first_name character varying(150) NOT NULL,
+    last_name character varying(150) NOT NULL,
+    email character varying(254) NOT NULL,
+    is_staff boolean NOT NULL,
+    is_active boolean NOT NULL,
+    date_joined timestamp with time zone NOT NULL
+);
+
+
+ALTER TABLE public.auth_user OWNER TO postgres;
+
+--
+-- Name: auth_user_groups; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.auth_user_groups (
+    id bigint NOT NULL,
+    user_id integer NOT NULL,
+    group_id integer NOT NULL
+);
+
+
+ALTER TABLE public.auth_user_groups OWNER TO postgres;
+
+--
+-- Name: auth_user_groups_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.auth_user_groups ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.auth_user_groups_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: auth_user_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.auth_user ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.auth_user_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: auth_user_user_permissions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.auth_user_user_permissions (
+    id bigint NOT NULL,
+    user_id integer NOT NULL,
+    permission_id integer NOT NULL
+);
+
+
+ALTER TABLE public.auth_user_user_permissions OWNER TO postgres;
+
+--
+-- Name: auth_user_user_permissions_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.auth_user_user_permissions ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.auth_user_user_permissions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_activitylog; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_activitylog (
+    id bigint NOT NULL,
+    scenario character varying(32) NOT NULL,
+    "timestamp" timestamp with time zone NOT NULL,
+    display_time character varying(24) NOT NULL,
+    log_type character varying(20) NOT NULL,
+    action_summary character varying(255) NOT NULL,
+    severity character varying(16) NOT NULL,
+    is_anomalous boolean NOT NULL,
+    sensitive_flag boolean NOT NULL,
+    days_ago integer NOT NULL,
+    raw_detail jsonb NOT NULL,
+    monitored_user_id bigint NOT NULL,
+    risk_event_id bigint,
+    is_outside_geofence boolean NOT NULL,
+    latitude double precision NOT NULL,
+    location_label character varying(100) NOT NULL,
+    longitude double precision NOT NULL,
+    workstation_id bigint,
+    geom_point public.geometry(Point,4326),
+    activity_subtype character varying(32) NOT NULL,
+    event_risk_score integer NOT NULL,
+    resource_target character varying(160) NOT NULL,
+    result_status character varying(24) NOT NULL,
+    source_ip character varying(45) NOT NULL
+);
+
+
+ALTER TABLE public.dashboard_activitylog OWNER TO postgres;
+
+--
+-- Name: dashboard_activitylog_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_activitylog ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_activitylog_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_auditlog; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_auditlog (
+    id bigint NOT NULL,
+    "timestamp" timestamp with time zone NOT NULL,
+    event_id character varying(32) NOT NULL,
+    monitored_user_code character varying(32) NOT NULL,
+    reviewer_username character varying(150) NOT NULL,
+    reviewer_role character varying(32) NOT NULL,
+    action character varying(64) NOT NULL,
+    reason_note text NOT NULL,
+    platform character varying(16) NOT NULL,
+    run_id character varying(40) NOT NULL,
+    model_version character varying(64) NOT NULL,
+    handling_seconds integer NOT NULL,
+    reviewer_id integer
+);
+
+
+ALTER TABLE public.dashboard_auditlog OWNER TO postgres;
+
+--
+-- Name: dashboard_auditlog_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_auditlog ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_auditlog_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_datasetversion; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_datasetversion (
+    id bigint NOT NULL,
+    version_code character varying(48) NOT NULL,
+    name character varying(120) NOT NULL,
+    source_format character varying(32) NOT NULL,
+    storage_uri character varying(255) NOT NULL,
+    record_count integer NOT NULL,
+    sha256_checksum character varying(64) NOT NULL,
+    is_anonymized boolean NOT NULL,
+    is_active boolean NOT NULL,
+    ingested_at timestamp with time zone NOT NULL,
+    notes text NOT NULL
+);
+
+
+ALTER TABLE public.dashboard_datasetversion OWNER TO postgres;
+
+--
+-- Name: dashboard_datasetversion_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_datasetversion ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_datasetversion_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_etlqualitycheck; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_etlqualitycheck (
+    id bigint NOT NULL,
+    check_name character varying(80) NOT NULL,
+    rule_expression character varying(255) NOT NULL,
+    records_checked integer NOT NULL,
+    records_failed integer NOT NULL,
+    pass_rate double precision NOT NULL,
+    status character varying(16) NOT NULL,
+    checked_at timestamp with time zone NOT NULL,
+    dataset_version_id bigint NOT NULL,
+    CONSTRAINT chk_etl_pass_rate_range CHECK (((pass_rate >= (0.0)::double precision) AND (pass_rate <= (100.0)::double precision)))
+);
+
+
+ALTER TABLE public.dashboard_etlqualitycheck OWNER TO postgres;
+
+--
+-- Name: dashboard_etlqualitycheck_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_etlqualitycheck ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_etlqualitycheck_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_facilityzone; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_facilityzone (
+    id bigint NOT NULL,
+    zone_code character varying(32) NOT NULL,
+    zone_name character varying(120) NOT NULL,
+    zone_type character varying(48) NOT NULL,
+    security_tier character varying(32) NOT NULL,
+    center_lat double precision NOT NULL,
+    center_lon double precision NOT NULL,
+    wkt_polygon text NOT NULL,
+    is_authorized_zone boolean NOT NULL,
+    geom public.geometry(Polygon,4326)
+);
+
+
+ALTER TABLE public.dashboard_facilityzone OWNER TO postgres;
+
+--
+-- Name: dashboard_facilityzone_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_facilityzone ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_facilityzone_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_modelmetric; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_modelmetric (
+    id bigint NOT NULL,
+    model_key character varying(32) NOT NULL,
+    display_name character varying(80) NOT NULL,
+    version character varying(40) NOT NULL,
+    description text NOT NULL,
+    pr_auc double precision NOT NULL,
+    event_recall double precision NOT NULL,
+    false_alerts_per_user_day double precision NOT NULL,
+    avg_latency_ms double precision NOT NULL,
+    score_offset integer NOT NULL,
+    is_experimental boolean NOT NULL
+);
+
+
+ALTER TABLE public.dashboard_modelmetric OWNER TO postgres;
+
+--
+-- Name: dashboard_modelmetric_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_modelmetric ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_modelmetric_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_monitoreduser; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_monitoreduser (
+    id bigint NOT NULL,
+    user_code character varying(20) NOT NULL,
+    anonymized_code character varying(20) NOT NULL,
+    synthetic_department character varying(64) NOT NULL,
+    synthetic_role character varying(64) NOT NULL,
+    baseline_logon integer NOT NULL,
+    baseline_file integer NOT NULL,
+    baseline_device integer NOT NULL,
+    baseline_email integer NOT NULL,
+    current_logon integer NOT NULL,
+    current_file integer NOT NULL,
+    current_device integer NOT NULL,
+    current_email integer NOT NULL,
+    home_zone_id bigint
+);
+
+
+ALTER TABLE public.dashboard_monitoreduser OWNER TO postgres;
+
+--
+-- Name: dashboard_monitoreduser_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_monitoreduser ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_monitoreduser_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_riskevent; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_riskevent (
+    id bigint NOT NULL,
+    event_id character varying(24) NOT NULL,
+    scenario character varying(32) NOT NULL,
+    base_score integer NOT NULL,
+    file_signal integer NOT NULL,
+    time_signal integer NOT NULL,
+    device_signal integer NOT NULL,
+    primary_log_type character varying(20) NOT NULL,
+    status_label character varying(40) NOT NULL,
+    context_summary text NOT NULL,
+    run_id character varying(40) NOT NULL,
+    model_version character varying(64) NOT NULL,
+    case_status character varying(24) NOT NULL,
+    day_bucket character varying(12) NOT NULL,
+    days_ago integer NOT NULL,
+    occurred_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    assigned_to_id integer,
+    monitored_user_id bigint NOT NULL,
+    spatial_deviation_km double precision NOT NULL,
+    anomaly_pattern character varying(64) NOT NULL,
+    classification character varying(32) NOT NULL,
+    first_detected_at timestamp with time zone NOT NULL,
+    occurrence_count integer NOT NULL,
+    CONSTRAINT chk_riskevent_score_range CHECK (((base_score >= 0) AND (base_score <= 100)))
+);
+
+
+ALTER TABLE public.dashboard_riskevent OWNER TO postgres;
+
+--
+-- Name: dashboard_riskevent_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_riskevent ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_riskevent_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_simulationrun; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_simulationrun (
+    id bigint NOT NULL,
+    run_id character varying(40) NOT NULL,
+    scenario character varying(32) NOT NULL,
+    model_version character varying(64) NOT NULL,
+    seed integer NOT NULL,
+    threshold integer NOT NULL,
+    window_days integer NOT NULL,
+    high_risk_count integer NOT NULL,
+    medium_risk_count integer NOT NULL,
+    low_risk_count integer NOT NULL,
+    execution_ms double precision NOT NULL,
+    triggered_by character varying(80) NOT NULL,
+    platform character varying(16) NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    dataset_version_id bigint
+);
+
+
+ALTER TABLE public.dashboard_simulationrun OWNER TO postgres;
+
+--
+-- Name: dashboard_simulationrun_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_simulationrun ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_simulationrun_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_systemstate; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_systemstate (
+    id bigint NOT NULL,
+    active_scenario character varying(32) NOT NULL,
+    active_model character varying(32) NOT NULL,
+    model_version character varying(64) NOT NULL,
+    threshold integer NOT NULL,
+    window_days integer NOT NULL,
+    seed integer NOT NULL,
+    current_run_id character varying(40) NOT NULL,
+    run_counter integer NOT NULL,
+    total_synthetic_users integer NOT NULL,
+    admin_raw_log_restricted boolean NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    CONSTRAINT chk_systemstate_threshold_range CHECK (((threshold >= 50) AND (threshold <= 90)))
+);
+
+
+ALTER TABLE public.dashboard_systemstate OWNER TO postgres;
+
+--
+-- Name: dashboard_systemstate_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_systemstate ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_systemstate_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_userprofile; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_userprofile (
+    id bigint NOT NULL,
+    role character varying(20) NOT NULL,
+    display_name character varying(120) NOT NULL,
+    department character varying(100) NOT NULL,
+    is_locked boolean NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    user_id integer NOT NULL
+);
+
+
+ALTER TABLE public.dashboard_userprofile OWNER TO postgres;
+
+--
+-- Name: dashboard_userprofile_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_userprofile ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_userprofile_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dashboard_workstation; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.dashboard_workstation (
+    id bigint NOT NULL,
+    workstation_code character varying(32) NOT NULL,
+    hostname character varying(80) NOT NULL,
+    device_type character varying(32) NOT NULL,
+    ip_address character varying(45) NOT NULL,
+    latitude double precision NOT NULL,
+    longitude double precision NOT NULL,
+    facility_zone_id bigint,
+    geom public.geometry(Point,4326)
+);
+
+
+ALTER TABLE public.dashboard_workstation OWNER TO postgres;
+
+--
+-- Name: dashboard_workstation_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.dashboard_workstation ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.dashboard_workstation_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: django_admin_log; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.django_admin_log (
+    id integer NOT NULL,
+    action_time timestamp with time zone NOT NULL,
+    object_id text,
+    object_repr character varying(200) NOT NULL,
+    action_flag smallint NOT NULL,
+    change_message text NOT NULL,
+    content_type_id integer,
+    user_id integer NOT NULL,
+    CONSTRAINT django_admin_log_action_flag_check CHECK ((action_flag >= 0))
+);
+
+
+ALTER TABLE public.django_admin_log OWNER TO postgres;
+
+--
+-- Name: django_admin_log_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.django_admin_log ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.django_admin_log_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: django_content_type; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.django_content_type (
+    id integer NOT NULL,
+    app_label character varying(100) NOT NULL,
+    model character varying(100) NOT NULL
+);
+
+
+ALTER TABLE public.django_content_type OWNER TO postgres;
+
+--
+-- Name: django_content_type_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.django_content_type ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.django_content_type_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: django_migrations; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.django_migrations (
+    id bigint NOT NULL,
+    app character varying(255) NOT NULL,
+    name character varying(255) NOT NULL,
+    applied timestamp with time zone NOT NULL
+);
+
+
+ALTER TABLE public.django_migrations OWNER TO postgres;
+
+--
+-- Name: django_migrations_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.django_migrations ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.django_migrations_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: django_session; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.django_session (
+    session_key character varying(40) NOT NULL,
+    session_data text NOT NULL,
+    expire_date timestamp with time zone NOT NULL
+);
+
+
+ALTER TABLE public.django_session OWNER TO postgres;
+
+--
+-- Name: vw_audit_trail_sanitized; Type: VIEW; Schema: public; Owner: postgres
+--
+
+CREATE VIEW public.vw_audit_trail_sanitized AS
+ SELECT id,
+    "timestamp",
+    event_id,
+    monitored_user_code,
+    reviewer_username,
+    reviewer_role,
+    action,
+    reason_note,
+    platform,
+    run_id,
+    model_version,
+    round(((handling_seconds)::numeric / 60.0), 1) AS handling_minutes
+   FROM public.dashboard_auditlog
+  ORDER BY "timestamp" DESC;
+
+
+ALTER VIEW public.vw_audit_trail_sanitized OWNER TO postgres;
+
+--
+-- Name: vw_postgis_geofence_anomalies; Type: VIEW; Schema: public; Owner: postgres
+--
+
+CREATE VIEW public.vw_postgis_geofence_anomalies AS
+ SELECT al.id AS log_id,
+    al."timestamp",
+    al.display_time,
+    al.scenario,
+    mu.user_code,
+    mu.anonymized_code,
+    mu.synthetic_department,
+    re.event_id,
+    al.log_type,
+    al.severity,
+    al.is_anomalous,
+    al.is_outside_geofence,
+    al.location_label,
+    hz.zone_code AS home_zone_code,
+    hz.zone_name AS home_zone_name,
+        CASE
+            WHEN ((hz.geom IS NOT NULL) AND (al.geom_point IS NOT NULL)) THEN round(((public.st_distancesphere(al.geom_point, public.st_centroid(hz.geom)) / (1000.0)::double precision))::numeric, 2)
+            ELSE 0.0
+        END AS distance_from_home_km,
+        CASE
+            WHEN ((hz.geom IS NOT NULL) AND (al.geom_point IS NOT NULL)) THEN public.st_contains(hz.geom, al.geom_point)
+            ELSE true
+        END AS inside_home_polygon,
+    al.latitude,
+    al.longitude,
+    (public.st_asgeojson(al.geom_point))::jsonb AS geojson_point,
+    al.geom_point
+   FROM (((public.dashboard_activitylog al
+     JOIN public.dashboard_monitoreduser mu ON ((mu.id = al.monitored_user_id)))
+     LEFT JOIN public.dashboard_facilityzone hz ON ((hz.id = mu.home_zone_id)))
+     LEFT JOIN public.dashboard_riskevent re ON ((re.id = al.risk_event_id)));
+
+
+ALTER VIEW public.vw_postgis_geofence_anomalies OWNER TO postgres;
+
+--
+-- Name: vw_postgis_spatial_jumps; Type: VIEW; Schema: public; Owner: postgres
+--
+
+CREATE VIEW public.vw_postgis_spatial_jumps AS
+ WITH ordered_logs AS (
+         SELECT al.id AS log_id,
+            mu.user_code,
+            al.log_type,
+            al."timestamp",
+            al.location_label,
+            al.geom_point,
+            lag(al.geom_point) OVER (PARTITION BY al.monitored_user_id ORDER BY al."timestamp") AS prev_geom,
+            lag(al."timestamp") OVER (PARTITION BY al.monitored_user_id ORDER BY al."timestamp") AS prev_timestamp,
+            lag(al.location_label) OVER (PARTITION BY al.monitored_user_id ORDER BY al."timestamp") AS prev_location
+           FROM (public.dashboard_activitylog al
+             JOIN public.dashboard_monitoreduser mu ON ((mu.id = al.monitored_user_id)))
+          WHERE (al.geom_point IS NOT NULL)
+        )
+ SELECT log_id,
+    user_code,
+    log_type,
+    "timestamp",
+    prev_location,
+    location_label AS current_location,
+    round(((public.st_distancesphere(prev_geom, geom_point) / (1000.0)::double precision))::numeric, 2) AS jump_distance_km,
+    round((EXTRACT(epoch FROM ("timestamp" - prev_timestamp)) / 60.0), 1) AS elapsed_minutes
+   FROM ordered_logs
+  WHERE ((prev_geom IS NOT NULL) AND (public.st_distancesphere(prev_geom, geom_point) > (500)::double precision));
+
+
+ALTER VIEW public.vw_postgis_spatial_jumps OWNER TO postgres;
+
+--
+-- Name: vw_risk_overview_dashboard; Type: VIEW; Schema: public; Owner: postgres
+--
+
+CREATE VIEW public.vw_risk_overview_dashboard AS
+ SELECT scenario,
+    count(id) AS tracked_risk_events,
+    count(*) FILTER (WHERE ((case_status)::text = 'Pending'::text)) AS pending_cases,
+    count(*) FILTER (WHERE ((case_status)::text = 'In Review'::text)) AS in_review_cases,
+    count(*) FILTER (WHERE ((case_status)::text = 'Monitoring'::text)) AS monitoring_cases,
+    count(*) FILTER (WHERE ((case_status)::text = 'Closed'::text)) AS closed_cases,
+    round(avg(base_score), 1) AS avg_base_score,
+    max(base_score) AS max_base_score,
+    count(*) FILTER (WHERE (spatial_deviation_km > (1.0)::double precision)) AS spatial_outlier_events
+   FROM public.dashboard_riskevent re
+  GROUP BY scenario;
+
+
+ALTER VIEW public.vw_risk_overview_dashboard OWNER TO postgres;
+
+--
+-- Name: vw_user_baseline_vs_current; Type: VIEW; Schema: public; Owner: postgres
+--
+
+CREATE VIEW public.vw_user_baseline_vs_current AS
+ SELECT mu.user_code,
+    mu.anonymized_code,
+    mu.synthetic_department,
+    fz.zone_code AS home_zone_code,
+    mu.baseline_logon,
+    mu.current_logon,
+    round(((((mu.current_logon - mu.baseline_logon))::numeric / (GREATEST(mu.baseline_logon, 1))::numeric) * (100)::numeric), 1) AS logon_delta_pct,
+    mu.baseline_file,
+    mu.current_file,
+    round(((((mu.current_file - mu.baseline_file))::numeric / (GREATEST(mu.baseline_file, 1))::numeric) * (100)::numeric), 1) AS file_delta_pct,
+    mu.baseline_device,
+    mu.current_device,
+    round(((((mu.current_device - mu.baseline_device))::numeric / (GREATEST(mu.baseline_device, 1))::numeric) * (100)::numeric), 1) AS device_delta_pct,
+    mu.baseline_email,
+    mu.current_email,
+    round(((((mu.current_email - mu.baseline_email))::numeric / (GREATEST(mu.baseline_email, 1))::numeric) * (100)::numeric), 1) AS email_delta_pct
+   FROM (public.dashboard_monitoreduser mu
+     LEFT JOIN public.dashboard_facilityzone fz ON ((fz.id = mu.home_zone_id)));
+
+
+ALTER VIEW public.vw_user_baseline_vs_current OWNER TO postgres;
+
+--
+-- Data for Name: auth_group; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.auth_group (id, name) FROM stdin;
+\.
+
+
+--
+-- Data for Name: auth_group_permissions; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.auth_group_permissions (id, group_id, permission_id) FROM stdin;
+\.
+
+
+--
+-- Data for Name: auth_permission; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.auth_permission (id, name, content_type_id, codename) FROM stdin;
+1	Can add log entry	1	add_logentry
+2	Can change log entry	1	change_logentry
+3	Can delete log entry	1	delete_logentry
+4	Can view log entry	1	view_logentry
+5	Can add permission	3	add_permission
+6	Can change permission	3	change_permission
+7	Can delete permission	3	delete_permission
+8	Can view permission	3	view_permission
+9	Can add group	2	add_group
+10	Can change group	2	change_group
+11	Can delete group	2	delete_group
+12	Can view group	2	view_group
+13	Can add user	4	add_user
+14	Can change user	4	change_user
+15	Can delete user	4	delete_user
+16	Can view user	4	view_user
+17	Can add content type	5	add_contenttype
+18	Can change content type	5	change_contenttype
+19	Can delete content type	5	delete_contenttype
+20	Can view content type	5	view_contenttype
+21	Can add session	6	add_session
+22	Can change session	6	change_session
+23	Can delete session	6	delete_session
+24	Can view session	6	view_session
+25	Can add model metric	12	add_modelmetric
+26	Can change model metric	12	change_modelmetric
+27	Can delete model metric	12	delete_modelmetric
+28	Can view model metric	12	view_modelmetric
+29	Can add monitored user	13	add_monitoreduser
+30	Can change monitored user	13	change_monitoreduser
+31	Can delete monitored user	13	delete_monitoreduser
+32	Can view monitored user	13	view_monitoreduser
+33	Can add System State	16	add_systemstate
+34	Can change System State	16	change_systemstate
+35	Can delete System State	16	delete_systemstate
+36	Can view System State	16	view_systemstate
+37	Can add audit log	8	add_auditlog
+38	Can change audit log	8	change_auditlog
+39	Can delete audit log	8	delete_auditlog
+40	Can view audit log	8	view_auditlog
+41	Can add risk event	14	add_riskevent
+42	Can change risk event	14	change_riskevent
+43	Can delete risk event	14	delete_riskevent
+44	Can view risk event	14	view_riskevent
+45	Can add activity log	7	add_activitylog
+46	Can change activity log	7	change_activitylog
+47	Can delete activity log	7	delete_activitylog
+48	Can view activity log	7	view_activitylog
+49	Can add user profile	17	add_userprofile
+50	Can change user profile	17	change_userprofile
+51	Can delete user profile	17	delete_userprofile
+52	Can view user profile	17	view_userprofile
+53	Can add dataset version	9	add_datasetversion
+54	Can change dataset version	9	change_datasetversion
+55	Can delete dataset version	9	delete_datasetversion
+56	Can view dataset version	9	view_datasetversion
+57	Can add facility zone	11	add_facilityzone
+58	Can change facility zone	11	change_facilityzone
+59	Can delete facility zone	11	delete_facilityzone
+60	Can view facility zone	11	view_facilityzone
+61	Can add etl quality check	10	add_etlqualitycheck
+62	Can change etl quality check	10	change_etlqualitycheck
+63	Can delete etl quality check	10	delete_etlqualitycheck
+64	Can view etl quality check	10	view_etlqualitycheck
+65	Can add simulation run	15	add_simulationrun
+66	Can change simulation run	15	change_simulationrun
+67	Can delete simulation run	15	delete_simulationrun
+68	Can view simulation run	15	view_simulationrun
+69	Can add workstation	18	add_workstation
+70	Can change workstation	18	change_workstation
+71	Can delete workstation	18	delete_workstation
+72	Can view workstation	18	view_workstation
+\.
+
+
+--
+-- Data for Name: auth_user; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.auth_user (id, password, last_login, is_superuser, username, first_name, last_name, email, is_staff, is_active, date_joined) FROM stdin;
+2	pbkdf2_sha256$1500000$1GmA6YPR4D0TV6meYsDy76$3jQ2mIVUBF3GHGtitD+IvkONe0pVMNiVGEIF+WwdPAA=	\N	f	analyst				f	t	2026-12-31 22:05:05.585137+07
+3	pbkdf2_sha256$1500000$2kgtID91zHhaaclKmj7vh7$4VKHizzFNM7ninQStHBa3/c5bB+YpcYgttdsJXs5zps=	\N	f	manager				f	t	2026-12-31 22:05:06.350017+07
+4	pbkdf2_sha256$1500000$nQWXabgYeZmVhPLHqXZ1kE$7hrYzcoRlNvsvsyQ/2VrHUx5/uVHhE5gXATa53ME4iU=	\N	f	viewer				f	t	2026-12-31 22:05:07.058151+07
+1	pbkdf2_sha256$1500000$lQ2AT9JpTDqOdzpu37EQfo$9k88Mhl42H8GLJhLVjch14l7VTLeVxGDtU/WfS/q+qI=	2026-12-31 22:12:14.668044+07	t	admin				t	t	2026-12-31 22:05:04.851784+07
+\.
+
+
+--
+-- Data for Name: auth_user_groups; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.auth_user_groups (id, user_id, group_id) FROM stdin;
+\.
+
+
+--
+-- Data for Name: auth_user_user_permissions; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.auth_user_user_permissions (id, user_id, permission_id) FROM stdin;
+\.
+
+
+--
+-- Data for Name: dashboard_activitylog; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_activitylog (id, scenario, "timestamp", display_time, log_type, action_summary, severity, is_anomalous, sensitive_flag, days_ago, raw_detail, monitored_user_id, risk_event_id, is_outside_geofence, latitude, location_label, longitude, workstation_id, geom_point, activity_subtype, event_risk_score, resource_target, result_status, source_ip) FROM stdin;
+63	scenario_b1	2026-12-31 13:25:43.73777+07	02:15 AM	Logon	Off-hours logon from unverified external relay outside Finance geofence	High	t	t	0	{"dataset": "CERT-Synthetic-B1", "source_ip": "203.162.44.99", "auth_method": "Kerberos-Synthetic", "target_host": "WS-015", "workstation": "VPN-EXT-GW", "geofence_zone": "OUTSIDE_AUTHORIZED_POLYGON", "baseline_hour_window": "08:00-18:00", "hour_deviation_sigma": 3.8, "distance_from_home_zone_km": 13.4}	1	11	t	10.7769	Off-Campus District 1 Relay (Outside Geofence)	106.7009	11	0101000020E61000000D71AC8BDBAC5A40598638D6C58D2540	Logon	82	WS-015 (Kerberos Remote)	Flagged	203.162.44.99
+64	scenario_b1	2026-12-31 12:03:43.73777+07	02:24 AM	File	Bulk file copy: 142 synthetic finance archive files copied to local staging	High	t	t	0	{"path": "\\\\\\\\filesrv-syn\\\\finance_archive\\\\Q4_consolidated_synthetic\\\\", "file_types": [".xlsx", ".pdf", ".csv"], "files_copied": 142, "total_size_mb": 486.4, "baseline_daily_avg_files": 26}	1	11	f	10.8511	HCM Campus – Finance Wing (Remote Session)	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	File Copy	88	\\\\filesrv-syn\\finance_archive\\Q4_consolidated.zip	Flagged	10.24.18.15
+65	scenario_b1	2026-12-31 21:29:43.73777+07	02:35 AM	Device	Removable USB storage connected (Synthetic ID: USB-SYN-8841)	High	t	t	0	{"vendor": "SyntheticFlash Corp", "device_id": "USB-SYN-8841", "policy_tag": "Unscheduled-Removable-Media", "mount_point": "E:\\\\", "bytes_written_mb": 412.0}	1	11	f	10.8511	HCM Campus – Finance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Device Connect	85	USB-SYN-8841 (412 MB)	Flagged	10.24.18.15
+66	scenario_b1	2026-12-31 20:17:43.73777+07	02:48 AM	Email	External email with compressed synthetic archive sent to external test address	Medium	t	t	0	{"recipient": "external.partner@example.test", "attachment": "summary_bundle_syn.zip", "dlp_signal": "Outbound-Zip-OffHours", "attachment_size_mb": 14.8}	1	11	t	10.7769	Off-Campus District 1 Relay (Outside Geofence)	106.7009	11	0101000020E61000000D71AC8BDBAC5A40598638D6C58D2540	Email Activity	76	summary_bundle_syn.zip -> example.test	Flagged	203.162.44.99
+67	scenario_b1	2026-12-31 17:58:43.73777+07	08:10 AM	Logon	Standard morning workstation sign-in on WS-015	Low	f	f	0	{"source_ip": "10.24.18.15", "auth_method": "Kerberos-Synthetic", "workstation": "WS-015"}	1	11	f	10.8511	HCM Campus – Finance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Logon	12	WS-015 Workstation	Success	10.24.18.15
+68	scenario_b1	2026-12-31 12:29:43.73777+07	09:12 AM	File	Routine access to quarterly planning spreadsheet	Low	f	f	0	{"path": "\\\\\\\\filesrv-syn\\\\finance_working\\\\budget_draft_syn.xlsx", "files_accessed": 3}	1	11	f	10.8511	HCM Campus – Finance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	File Access	15	budget_draft_syn.xlsx	Success	10.24.18.15
+69	scenario_b1	2026-12-31 13:18:43.73777+07	10:40 AM	Email	Internal team status update email sent to 4 synthetic colleagues	Low	f	f	0	{"domain": "corp-synthetic.local", "attachment": null, "recipients_count": 4}	1	11	f	10.8511	HCM Campus – Finance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Email Activity	10	corp-synthetic.local (4 recipients)	Success	10.24.18.15
+70	scenario_b1	2026-12-31 09:49:43.73777+07	11:42 PM	Logon	Late-night VPN logon to synthetic build server outside R&D geofence	High	t	t	0	{"source_ip": "203.162.88.19", "vpn_gateway": "VPN-EXT-GW", "workstation": "WS-042", "distance_from_home_zone_km": 11.8}	4	12	t	10.7912	Off-Campus District 3 Tunnel (Outside Geofence)	106.6885	11	0101000020E6100000F2D24D6210AC5A40BE30992A18952540	Logon	79	VPN-EXT-GW -> WS-042	Flagged	203.162.88.19
+71	scenario_b1	2026-12-31 09:56:43.73777+07	11:51 PM	File	Large source repository archive exported (89 synthetic modules)	High	t	t	0	{"path": "\\\\\\\\repos-syn\\\\core_engine\\\\archive_export.tar.gz", "files_copied": 89, "total_size_mb": 620.1}	4	12	f	10.8548	HCM Campus – R&D Secure Lab	106.8018	4	0101000020E6100000B37BF2B050B35A40D93D7958A8B52540	File Copy	83	core_engine/archive_export.tar.gz	Flagged	10.24.23.42
+72	scenario_b1	2026-12-31 15:16:43.73777+07	11:58 PM	Device	Removable NVMe enclosure attached to WS-042	High	t	t	0	{"device_id": "USB-SYN-4092", "mount_point": "F:\\\\", "bytes_written_mb": 590.0}	4	12	f	10.8548	HCM Campus – R&D Secure Lab	106.8018	4	0101000020E6100000B37BF2B050B35A40D93D7958A8B52540	Device Connect	81	USB-SYN-4092 (590 MB)	Flagged	10.24.23.42
+73	scenario_b1	2026-12-30 13:53:43.73777+07	09:55 PM	File	Batch export of synthetic personnel roster spreadsheets	Medium	t	t	1	{"path": "\\\\\\\\hr-syn\\\\rosters\\\\synthetic_roster_2026.csv", "records_exported": 540}	5	14	f	10.8482	HCM Campus – Operations Building	106.7938	5	0101000020E610000026E4839ECDB25A4035EF384547B22540	File Copy	70	synthetic_roster_2026.csv	Flagged	10.24.14.08
+74	scenario_b1	2026-12-30 16:39:43.73777+07	10:08 PM	Email	Outbound synthetic roster attachment sent from off-campus network	High	t	t	1	{"recipient": "personal.drop@example.test", "attachment": "roster_copy_syn.zip", "attachment_size_mb": 8.2}	5	14	t	10.8015	Off-Campus Binh Thanh Relay (Outside Geofence)	106.7112	11	0101000020E6100000933A014D84AD5A40EE7C3F355E9A2540	Email Activity	75	roster_copy_syn.zip -> example.test	Flagged	203.162.55.14
+75	scenario_b1	2026-12-30 20:42:43.73777+07	08:30 PM	File	Repeated reads across synthetic R&D schematic folder	Medium	t	t	1	{"path": "\\\\\\\\rnd-syn\\\\blueprints\\\\proto_v3\\\\", "files_accessed": 58, "baseline_daily_avg_files": 40}	2	16	f	10.8543	HCM Campus – R&D Secure Lab	106.8011	2	0101000020E6100000D734EF3845B35A4013F241CF66B52540	File Access	64	blueprints/proto_v3/ (58 files)	Flagged	10.24.22.34
+76	scenario_b1	2026-12-30 18:46:43.73777+07	08:45 PM	Device	USB diagnostic drive connected on WS-034	Medium	t	f	1	{"device_id": "USB-SYN-3310", "mount_point": "D:\\\\", "bytes_written_mb": 24.5}	2	16	f	10.8543	HCM Campus – R&D Secure Lab	106.8011	2	0101000020E6100000D734EF3845B35A4013F241CF66B52540	Device Connect	56	USB-SYN-3310 (24.5 MB)	Flagged	10.24.22.34
+77	scenario_b1	2026-12-29 15:09:43.73777+07	07:45 PM	File	Downloaded 37 synthetic contract templates in 12 minutes	Medium	t	t	2	{"path": "\\\\\\\\legal-syn\\\\contracts\\\\synthetic_templates\\\\", "files_copied": 37}	6	15	f	10.8507	HCM Campus – Finance & Governance Wing	106.7981	6	0101000020E610000002BC051214B35A40166A4DF38EB32540	File Copy	68	contracts/synthetic_templates (37 files)	Flagged	10.24.19.57
+78	scenario_b1	2026-12-29 17:21:43.73777+07	08:02 PM	Email	Sent 6 consecutive emails with PDF attachments to external test domain	High	t	t	2	{"total_mb": 19.4, "recipient": "counsel.ext@example.test", "emails_sent": 6}	6	15	t	10.812	Off-Campus Thao Dien Relay (Outside Geofence)	106.734	11	0101000020E6100000E5D022DBF9AE5A4039B4C876BE9F2540	Email Activity	73	6 PDF attachments -> counsel.ext	Flagged	203.162.71.30
+79	scenario_b1	2026-12-29 17:42:43.73777+07	09:15 PM	Device	Three short-duration USB storage mounts on WS-063	Medium	t	t	2	{"device_id": "USB-SYN-6612", "mount_count": 3, "bytes_written_mb": 95.3}	7	17	f	10.8474	HCM Campus – Operations Building	106.795	7	0101000020E61000007B14AE47E1B25A40C442AD69DEB12540	Device Connect	59	USB-SYN-6612 (95.3 MB)	Flagged	10.24.15.63
+80	scenario_b1	2026-12-31 16:24:43.73777+07	01:18 AM	Logon	Multiple off-hours privileged logon sessions from external subnet	High	t	t	0	{"hosts": ["SRV-SYN-01", "SRV-SYN-02", "SRV-SYN-04", "SRV-SYN-07"], "session_count": 4}	10	13	t	10.7626	Off-Campus District 5 Subnet (Outside Geofence)	106.6822	11	0101000020E61000003255302AA9AB5A40F5DBD78173862540	Logon	78	SRV-SYN-01..07 (4 sessions)	Flagged	203.162.90.12
+81	scenario_b1	2026-12-31 20:06:43.73777+07	01:32 AM	File	Accessed synthetic configuration backups outside maintenance window	Medium	t	t	0	{"path": "\\\\\\\\backup-syn\\\\configs\\\\nightly\\\\", "files_accessed": 28}	10	13	f	10.8521	HCM Campus – Core Server Vault	106.7936	10	0101000020E6100000C286A757CAB25A40DCD7817346B42540	File Access	69	backup-syn/configs/nightly/	Flagged	10.24.01.10
+82	scenario_b1	2026-12-28 20:08:43.73777+07	06:20 PM	File	Exported synthetic supplier pricing tables	Medium	t	f	3	{"path": "\\\\\\\\proc-syn\\\\vendors\\\\pricing_2026_syn.xlsx", "files_copied": 14}	9	18	f	10.8515	HCM Campus – Finance Wing	106.7969	9	0101000020E6100000AC8BDB6800B35A408716D9CEF7B32540	File Copy	53	vendors/pricing_2026_syn.xlsx	Flagged	10.24.18.77
+83	scenario_b1	2026-12-31 10:31:43.73777+07	08:00 AM	Logon	Routine daytime workstation logon (Finance)	Low	f	f	0	{"status": "Success", "auth_method": "SSO-Synthetic", "workstation": "WS-015", "synthetic_record_id": "LOG-1000"}	1	11	f	10.8511	HCM Campus – Finance & Governance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Logon	10	SSO Corporate Portal	Success	10.24.18.15
+84	scenario_b1	2026-12-30 13:24:43.73777+07	09:07 AM	File	Standard read/update on department shared workspace (R&D)	Low	f	f	1	{"path": "\\\\\\\\filesrv-syn\\\\team_docs\\\\report_syn.docx", "workstation": "WS-034", "files_accessed": 4, "synthetic_record_id": "LOG-1001"}	2	16	f	10.8543	HCM Campus – R&D Secure Engineering Lab	106.8011	2	0101000020E6100000D734EF3845B35A4013F241CF66B52540	File Access	11	team_docs/weekly_report_syn.docx	Success	10.24.22.34
+85	scenario_b1	2026-12-29 20:17:43.73777+07	10:14 AM	File	Routine template copy within shared folder (Operations)	Low	f	f	2	{"path": "\\\\\\\\filesrv-syn\\\\project_notes\\\\template_syn.xlsx", "workstation": "WS-021", "files_copied": 2, "synthetic_record_id": "LOG-1002"}	3	20	f	10.8479	HCM Campus – General Operations Building	106.7944	3	0101000020E610000050FC1873D7B25A408A8EE4F21FB22540	File Copy	12	project_notes/template_syn.xlsx	Success	10.24.12.21
+86	scenario_b1	2026-12-28 07:10:43.73777+07	11:21 AM	Device	Authorized docking station / headset enumeration (Engineering)	Low	f	f	3	{"workstation": "WS-042", "device_class": "HID-Dock-Synthetic", "bytes_written_mb": 0, "synthetic_record_id": "LOG-1003"}	4	12	f	10.8548	HCM Campus – R&D Secure Engineering Lab	106.8018	4	0101000020E6100000B37BF2B050B35A40D93D7958A8B52540	Device Connect	13	HID-Dock-Station	Success	10.24.23.42
+87	scenario_b1	2026-12-27 18:03:43.73777+07	12:28 PM	Email	Routine internal workflow email exchange (Human Resources)	Low	f	f	4	{"domain": "corp-synthetic.local", "attachments": 0, "workstation": "WS-008", "synthetic_record_id": "LOG-1004"}	5	14	f	10.8482	HCM Campus – General Operations Building	106.7938	5	0101000020E610000026E4839ECDB25A4035EF384547B22540	Email Activity	14	corp-synthetic.local	Success	10.24.14.08
+88	scenario_b1	2026-12-26 08:56:43.73777+07	01:35 PM	Logon	Routine daytime workstation logon (Legal)	Low	f	f	5	{"status": "Success", "auth_method": "SSO-Synthetic", "workstation": "WS-057", "synthetic_record_id": "LOG-1005"}	6	15	f	10.8507	HCM Campus – Finance & Governance Wing	106.7981	6	0101000020E610000002BC051214B35A40166A4DF38EB32540	Logon	15	SSO Corporate Portal	Success	10.24.19.57
+89	scenario_b1	2026-12-25 18:49:43.73777+07	02:42 PM	File	Standard read/update on department shared workspace (Sales)	Low	f	f	6	{"path": "\\\\\\\\filesrv-syn\\\\team_docs\\\\report_syn.docx", "workstation": "WS-063", "files_accessed": 4, "synthetic_record_id": "LOG-1006"}	7	17	f	10.8474	HCM Campus – General Operations Building	106.795	7	0101000020E61000007B14AE47E1B25A40C442AD69DEB12540	File Access	16	team_docs/weekly_report_syn.docx	Success	10.24.15.63
+90	scenario_b1	2026-12-31 11:42:43.73777+07	03:49 PM	File	Routine template copy within shared folder (Customer Support)	Low	f	f	0	{"path": "\\\\\\\\filesrv-syn\\\\project_notes\\\\template_syn.xlsx", "workstation": "WS-019", "files_copied": 2, "synthetic_record_id": "LOG-1007"}	8	19	f	10.8485	HCM Campus – General Operations Building	106.7948	8	0101000020E610000017B7D100DEB25A40DF4F8D976EB22540	File Copy	17	project_notes/template_syn.xlsx	Success	10.24.16.19
+91	scenario_b1	2026-12-30 09:35:43.73777+07	04:56 PM	Device	Authorized docking station / headset enumeration (Procurement)	Low	f	f	1	{"workstation": "WS-077", "device_class": "HID-Dock-Synthetic", "bytes_written_mb": 0, "synthetic_record_id": "LOG-1008"}	9	18	f	10.8515	HCM Campus – Finance & Governance Wing	106.7969	9	0101000020E6100000AC8BDB6800B35A408716D9CEF7B32540	Device Connect	18	HID-Dock-Station	Success	10.24.18.77
+92	scenario_b1	2026-12-29 15:28:43.73777+07	08:03 AM	Email	Routine internal workflow email exchange (IT Infrastructure)	Low	f	f	2	{"domain": "corp-synthetic.local", "attachments": 0, "workstation": "WS-015", "synthetic_record_id": "LOG-1009"}	10	13	f	10.8511	HCM Campus – Finance & Governance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Email Activity	19	corp-synthetic.local	Success	10.24.18.15
+93	scenario_b1	2026-12-28 19:21:43.73777+07	09:10 AM	Logon	Routine daytime workstation logon (Finance)	Low	f	f	3	{"status": "Success", "auth_method": "SSO-Synthetic", "workstation": "WS-015", "synthetic_record_id": "LOG-1010"}	1	11	f	10.8511	HCM Campus – Finance & Governance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Logon	20	SSO Corporate Portal	Success	10.24.18.15
+94	scenario_b1	2026-12-27 20:14:43.73777+07	10:17 AM	File	Standard read/update on department shared workspace (R&D)	Low	f	f	4	{"path": "\\\\\\\\filesrv-syn\\\\team_docs\\\\report_syn.docx", "workstation": "WS-034", "files_accessed": 4, "synthetic_record_id": "LOG-1011"}	2	16	f	10.8543	HCM Campus – R&D Secure Engineering Lab	106.8011	2	0101000020E6100000D734EF3845B35A4013F241CF66B52540	File Access	21	team_docs/weekly_report_syn.docx	Success	10.24.22.34
+95	scenario_b1	2026-12-26 14:07:43.73777+07	11:24 AM	File	Routine template copy within shared folder (Operations)	Low	f	f	5	{"path": "\\\\\\\\filesrv-syn\\\\project_notes\\\\template_syn.xlsx", "workstation": "WS-021", "files_copied": 2, "synthetic_record_id": "LOG-1012"}	3	20	f	10.8479	HCM Campus – General Operations Building	106.7944	3	0101000020E610000050FC1873D7B25A408A8EE4F21FB22540	File Copy	22	project_notes/template_syn.xlsx	Success	10.24.12.21
+96	scenario_b1	2026-12-25 12:00:43.73777+07	12:31 PM	Device	Authorized docking station / headset enumeration (Engineering)	Low	f	f	6	{"workstation": "WS-042", "device_class": "HID-Dock-Synthetic", "bytes_written_mb": 0, "synthetic_record_id": "LOG-1013"}	4	12	f	10.8548	HCM Campus – R&D Secure Engineering Lab	106.8018	4	0101000020E6100000B37BF2B050B35A40D93D7958A8B52540	Device Connect	23	HID-Dock-Station	Success	10.24.23.42
+97	scenario_b1	2026-12-31 18:53:43.73777+07	01:38 PM	Email	Routine internal workflow email exchange (Human Resources)	Low	f	f	0	{"domain": "corp-synthetic.local", "attachments": 0, "workstation": "WS-008", "synthetic_record_id": "LOG-1014"}	5	14	f	10.8482	HCM Campus – General Operations Building	106.7938	5	0101000020E610000026E4839ECDB25A4035EF384547B22540	Email Activity	24	corp-synthetic.local	Success	10.24.14.08
+98	scenario_b1	2026-12-30 13:46:43.73777+07	02:45 PM	Logon	Routine daytime workstation logon (Legal)	Low	f	f	1	{"status": "Success", "auth_method": "SSO-Synthetic", "workstation": "WS-057", "synthetic_record_id": "LOG-1015"}	6	15	f	10.8507	HCM Campus – Finance & Governance Wing	106.7981	6	0101000020E610000002BC051214B35A40166A4DF38EB32540	Logon	25	SSO Corporate Portal	Success	10.24.19.57
+99	scenario_b1	2026-12-29 17:39:43.73777+07	03:52 PM	File	Standard read/update on department shared workspace (Sales)	Low	f	f	2	{"path": "\\\\\\\\filesrv-syn\\\\team_docs\\\\report_syn.docx", "workstation": "WS-063", "files_accessed": 4, "synthetic_record_id": "LOG-1016"}	7	17	f	10.8474	HCM Campus – General Operations Building	106.795	7	0101000020E61000007B14AE47E1B25A40C442AD69DEB12540	File Access	10	team_docs/weekly_report_syn.docx	Success	10.24.15.63
+100	scenario_b1	2026-12-28 08:32:43.73777+07	04:59 PM	File	Routine template copy within shared folder (Customer Support)	Low	f	f	3	{"path": "\\\\\\\\filesrv-syn\\\\project_notes\\\\template_syn.xlsx", "workstation": "WS-019", "files_copied": 2, "synthetic_record_id": "LOG-1017"}	8	19	f	10.8485	HCM Campus – General Operations Building	106.7948	8	0101000020E610000017B7D100DEB25A40DF4F8D976EB22540	File Copy	11	project_notes/template_syn.xlsx	Success	10.24.16.19
+101	scenario_b1	2026-12-27 13:25:43.73777+07	08:06 AM	Device	Authorized docking station / headset enumeration (Procurement)	Low	f	f	4	{"workstation": "WS-077", "device_class": "HID-Dock-Synthetic", "bytes_written_mb": 0, "synthetic_record_id": "LOG-1018"}	9	18	f	10.8515	HCM Campus – Finance & Governance Wing	106.7969	9	0101000020E6100000AC8BDB6800B35A408716D9CEF7B32540	Device Connect	12	HID-Dock-Station	Success	10.24.18.77
+102	scenario_b1	2026-12-26 07:18:43.73777+07	09:13 AM	Email	Routine internal workflow email exchange (IT Infrastructure)	Low	f	f	5	{"domain": "corp-synthetic.local", "attachments": 0, "workstation": "WS-015", "synthetic_record_id": "LOG-1019"}	10	13	f	10.8511	HCM Campus – Finance & Governance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Email Activity	13	corp-synthetic.local	Success	10.24.18.15
+103	scenario_b1	2026-12-25 10:11:43.73777+07	10:20 AM	Logon	Routine daytime workstation logon (Finance)	Low	f	f	6	{"status": "Success", "auth_method": "SSO-Synthetic", "workstation": "WS-015", "synthetic_record_id": "LOG-1020"}	1	11	f	10.8511	HCM Campus – Finance & Governance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Logon	14	SSO Corporate Portal	Success	10.24.18.15
+104	scenario_b1	2026-12-31 16:04:43.73777+07	11:27 AM	File	Standard read/update on department shared workspace (R&D)	Low	f	f	0	{"path": "\\\\\\\\filesrv-syn\\\\team_docs\\\\report_syn.docx", "workstation": "WS-034", "files_accessed": 4, "synthetic_record_id": "LOG-1021"}	2	16	f	10.8543	HCM Campus – R&D Secure Engineering Lab	106.8011	2	0101000020E6100000D734EF3845B35A4013F241CF66B52540	File Access	15	team_docs/weekly_report_syn.docx	Success	10.24.22.34
+105	scenario_b1	2026-12-30 09:57:43.73777+07	12:34 PM	File	Routine template copy within shared folder (Operations)	Low	f	f	1	{"path": "\\\\\\\\filesrv-syn\\\\project_notes\\\\template_syn.xlsx", "workstation": "WS-021", "files_copied": 2, "synthetic_record_id": "LOG-1022"}	3	20	f	10.8479	HCM Campus – General Operations Building	106.7944	3	0101000020E610000050FC1873D7B25A408A8EE4F21FB22540	File Copy	16	project_notes/template_syn.xlsx	Success	10.24.12.21
+106	scenario_b1	2026-12-29 09:50:43.73777+07	01:41 PM	Device	Authorized docking station / headset enumeration (Engineering)	Low	f	f	2	{"workstation": "WS-042", "device_class": "HID-Dock-Synthetic", "bytes_written_mb": 0, "synthetic_record_id": "LOG-1023"}	4	12	f	10.8548	HCM Campus – R&D Secure Engineering Lab	106.8018	4	0101000020E6100000B37BF2B050B35A40D93D7958A8B52540	Device Connect	17	HID-Dock-Station	Success	10.24.23.42
+107	scenario_b1	2026-12-28 14:43:43.73777+07	02:48 PM	Email	Routine internal workflow email exchange (Human Resources)	Low	f	f	3	{"domain": "corp-synthetic.local", "attachments": 0, "workstation": "WS-008", "synthetic_record_id": "LOG-1024"}	5	14	f	10.8482	HCM Campus – General Operations Building	106.7938	5	0101000020E610000026E4839ECDB25A4035EF384547B22540	Email Activity	18	corp-synthetic.local	Success	10.24.14.08
+108	scenario_b1	2026-12-27 12:36:43.73777+07	03:55 PM	Logon	Routine daytime workstation logon (Legal)	Low	f	f	4	{"status": "Success", "auth_method": "SSO-Synthetic", "workstation": "WS-057", "synthetic_record_id": "LOG-1025"}	6	15	f	10.8507	HCM Campus – Finance & Governance Wing	106.7981	6	0101000020E610000002BC051214B35A40166A4DF38EB32540	Logon	19	SSO Corporate Portal	Success	10.24.19.57
+109	scenario_b1	2026-12-26 19:29:43.73777+07	04:02 PM	File	Standard read/update on department shared workspace (Sales)	Low	f	f	5	{"path": "\\\\\\\\filesrv-syn\\\\team_docs\\\\report_syn.docx", "workstation": "WS-063", "files_accessed": 4, "synthetic_record_id": "LOG-1026"}	7	17	f	10.8474	HCM Campus – General Operations Building	106.795	7	0101000020E61000007B14AE47E1B25A40C442AD69DEB12540	File Access	20	team_docs/weekly_report_syn.docx	Success	10.24.15.63
+110	scenario_b1	2026-12-25 16:22:43.73777+07	08:09 AM	File	Routine template copy within shared folder (Customer Support)	Low	f	f	6	{"path": "\\\\\\\\filesrv-syn\\\\project_notes\\\\template_syn.xlsx", "workstation": "WS-019", "files_copied": 2, "synthetic_record_id": "LOG-1027"}	8	19	f	10.8485	HCM Campus – General Operations Building	106.7948	8	0101000020E610000017B7D100DEB25A40DF4F8D976EB22540	File Copy	21	project_notes/template_syn.xlsx	Success	10.24.16.19
+111	scenario_b1	2026-12-31 14:15:43.73777+07	09:16 AM	Device	Authorized docking station / headset enumeration (Procurement)	Low	f	f	0	{"workstation": "WS-077", "device_class": "HID-Dock-Synthetic", "bytes_written_mb": 0, "synthetic_record_id": "LOG-1028"}	9	18	f	10.8515	HCM Campus – Finance & Governance Wing	106.7969	9	0101000020E6100000AC8BDB6800B35A408716D9CEF7B32540	Device Connect	22	HID-Dock-Station	Success	10.24.18.77
+112	scenario_b1	2026-12-30 16:08:43.73777+07	10:23 AM	Email	Routine internal workflow email exchange (IT Infrastructure)	Low	f	f	1	{"domain": "corp-synthetic.local", "attachments": 0, "workstation": "WS-015", "synthetic_record_id": "LOG-1029"}	10	13	f	10.8511	HCM Campus – Finance & Governance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Email Activity	23	corp-synthetic.local	Success	10.24.18.15
+113	scenario_b1	2026-12-29 07:01:43.73777+07	11:30 AM	Logon	Routine daytime workstation logon (Finance)	Low	f	f	2	{"status": "Success", "auth_method": "SSO-Synthetic", "workstation": "WS-015", "synthetic_record_id": "LOG-1030"}	1	11	f	10.8511	HCM Campus – Finance & Governance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Logon	24	SSO Corporate Portal	Success	10.24.18.15
+114	scenario_b1	2026-12-28 08:54:43.73777+07	12:37 PM	File	Standard read/update on department shared workspace (R&D)	Low	f	f	3	{"path": "\\\\\\\\filesrv-syn\\\\team_docs\\\\report_syn.docx", "workstation": "WS-034", "files_accessed": 4, "synthetic_record_id": "LOG-1031"}	2	16	f	10.8543	HCM Campus – R&D Secure Engineering Lab	106.8011	2	0101000020E6100000D734EF3845B35A4013F241CF66B52540	File Access	25	team_docs/weekly_report_syn.docx	Success	10.24.22.34
+115	scenario_b1	2026-12-27 12:47:43.73777+07	01:44 PM	File	Routine template copy within shared folder (Operations)	Low	f	f	4	{"path": "\\\\\\\\filesrv-syn\\\\project_notes\\\\template_syn.xlsx", "workstation": "WS-021", "files_copied": 2, "synthetic_record_id": "LOG-1032"}	3	20	f	10.8479	HCM Campus – General Operations Building	106.7944	3	0101000020E610000050FC1873D7B25A408A8EE4F21FB22540	File Copy	10	project_notes/template_syn.xlsx	Success	10.24.12.21
+116	scenario_b1	2026-12-26 13:40:43.73777+07	02:51 PM	Device	Authorized docking station / headset enumeration (Engineering)	Low	f	f	5	{"workstation": "WS-042", "device_class": "HID-Dock-Synthetic", "bytes_written_mb": 0, "synthetic_record_id": "LOG-1033"}	4	12	f	10.8548	HCM Campus – R&D Secure Engineering Lab	106.8018	4	0101000020E6100000B37BF2B050B35A40D93D7958A8B52540	Device Connect	11	HID-Dock-Station	Success	10.24.23.42
+117	scenario_b1	2026-12-25 10:33:43.73777+07	03:58 PM	Email	Routine internal workflow email exchange (Human Resources)	Low	f	f	6	{"domain": "corp-synthetic.local", "attachments": 0, "workstation": "WS-008", "synthetic_record_id": "LOG-1034"}	5	14	f	10.8482	HCM Campus – General Operations Building	106.7938	5	0101000020E610000026E4839ECDB25A4035EF384547B22540	Email Activity	12	corp-synthetic.local	Success	10.24.14.08
+118	scenario_b1	2026-12-31 20:26:43.73777+07	04:05 PM	Logon	Routine daytime workstation logon (Legal)	Low	f	f	0	{"status": "Success", "auth_method": "SSO-Synthetic", "workstation": "WS-057", "synthetic_record_id": "LOG-1035"}	6	15	f	10.8507	HCM Campus – Finance & Governance Wing	106.7981	6	0101000020E610000002BC051214B35A40166A4DF38EB32540	Logon	13	SSO Corporate Portal	Success	10.24.19.57
+119	scenario_b1	2026-12-30 14:19:43.73777+07	08:12 AM	File	Standard read/update on department shared workspace (Sales)	Low	f	f	1	{"path": "\\\\\\\\filesrv-syn\\\\team_docs\\\\report_syn.docx", "workstation": "WS-063", "files_accessed": 4, "synthetic_record_id": "LOG-1036"}	7	17	f	10.8474	HCM Campus – General Operations Building	106.795	7	0101000020E61000007B14AE47E1B25A40C442AD69DEB12540	File Access	14	team_docs/weekly_report_syn.docx	Success	10.24.15.63
+120	scenario_b1	2026-12-29 20:12:43.73777+07	09:19 AM	File	Routine template copy within shared folder (Customer Support)	Low	f	f	2	{"path": "\\\\\\\\filesrv-syn\\\\project_notes\\\\template_syn.xlsx", "workstation": "WS-019", "files_copied": 2, "synthetic_record_id": "LOG-1037"}	8	19	f	10.8485	HCM Campus – General Operations Building	106.7948	8	0101000020E610000017B7D100DEB25A40DF4F8D976EB22540	File Copy	15	project_notes/template_syn.xlsx	Success	10.24.16.19
+121	scenario_b1	2026-12-28 11:05:43.73777+07	10:26 AM	Device	Authorized docking station / headset enumeration (Procurement)	Low	f	f	3	{"workstation": "WS-077", "device_class": "HID-Dock-Synthetic", "bytes_written_mb": 0, "synthetic_record_id": "LOG-1038"}	9	18	f	10.8515	HCM Campus – Finance & Governance Wing	106.7969	9	0101000020E6100000AC8BDB6800B35A408716D9CEF7B32540	Device Connect	16	HID-Dock-Station	Success	10.24.18.77
+122	scenario_b1	2026-12-27 08:58:43.73777+07	11:33 AM	Email	Routine internal workflow email exchange (IT Infrastructure)	Low	f	f	4	{"domain": "corp-synthetic.local", "attachments": 0, "workstation": "WS-015", "synthetic_record_id": "LOG-1039"}	10	13	f	10.8511	HCM Campus – Finance & Governance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Email Activity	17	corp-synthetic.local	Success	10.24.18.15
+123	scenario_b1	2026-12-26 12:51:43.73777+07	12:40 PM	Logon	Routine daytime workstation logon (Finance)	Low	f	f	5	{"status": "Success", "auth_method": "SSO-Synthetic", "workstation": "WS-015", "synthetic_record_id": "LOG-1040"}	1	11	f	10.8511	HCM Campus – Finance & Governance Wing	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540	Logon	18	SSO Corporate Portal	Success	10.24.18.15
+124	scenario_b1	2026-12-25 18:44:43.73777+07	01:47 PM	File	Standard read/update on department shared workspace (R&D)	Low	f	f	6	{"path": "\\\\\\\\filesrv-syn\\\\team_docs\\\\report_syn.docx", "workstation": "WS-034", "files_accessed": 4, "synthetic_record_id": "LOG-1041"}	2	16	f	10.8543	HCM Campus – R&D Secure Engineering Lab	106.8011	2	0101000020E6100000D734EF3845B35A4013F241CF66B52540	File Access	19	team_docs/weekly_report_syn.docx	Success	10.24.22.34
+125	scenario_b1	2026-12-31 14:37:43.73777+07	02:54 PM	File	Routine template copy within shared folder (Operations)	Low	f	f	0	{"path": "\\\\\\\\filesrv-syn\\\\project_notes\\\\template_syn.xlsx", "workstation": "WS-021", "files_copied": 2, "synthetic_record_id": "LOG-1042"}	3	20	f	10.8479	HCM Campus – General Operations Building	106.7944	3	0101000020E610000050FC1873D7B25A408A8EE4F21FB22540	File Copy	20	project_notes/template_syn.xlsx	Success	10.24.12.21
+126	scenario_b1	2026-12-30 11:30:43.73777+07	03:01 PM	Device	Authorized docking station / headset enumeration (Engineering)	Low	f	f	1	{"workstation": "WS-042", "device_class": "HID-Dock-Synthetic", "bytes_written_mb": 0, "synthetic_record_id": "LOG-1043"}	4	12	f	10.8548	HCM Campus – R&D Secure Engineering Lab	106.8018	4	0101000020E6100000B37BF2B050B35A40D93D7958A8B52540	Device Connect	21	HID-Dock-Station	Success	10.24.23.42
+127	scenario_b1	2026-12-29 15:23:43.73777+07	04:08 PM	Email	Routine internal workflow email exchange (Human Resources)	Low	f	f	2	{"domain": "corp-synthetic.local", "attachments": 0, "workstation": "WS-008", "synthetic_record_id": "LOG-1044"}	5	14	f	10.8482	HCM Campus – General Operations Building	106.7938	5	0101000020E610000026E4839ECDB25A4035EF384547B22540	Email Activity	22	corp-synthetic.local	Success	10.24.14.08
+\.
+
+
+--
+-- Data for Name: dashboard_auditlog; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_auditlog (id, "timestamp", event_id, monitored_user_code, reviewer_username, reviewer_role, action, reason_note, platform, run_id, model_version, handling_seconds, reviewer_id) FROM stdin;
+1	2026-12-31 04:05:07.784106+07	SYSTEM	-	admin	admin	Replay Run	Initialized CERT Scenario B1 PostGIS sandbox with deterministic seed 42.	Web	RUN-2026-001	demo-rule-v1.0	120	1
+2	2026-12-31 13:05:07.784106+07	EV-211	U-042	analyst	analyst	Open Review	Off-hours repository archive export outside R&D geofence followed by removable storage mount; opened verification ticket.	Mobile	RUN-2026-001	demo-rule-v1.0	510	2
+3	2026-12-31 16:05:07.784106+07	EV-209	U-034	analyst	analyst	Keep Monitoring	Late-evening schematic access inside authorized R&D lab matches sprint deadline; keeping under 5-day observation.	Web	RUN-2026-001	demo-rule-v1.0	380	2
+4	2026-12-31 19:05:07.784106+07	EV-208	U-021	manager	manager	Close Case	Confirmed baseline routine activity inside Operations zone with zero external transfer indicators; case closed.	Web	RUN-2026-001	demo-rule-v1.0	290	3
+5	2026-12-31 21:05:07.784106+07	EV-214	U-063	analyst	analyst	Open Review	Verified repeated late USB mount alerts via mobile triage; escalated for hardware inventory check.	Mobile	RUN-2026-001	demo-rule-v1.0	440	2
+\.
+
+
+--
+-- Data for Name: dashboard_datasetversion; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_datasetversion (id, version_code, name, source_format, storage_uri, record_count, sha256_checksum, is_anonymized, is_active, ingested_at, notes) FROM stdin;
+1	CERT-B1-PARQUET-v2.0	CERT Insider Threat Test Subset (Scenario B1 – Anonymized)	Parquet / PostGIS	s3://datawatch-minio/datasets/cert_r42_b1_v2.parquet	48520	9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08	t	t	2026-12-31 22:05:07.75289+07	Normalized behavioral dataset (Logon, File Access/Copy, Device, Email) with spatial EPSG:4326 terminal mapping.
+2	SYNTH-BASELINE-v1.0	Synthetic Normal Baseline Corpus (Scenario A)	Parquet / CSV	s3://datawatch-minio/datasets/synthetic_normal_v1.parquet	24100	4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a	t	t	2026-12-31 22:05:07.756119+07	Synthetic 30-day routine enterprise activity baseline with zero policy violations.
+\.
+
+
+--
+-- Data for Name: dashboard_etlqualitycheck; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_etlqualitycheck (id, check_name, rule_expression, records_checked, records_failed, pass_rate, status, checked_at, dataset_version_id) FROM stdin;
+1	Schema & 4-Channel Type Validation	log_type IN ('Logon','File','Device','Email') AND timestamp IS NOT NULL	48520	0	100	PASSED	2026-12-31 22:05:07.754498+07	1
+2	PII Anonymization & Synthetic ID Guard	user_code ~ '^U-[0-9]{3}$' AND raw_detail_pii_count = 0	48520	0	100	PASSED	2026-12-31 22:05:07.754512+07	1
+3	PostGIS EPSG:4326 Coordinate & Geofence Validity	ST_IsValid(geom) AND ST_SRID(geom_point) = 4326	48520	0	100	PASSED	2026-12-31 22:05:07.754521+07	1
+4	Schema & 4-Channel Type Validation	log_type IN ('Logon','File','Device','Email') AND timestamp IS NOT NULL	24100	0	100	PASSED	2026-12-31 22:05:07.75709+07	2
+5	PII Anonymization & Synthetic ID Guard	user_code ~ '^U-[0-9]{3}$' AND raw_detail_pii_count = 0	24100	0	100	PASSED	2026-12-31 22:05:07.757102+07	2
+6	PostGIS EPSG:4326 Coordinate & Geofence Validity	ST_IsValid(geom) AND ST_SRID(geom_point) = 4326	24100	0	100	PASSED	2026-12-31 22:05:07.75711+07	2
+\.
+
+
+--
+-- Data for Name: dashboard_facilityzone; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_facilityzone (id, zone_code, zone_name, zone_type, security_tier, center_lat, center_lon, wkt_polygon, is_authorized_zone, geom) FROM stdin;
+1	ZONE-HQ-FIN	HCM Campus – Finance & Governance Wing	Restricted Wing	Tier-1 High	10.851	106.79749999999999	POLYGON((106.7955 10.8495, 106.7995 10.8495, 106.7995 10.8525, 106.7955 10.8525, 106.7955 10.8495))	t	0103000020E61000000100000005000000F4FDD478E9B25A406DE7FBA9F1B22540BA490C022BB35A406DE7FBA9F1B22540BA490C022BB35A4014AE47E17AB42540F4FDD478E9B25A4014AE47E17AB42540F4FDD478E9B25A406DE7FBA9F1B22540
+2	ZONE-RND-LAB	HCM Campus – R&D Secure Engineering Lab	Engineering Lab	Tier-1 High	10.8543	106.8014	POLYGON((106.7996 10.8526, 106.8032 10.8526, 106.8032 10.8560, 106.7996 10.8560, 106.7996 10.8526))	t	0103000020E610000001000000050000006C787AA52CB35A40A323B9FC87B425406C09F9A067B35A40A323B9FC87B425406C09F9A067B35A4083C0CAA145B625406C787AA52CB35A4083C0CAA145B625406C787AA52CB35A40A323B9FC87B42540
+3	ZONE-OPS-MAIN	HCM Campus – General Operations Building	Corporate Office	Tier-2 Standard	10.847699999999998	106.79424999999999	POLYGON((106.7920 10.8460, 106.7965 10.8460, 106.7965 10.8494, 106.7920 10.8494, 106.7920 10.8460))	t	0103000020E61000000100000005000000A69BC420B0B25A40FED478E926B12540E5D022DBF9B25A40FED478E926B12540E5D022DBF9B25A40DE718A8EE4B22540A69BC420B0B25A40DE718A8EE4B22540A69BC420B0B25A40FED478E926B12540
+4	ZONE-DC-CORE	HCM Campus – Core Server & Backup Vault	Data Center	Tier-0 Critical	10.85215	106.79360000000001	POLYGON((106.7922 10.8508, 106.7950 10.8508, 106.7950 10.8535, 106.7922 10.8535, 106.7922 10.8508))	t	0103000020E6100000010000000500000009F9A067B3B25A40A4DFBE0E9CB325407B14AE47E1B25A40A4DFBE0E9CB325407B14AE47E1B25A40A245B6F3FDB4254009F9A067B3B25A40A245B6F3FDB4254009F9A067B3B25A40A4DFBE0E9CB32540
+\.
+
+
+--
+-- Data for Name: dashboard_modelmetric; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_modelmetric (id, model_key, display_name, version, description, pr_auc, event_recall, false_alerts_per_user_day, avg_latency_ms, score_offset, is_experimental) FROM stdin;
+1	demo_rule_v1	Demo Rule v1	demo-rule-v1.0	Interpretable rule-weighted scoring baseline combining off-hours logon, bulk file access, and removable device heuristics.	0.74	0.82	0.41	18.4	0	f
+2	statistical_baseline	Statistical Baseline	stat-baseline-v1.2	Per-user rolling z-score deviation against 30-day behavioral baselines across Logon, File, Device, and Email channels.	0.81	0.86	0.29	24.7	-2	f
+3	isolation_forest	Isolation Forest	iso-forest-v2.1	Unsupervised tree ensemble isolating rare multi-channel behavioral sequences on the CERT insider test corpus.	0.89	0.92	0.17	41.2	3	t
+4	autoencoder	Autoencoder	autoencoder-v2.4	Deep reconstruction-error neural anomaly scorer trained on synthetic normal user trajectories for temporal sequence spikes.	0.93	0.95	0.12	68.5	4	t
+\.
+
+
+--
+-- Data for Name: dashboard_monitoreduser; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_monitoreduser (id, user_code, anonymized_code, synthetic_department, synthetic_role, baseline_logon, baseline_file, baseline_device, baseline_email, current_logon, current_file, current_device, current_email, home_zone_id) FROM stdin;
+1	U-015	USR-A01	Finance	Financial Analyst	10	26	1	16	22	118	9	34	1
+2	U-034	USR-A02	R&D	Systems Engineer	14	40	2	18	19	78	5	29	2
+3	U-021	USR-A03	Operations	Ops Coordinator	11	22	1	20	12	25	1	21	3
+4	U-042	USR-A04	Engineering	Backend Developer	15	52	3	14	24	134	7	25	2
+5	U-008	USR-A05	Human Resources	HR Specialist	9	18	1	24	15	54	4	48	3
+6	U-057	USR-A06	Legal	Legal Counsel	8	30	1	22	13	62	2	46	1
+7	U-063	USR-A07	Sales	Account Lead	12	20	2	30	17	44	6	52	3
+8	U-019	USR-A08	Customer Support	Support Specialist	13	25	1	19	14	31	2	20	3
+9	U-077	USR-A09	Procurement	Senior Buyer	10	19	1	17	16	48	3	35	1
+10	U-091	USR-A10	IT Infrastructure	SysOps Operator	16	35	3	15	21	71	6	18	4
+\.
+
+
+--
+-- Data for Name: dashboard_riskevent; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_riskevent (id, event_id, scenario, base_score, file_signal, time_signal, device_signal, primary_log_type, status_label, context_summary, run_id, model_version, case_status, day_bucket, days_ago, occurred_at, updated_at, assigned_to_id, monitored_user_id, spatial_deviation_km, anomaly_pattern, classification, first_detected_at, occurrence_count) FROM stdin;
+11	EV-210	scenario_b1	86	88	76	45	File	VERIFY CONTEXT	Off-hours remote logon at 02:15 AM (13.4 km outside authorized Finance Wing geofence) followed by bulk synthetic archive copy (142 files, 4.5x personal baseline) and removable USB attachment at 02:35 AM. Highlighted for human context verification; illustrative anomaly score only, not a verdict of misconduct.	RUN-2026-001	demo-rule-v1.0	Pending	Thu	0	2026-12-31 16:31:43.73777+07	2026-12-31 22:31:43.761489+07	\N	1	13.4	bulk_file_copy	anomaly_alert	2026-12-30 22:31:43.73777+07	6
+12	EV-211	scenario_b1	81	84	71	62	Device	VERIFY CONTEXT	Elevated repository export activity paired with an unscheduled removable storage mount after 11:40 PM outside R&D Lab geofence. Exceeds personal 30-day device baseline; requires analyst context verification and is not a verdict.	RUN-2026-001	demo-rule-v1.0	In Review	Thu	0	2026-12-31 21:31:43.73777+07	2026-12-31 22:31:43.762636+07	2	4	11.8	unrecognized_device	suspected_risk	2026-12-31 06:31:43.73777+07	5
+13	EV-215	scenario_b1	77	72	69	58	Logon	VERIFY CONTEXT	Repeated off-hours remote logon attempts across 4 synthetic servers exceeding normal admin baseline. Requires context verification; not a verdict.	RUN-2026-001	demo-rule-v1.0	Pending	Fri	0	2026-12-31 21:31:43.73777+07	2026-12-31 22:31:43.763339+07	\N	10	14.2	off_hours_logon	anomaly_alert	2026-12-31 09:31:43.73777+07	4
+14	EV-212	scenario_b1	74	65	68	54	Email	VERIFY CONTEXT	Higher-than-usual outbound synthetic email attachments sent outside normal shift window. Flagged for context verification; illustrative score only, not a verdict.	RUN-2026-001	demo-rule-v1.0	Pending	Wed	1	2026-12-30 16:31:43.73777+07	2026-12-31 22:31:43.764123+07	\N	5	8.9	suspicious_email	anomaly_alert	2026-12-30 04:31:43.73777+07	4
+15	EV-213	scenario_b1	71	61	66	38	Email	VERIFY CONTEXT	Unusual spike in synthetic legal draft downloads and 6 external test-domain relay emails. Pending analyst context check; not a verdict.	RUN-2026-001	demo-rule-v1.0	Pending	Tue	2	2026-12-29 19:31:43.73777+07	2026-12-31 22:31:43.764738+07	\N	6	6.5	suspicious_email	anomaly_alert	2026-12-29 01:31:43.73777+07	6
+16	EV-209	scenario_b1	64	67	58	42	File	REVIEW SIGNAL	Noticeable burst of synthetic design folder reads late evening compared to 5-day average. Recommended for routine check; illustrative score only, not a verdict.	RUN-2026-001	demo-rule-v1.0	Monitoring	Wed	1	2026-12-30 20:31:43.73777+07	2026-12-31 22:31:43.765323+07	2	2	0.2	unusual_file_access	anomaly_alert	2026-12-30 11:31:43.73777+07	3
+17	EV-214	scenario_b1	59	51	55	60	Device	REVIEW SIGNAL	Three synthetic USB mount events during non-standard hours with moderate file copy count. Context check advised; illustrative score only.	RUN-2026-001	demo-rule-v1.0	In Review	Tue	2	2026-12-29 20:31:43.73777+07	2026-12-31 22:31:43.765857+07	2	7	0.3	unrecognized_device	suspected_risk	2026-12-29 11:31:43.73777+07	3
+18	EV-216	scenario_b1	53	49	44	32	File	REVIEW SIGNAL	Mild upward surge in procurement folder access before quarter close. Worth monitoring; illustrative score only, not a verdict.	RUN-2026-001	demo-rule-v1.0	Monitoring	Mon	3	2026-12-28 20:31:43.73777+07	2026-12-31 22:31:43.766309+07	2	9	0.1	activity_spike	anomaly_alert	2026-12-28 11:31:43.73777+07	3
+19	EV-217	scenario_b1	36	31	29	18	Email	ROUTINE MONITOR	Standard synthetic ticket-response surge during product release; verified benign.	RUN-2026-001	demo-rule-v1.0	Dismissed	Fri	6	2026-12-25 16:31:43.73777+07	2026-12-31 22:31:43.766931+07	3	8	0	activity_spike	false_positive	2026-12-25 10:31:43.73777+07	2
+20	EV-208	scenario_b1	28	24	21	16	Logon	ROUTINE MONITOR	Behavior closely matches normal personal baseline with negligible deviation. Low priority routine monitoring.	RUN-2026-001	demo-rule-v1.0	Closed	Mon	4	2026-12-27 21:31:43.73777+07	2026-12-31 22:31:43.767597+07	3	3	0	off_hours_logon	false_positive	2026-12-27 18:31:43.73777+07	1
+\.
+
+
+--
+-- Data for Name: dashboard_simulationrun; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_simulationrun (id, run_id, scenario, model_version, seed, threshold, window_days, high_risk_count, medium_risk_count, low_risk_count, execution_ms, triggered_by, platform, created_at, dataset_version_id) FROM stdin;
+1	RUN-2026-001	scenario_b1	demo-rule-v1.0	42	70	5	5	3	2	18.4	seed_engine	Web	2026-12-31 22:05:07.836167+07	1
+\.
+
+
+--
+-- Data for Name: dashboard_systemstate; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_systemstate (id, active_scenario, active_model, model_version, threshold, window_days, seed, current_run_id, run_counter, total_synthetic_users, admin_raw_log_restricted, updated_at) FROM stdin;
+1	scenario_b1	demo_rule_v1	demo-rule-v1.0	70	5	42	RUN-2026-001	1	120	t	2026-12-31 22:05:07.783081+07
+\.
+
+
+--
+-- Data for Name: dashboard_userprofile; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_userprofile (id, role, display_name, department, is_locked, created_at, user_id) FROM stdin;
+1	admin	Alex Rivera	Platform Infrastructure	f	2026-12-31 22:05:05.583366+07	1
+2	analyst	Jordan Lee	SOC Tier 2	f	2026-12-31 22:05:06.349211+07	2
+3	manager	Morgan Chen	Security Governance	f	2026-12-31 22:05:07.057099+07	3
+4	viewer	Taylor Kim	Executive Oversight	f	2026-12-31 22:05:07.751576+07	4
+\.
+
+
+--
+-- Data for Name: dashboard_workstation; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.dashboard_workstation (id, workstation_code, hostname, device_type, ip_address, latitude, longitude, facility_zone_id, geom) FROM stdin;
+2	WS-034	ws-rnd-034.corp.syn	Workstation	10.24.22.34	10.8543	106.8011	2	0101000020E6100000D734EF3845B35A4013F241CF66B52540
+3	WS-021	ws-ops-021.corp.syn	Workstation	10.24.12.21	10.8479	106.7944	3	0101000020E610000050FC1873D7B25A408A8EE4F21FB22540
+4	WS-042	ws-eng-042.corp.syn	Workstation	10.24.23.42	10.8548	106.8018	2	0101000020E6100000B37BF2B050B35A40D93D7958A8B52540
+5	WS-008	ws-hr-008.corp.syn	Workstation	10.24.14.08	10.8482	106.7938	3	0101000020E610000026E4839ECDB25A4035EF384547B22540
+6	WS-057	ws-leg-057.corp.syn	Workstation	10.24.19.57	10.8507	106.7981	1	0101000020E610000002BC051214B35A40166A4DF38EB32540
+7	WS-063	ws-sal-063.corp.syn	Workstation	10.24.15.63	10.8474	106.795	3	0101000020E61000007B14AE47E1B25A40C442AD69DEB12540
+8	WS-019	ws-sup-019.corp.syn	Workstation	10.24.16.19	10.8485	106.7948	3	0101000020E610000017B7D100DEB25A40DF4F8D976EB22540
+9	WS-077	ws-prc-077.corp.syn	Workstation	10.24.18.77	10.8515	106.7969	1	0101000020E6100000AC8BDB6800B35A408716D9CEF7B32540
+10	SRV-SYN-01	srv-core-01.corp.syn	Server Vault	10.24.01.10	10.8521	106.7936	4	0101000020E6100000C286A757CAB25A40DCD7817346B42540
+11	VPN-EXT-GW	vpn-unverified-relay.ext	External Relay	203.162.44.99	10.7769	106.7009	\N	0101000020E61000000D71AC8BDBAC5A40598638D6C58D2540
+1	WS-015	ws-fin-015.corp.syn	Workstation	10.24.18.15	10.8511	106.7974	1	0101000020E61000002575029A08B35A404F401361C3B32540
+\.
+
+
+--
+-- Data for Name: django_admin_log; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.django_admin_log (id, action_time, object_id, object_repr, action_flag, change_message, content_type_id, user_id) FROM stdin;
+\.
+
+
+--
+-- Data for Name: django_content_type; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.django_content_type (id, app_label, model) FROM stdin;
+1	admin	logentry
+2	auth	group
+3	auth	permission
+4	auth	user
+5	contenttypes	contenttype
+6	sessions	session
+7	dashboard	activitylog
+8	dashboard	auditlog
+9	dashboard	datasetversion
+10	dashboard	etlqualitycheck
+11	dashboard	facilityzone
+12	dashboard	modelmetric
+13	dashboard	monitoreduser
+14	dashboard	riskevent
+15	dashboard	simulationrun
+16	dashboard	systemstate
+17	dashboard	userprofile
+18	dashboard	workstation
+\.
+
+
+--
+-- Data for Name: django_migrations; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.django_migrations (id, app, name, applied) FROM stdin;
+1	contenttypes	0001_initial	2026-12-31 22:02:39.012864+07
+2	auth	0001_initial	2026-12-31 22:02:39.0415+07
+3	admin	0001_initial	2026-12-31 22:02:39.05051+07
+4	admin	0002_logentry_remove_auto_add	2026-12-31 22:02:39.05399+07
+5	admin	0003_logentry_add_action_flag_choices	2026-12-31 22:02:39.058261+07
+6	contenttypes	0002_remove_content_type_name	2026-12-31 22:02:39.06635+07
+7	auth	0002_alter_permission_name_max_length	2026-12-31 22:02:39.070148+07
+8	auth	0003_alter_user_email_max_length	2026-12-31 22:02:39.074037+07
+9	auth	0004_alter_user_username_opts	2026-12-31 22:02:39.077334+07
+10	auth	0005_alter_user_last_login_null	2026-12-31 22:02:39.083508+07
+11	auth	0006_require_contenttypes_0002	2026-12-31 22:02:39.083978+07
+12	auth	0007_alter_validators_add_error_messages	2026-12-31 22:02:39.086992+07
+13	auth	0008_alter_user_username_max_length	2026-12-31 22:02:39.093233+07
+14	auth	0009_alter_user_last_name_max_length	2026-12-31 22:02:39.097512+07
+15	auth	0010_alter_group_name_max_length	2026-12-31 22:02:39.102291+07
+16	auth	0011_update_proxy_permissions	2026-12-31 22:02:39.105635+07
+17	auth	0012_alter_user_first_name_max_length	2026-12-31 22:02:39.109933+07
+18	dashboard	0001_initial	2026-12-31 22:02:39.167886+07
+19	dashboard	0002_datasetversion_facilityzone_and_more	2026-12-31 22:02:39.325423+07
+20	sessions	0001_initial	2026-12-31 22:02:39.330345+07
+21	dashboard	0003_postgis_spatial_and_triggers	2026-12-31 22:05:27.699405+07
+22	dashboard	0004_activitylog_activity_subtype_and_more	2026-12-31 22:31:43.24586+07
+\.
+
+
+--
+-- Data for Name: django_session; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.django_session (session_key, session_data, expire_date) FROM stdin;
+31h6rweoxm8lsv9gevxgatgrhih6xxfy	.eJxVjMsOwiAQRf-FtSHQgWFw6d5vIDylaiAp7cr479qkC93ec859Mee3tbpt5MXNiZ2ZZKffLfj4yG0H6e7brfPY27rMge8KP-jg157y83K4fwfVj_qthYKQSZtivZakCANInAADJgWU0BJCIWGNQmMwIggiHaPK2kwxqcLeH6pPNoA:1xjHp8:6HuuReoftwZ3t7iZj2zasSOy000TIX4Aixug3Lw-rew	2027-01-14 22:12:14.669592+07
+\.
+
+
+--
+-- Data for Name: spatial_ref_sys; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.spatial_ref_sys (srid, auth_name, auth_srid, srtext, proj4text) FROM stdin;
+\.
+
+
+--
+-- Data for Name: topology; Type: TABLE DATA; Schema: topology; Owner: postgres
+--
+
+COPY topology.topology (id, name, srid, "precision", hasz, useslargeids) FROM stdin;
+\.
+
+
+--
+-- Data for Name: layer; Type: TABLE DATA; Schema: topology; Owner: postgres
+--
+
+COPY topology.layer (topology_id, layer_id, schema_name, table_name, feature_column, feature_type, level, child_id) FROM stdin;
+\.
+
+
+--
+-- Name: auth_group_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.auth_group_id_seq', 1, false);
+
+
+--
+-- Name: auth_group_permissions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.auth_group_permissions_id_seq', 1, false);
+
+
+--
+-- Name: auth_permission_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.auth_permission_id_seq', 72, true);
+
+
+--
+-- Name: auth_user_groups_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.auth_user_groups_id_seq', 1, false);
+
+
+--
+-- Name: auth_user_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.auth_user_id_seq', 4, true);
+
+
+--
+-- Name: auth_user_user_permissions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.auth_user_user_permissions_id_seq', 1, false);
+
+
+--
+-- Name: dashboard_activitylog_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_activitylog_id_seq', 127, true);
+
+
+--
+-- Name: dashboard_auditlog_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_auditlog_id_seq', 5, true);
+
+
+--
+-- Name: dashboard_datasetversion_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_datasetversion_id_seq', 2, true);
+
+
+--
+-- Name: dashboard_etlqualitycheck_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_etlqualitycheck_id_seq', 6, true);
+
+
+--
+-- Name: dashboard_facilityzone_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_facilityzone_id_seq', 4, true);
+
+
+--
+-- Name: dashboard_modelmetric_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_modelmetric_id_seq', 4, true);
+
+
+--
+-- Name: dashboard_monitoreduser_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_monitoreduser_id_seq', 10, true);
+
+
+--
+-- Name: dashboard_riskevent_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_riskevent_id_seq', 20, true);
+
+
+--
+-- Name: dashboard_simulationrun_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_simulationrun_id_seq', 1, true);
+
+
+--
+-- Name: dashboard_systemstate_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_systemstate_id_seq', 1, false);
+
+
+--
+-- Name: dashboard_userprofile_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_userprofile_id_seq', 4, true);
+
+
+--
+-- Name: dashboard_workstation_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.dashboard_workstation_id_seq', 11, true);
+
+
+--
+-- Name: django_admin_log_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.django_admin_log_id_seq', 1, false);
+
+
+--
+-- Name: django_content_type_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.django_content_type_id_seq', 18, true);
+
+
+--
+-- Name: django_migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.django_migrations_id_seq', 22, true);
+
+
+--
+-- Name: topology_id_seq; Type: SEQUENCE SET; Schema: topology; Owner: postgres
+--
+
+SELECT pg_catalog.setval('topology.topology_id_seq', 1, false);
+
+
+--
+-- Name: auth_group auth_group_name_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_group
+    ADD CONSTRAINT auth_group_name_key UNIQUE (name);
+
+
+--
+-- Name: auth_group_permissions auth_group_permissions_group_id_permission_id_0cd325b0_uniq; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_group_permissions
+    ADD CONSTRAINT auth_group_permissions_group_id_permission_id_0cd325b0_uniq UNIQUE (group_id, permission_id);
+
+
+--
+-- Name: auth_group_permissions auth_group_permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_group_permissions
+    ADD CONSTRAINT auth_group_permissions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_group auth_group_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_group
+    ADD CONSTRAINT auth_group_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_permission auth_permission_content_type_id_codename_01ab375a_uniq; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_permission
+    ADD CONSTRAINT auth_permission_content_type_id_codename_01ab375a_uniq UNIQUE (content_type_id, codename);
+
+
+--
+-- Name: auth_permission auth_permission_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_permission
+    ADD CONSTRAINT auth_permission_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_user_groups auth_user_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_user_groups
+    ADD CONSTRAINT auth_user_groups_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_user_groups auth_user_groups_user_id_group_id_94350c0c_uniq; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_user_groups
+    ADD CONSTRAINT auth_user_groups_user_id_group_id_94350c0c_uniq UNIQUE (user_id, group_id);
+
+
+--
+-- Name: auth_user auth_user_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_user
+    ADD CONSTRAINT auth_user_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_user_user_permissions auth_user_user_permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_user_user_permissions
+    ADD CONSTRAINT auth_user_user_permissions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_user_user_permissions auth_user_user_permissions_user_id_permission_id_14a6b632_uniq; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_user_user_permissions
+    ADD CONSTRAINT auth_user_user_permissions_user_id_permission_id_14a6b632_uniq UNIQUE (user_id, permission_id);
+
+
+--
+-- Name: auth_user auth_user_username_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_user
+    ADD CONSTRAINT auth_user_username_key UNIQUE (username);
+
+
+--
+-- Name: dashboard_activitylog dashboard_activitylog_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_activitylog
+    ADD CONSTRAINT dashboard_activitylog_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_auditlog dashboard_auditlog_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_auditlog
+    ADD CONSTRAINT dashboard_auditlog_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_datasetversion dashboard_datasetversion_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_datasetversion
+    ADD CONSTRAINT dashboard_datasetversion_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_datasetversion dashboard_datasetversion_version_code_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_datasetversion
+    ADD CONSTRAINT dashboard_datasetversion_version_code_key UNIQUE (version_code);
+
+
+--
+-- Name: dashboard_etlqualitycheck dashboard_etlqualitycheck_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_etlqualitycheck
+    ADD CONSTRAINT dashboard_etlqualitycheck_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_facilityzone dashboard_facilityzone_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_facilityzone
+    ADD CONSTRAINT dashboard_facilityzone_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_facilityzone dashboard_facilityzone_zone_code_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_facilityzone
+    ADD CONSTRAINT dashboard_facilityzone_zone_code_key UNIQUE (zone_code);
+
+
+--
+-- Name: dashboard_modelmetric dashboard_modelmetric_model_key_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_modelmetric
+    ADD CONSTRAINT dashboard_modelmetric_model_key_key UNIQUE (model_key);
+
+
+--
+-- Name: dashboard_modelmetric dashboard_modelmetric_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_modelmetric
+    ADD CONSTRAINT dashboard_modelmetric_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_monitoreduser dashboard_monitoreduser_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_monitoreduser
+    ADD CONSTRAINT dashboard_monitoreduser_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_monitoreduser dashboard_monitoreduser_user_code_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_monitoreduser
+    ADD CONSTRAINT dashboard_monitoreduser_user_code_key UNIQUE (user_code);
+
+
+--
+-- Name: dashboard_riskevent dashboard_riskevent_event_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_riskevent
+    ADD CONSTRAINT dashboard_riskevent_event_id_key UNIQUE (event_id);
+
+
+--
+-- Name: dashboard_riskevent dashboard_riskevent_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_riskevent
+    ADD CONSTRAINT dashboard_riskevent_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_simulationrun dashboard_simulationrun_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_simulationrun
+    ADD CONSTRAINT dashboard_simulationrun_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_simulationrun dashboard_simulationrun_run_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_simulationrun
+    ADD CONSTRAINT dashboard_simulationrun_run_id_key UNIQUE (run_id);
+
+
+--
+-- Name: dashboard_systemstate dashboard_systemstate_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_systemstate
+    ADD CONSTRAINT dashboard_systemstate_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_userprofile dashboard_userprofile_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_userprofile
+    ADD CONSTRAINT dashboard_userprofile_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_userprofile dashboard_userprofile_user_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_userprofile
+    ADD CONSTRAINT dashboard_userprofile_user_id_key UNIQUE (user_id);
+
+
+--
+-- Name: dashboard_workstation dashboard_workstation_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_workstation
+    ADD CONSTRAINT dashboard_workstation_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dashboard_workstation dashboard_workstation_workstation_code_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_workstation
+    ADD CONSTRAINT dashboard_workstation_workstation_code_key UNIQUE (workstation_code);
+
+
+--
+-- Name: django_admin_log django_admin_log_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.django_admin_log
+    ADD CONSTRAINT django_admin_log_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: django_content_type django_content_type_app_label_model_76bd3d3b_uniq; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.django_content_type
+    ADD CONSTRAINT django_content_type_app_label_model_76bd3d3b_uniq UNIQUE (app_label, model);
+
+
+--
+-- Name: django_content_type django_content_type_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.django_content_type
+    ADD CONSTRAINT django_content_type_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: django_migrations django_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.django_migrations
+    ADD CONSTRAINT django_migrations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: django_session django_session_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.django_session
+    ADD CONSTRAINT django_session_pkey PRIMARY KEY (session_key);
+
+
+--
+-- Name: auth_group_name_a6ea08ec_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX auth_group_name_a6ea08ec_like ON public.auth_group USING btree (name varchar_pattern_ops);
+
+
+--
+-- Name: auth_group_permissions_group_id_b120cbf9; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX auth_group_permissions_group_id_b120cbf9 ON public.auth_group_permissions USING btree (group_id);
+
+
+--
+-- Name: auth_group_permissions_permission_id_84c5c92e; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX auth_group_permissions_permission_id_84c5c92e ON public.auth_group_permissions USING btree (permission_id);
+
+
+--
+-- Name: auth_permission_content_type_id_2f476e4b; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX auth_permission_content_type_id_2f476e4b ON public.auth_permission USING btree (content_type_id);
+
+
+--
+-- Name: auth_user_groups_group_id_97559544; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX auth_user_groups_group_id_97559544 ON public.auth_user_groups USING btree (group_id);
+
+
+--
+-- Name: auth_user_groups_user_id_6a12ed8b; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX auth_user_groups_user_id_6a12ed8b ON public.auth_user_groups USING btree (user_id);
+
+
+--
+-- Name: auth_user_user_permissions_permission_id_1fbb5f2c; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX auth_user_user_permissions_permission_id_1fbb5f2c ON public.auth_user_user_permissions USING btree (permission_id);
+
+
+--
+-- Name: auth_user_user_permissions_user_id_a95ead1b; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX auth_user_user_permissions_user_id_a95ead1b ON public.auth_user_user_permissions USING btree (user_id);
+
+
+--
+-- Name: auth_user_username_6821ab7c_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX auth_user_username_6821ab7c_like ON public.auth_user USING btree (username varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_activitylog_activity_subtype_722e0d99; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_activity_subtype_722e0d99 ON public.dashboard_activitylog USING btree (activity_subtype);
+
+
+--
+-- Name: dashboard_activitylog_activity_subtype_722e0d99_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_activity_subtype_722e0d99_like ON public.dashboard_activitylog USING btree (activity_subtype varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_activitylog_is_anomalous_f603589e; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_is_anomalous_f603589e ON public.dashboard_activitylog USING btree (is_anomalous);
+
+
+--
+-- Name: dashboard_activitylog_is_outside_geofence_d23e09ae; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_is_outside_geofence_d23e09ae ON public.dashboard_activitylog USING btree (is_outside_geofence);
+
+
+--
+-- Name: dashboard_activitylog_log_type_e101cce0; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_log_type_e101cce0 ON public.dashboard_activitylog USING btree (log_type);
+
+
+--
+-- Name: dashboard_activitylog_log_type_e101cce0_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_log_type_e101cce0_like ON public.dashboard_activitylog USING btree (log_type varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_activitylog_monitored_user_id_6f303706; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_monitored_user_id_6f303706 ON public.dashboard_activitylog USING btree (monitored_user_id);
+
+
+--
+-- Name: dashboard_activitylog_result_status_f152afb6; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_result_status_f152afb6 ON public.dashboard_activitylog USING btree (result_status);
+
+
+--
+-- Name: dashboard_activitylog_result_status_f152afb6_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_result_status_f152afb6_like ON public.dashboard_activitylog USING btree (result_status varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_activitylog_risk_event_id_253e349a; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_risk_event_id_253e349a ON public.dashboard_activitylog USING btree (risk_event_id);
+
+
+--
+-- Name: dashboard_activitylog_scenario_247724cd; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_scenario_247724cd ON public.dashboard_activitylog USING btree (scenario);
+
+
+--
+-- Name: dashboard_activitylog_scenario_247724cd_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_scenario_247724cd_like ON public.dashboard_activitylog USING btree (scenario varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_activitylog_timestamp_8b5c89c5; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_timestamp_8b5c89c5 ON public.dashboard_activitylog USING btree ("timestamp");
+
+
+--
+-- Name: dashboard_activitylog_workstation_id_ddada3b1; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_activitylog_workstation_id_ddada3b1 ON public.dashboard_activitylog USING btree (workstation_id);
+
+
+--
+-- Name: dashboard_auditlog_action_8b6bef55; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_auditlog_action_8b6bef55 ON public.dashboard_auditlog USING btree (action);
+
+
+--
+-- Name: dashboard_auditlog_action_8b6bef55_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_auditlog_action_8b6bef55_like ON public.dashboard_auditlog USING btree (action varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_auditlog_event_id_fa38ceb9; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_auditlog_event_id_fa38ceb9 ON public.dashboard_auditlog USING btree (event_id);
+
+
+--
+-- Name: dashboard_auditlog_event_id_fa38ceb9_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_auditlog_event_id_fa38ceb9_like ON public.dashboard_auditlog USING btree (event_id varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_auditlog_platform_33216e7d; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_auditlog_platform_33216e7d ON public.dashboard_auditlog USING btree (platform);
+
+
+--
+-- Name: dashboard_auditlog_platform_33216e7d_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_auditlog_platform_33216e7d_like ON public.dashboard_auditlog USING btree (platform varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_auditlog_reviewer_id_384abe42; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_auditlog_reviewer_id_384abe42 ON public.dashboard_auditlog USING btree (reviewer_id);
+
+
+--
+-- Name: dashboard_auditlog_reviewer_username_502f74a2; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_auditlog_reviewer_username_502f74a2 ON public.dashboard_auditlog USING btree (reviewer_username);
+
+
+--
+-- Name: dashboard_auditlog_reviewer_username_502f74a2_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_auditlog_reviewer_username_502f74a2_like ON public.dashboard_auditlog USING btree (reviewer_username varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_auditlog_timestamp_727d2019; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_auditlog_timestamp_727d2019 ON public.dashboard_auditlog USING btree ("timestamp");
+
+
+--
+-- Name: dashboard_datasetversion_version_code_35e05fda_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_datasetversion_version_code_35e05fda_like ON public.dashboard_datasetversion USING btree (version_code varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_etlqualitycheck_dataset_version_id_5aef6e59; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_etlqualitycheck_dataset_version_id_5aef6e59 ON public.dashboard_etlqualitycheck USING btree (dataset_version_id);
+
+
+--
+-- Name: dashboard_facilityzone_zone_code_415f39a2_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_facilityzone_zone_code_415f39a2_like ON public.dashboard_facilityzone USING btree (zone_code varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_modelmetric_model_key_7bbccba4_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_modelmetric_model_key_7bbccba4_like ON public.dashboard_modelmetric USING btree (model_key varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_monitoreduser_anonymized_code_e568a9ef; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_monitoreduser_anonymized_code_e568a9ef ON public.dashboard_monitoreduser USING btree (anonymized_code);
+
+
+--
+-- Name: dashboard_monitoreduser_anonymized_code_e568a9ef_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_monitoreduser_anonymized_code_e568a9ef_like ON public.dashboard_monitoreduser USING btree (anonymized_code varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_monitoreduser_home_zone_id_13fae691; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_monitoreduser_home_zone_id_13fae691 ON public.dashboard_monitoreduser USING btree (home_zone_id);
+
+
+--
+-- Name: dashboard_monitoreduser_user_code_561b1341_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_monitoreduser_user_code_561b1341_like ON public.dashboard_monitoreduser USING btree (user_code varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_riskevent_assigned_to_id_80d05701; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_riskevent_assigned_to_id_80d05701 ON public.dashboard_riskevent USING btree (assigned_to_id);
+
+
+--
+-- Name: dashboard_riskevent_case_status_10c45921; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_riskevent_case_status_10c45921 ON public.dashboard_riskevent USING btree (case_status);
+
+
+--
+-- Name: dashboard_riskevent_case_status_10c45921_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_riskevent_case_status_10c45921_like ON public.dashboard_riskevent USING btree (case_status varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_riskevent_event_id_c19f5015_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_riskevent_event_id_c19f5015_like ON public.dashboard_riskevent USING btree (event_id varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_riskevent_monitored_user_id_e1d04f8c; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_riskevent_monitored_user_id_e1d04f8c ON public.dashboard_riskevent USING btree (monitored_user_id);
+
+
+--
+-- Name: dashboard_riskevent_run_id_ab64378b; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_riskevent_run_id_ab64378b ON public.dashboard_riskevent USING btree (run_id);
+
+
+--
+-- Name: dashboard_riskevent_run_id_ab64378b_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_riskevent_run_id_ab64378b_like ON public.dashboard_riskevent USING btree (run_id varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_riskevent_scenario_77d00fb2; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_riskevent_scenario_77d00fb2 ON public.dashboard_riskevent USING btree (scenario);
+
+
+--
+-- Name: dashboard_riskevent_scenario_77d00fb2_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_riskevent_scenario_77d00fb2_like ON public.dashboard_riskevent USING btree (scenario varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_simulationrun_dataset_version_id_d083a55e; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_simulationrun_dataset_version_id_d083a55e ON public.dashboard_simulationrun USING btree (dataset_version_id);
+
+
+--
+-- Name: dashboard_simulationrun_run_id_03e33b67_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_simulationrun_run_id_03e33b67_like ON public.dashboard_simulationrun USING btree (run_id varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_userprofile_role_7c1ffd7b; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_userprofile_role_7c1ffd7b ON public.dashboard_userprofile USING btree (role);
+
+
+--
+-- Name: dashboard_userprofile_role_7c1ffd7b_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_userprofile_role_7c1ffd7b_like ON public.dashboard_userprofile USING btree (role varchar_pattern_ops);
+
+
+--
+-- Name: dashboard_workstation_facility_zone_id_fe4b62cd; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_workstation_facility_zone_id_fe4b62cd ON public.dashboard_workstation USING btree (facility_zone_id);
+
+
+--
+-- Name: dashboard_workstation_workstation_code_4632a8a5_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX dashboard_workstation_workstation_code_4632a8a5_like ON public.dashboard_workstation USING btree (workstation_code varchar_pattern_ops);
+
+
+--
+-- Name: django_admin_log_content_type_id_c4bce8eb; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX django_admin_log_content_type_id_c4bce8eb ON public.django_admin_log USING btree (content_type_id);
+
+
+--
+-- Name: django_admin_log_user_id_c564eba6; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX django_admin_log_user_id_c564eba6 ON public.django_admin_log USING btree (user_id);
+
+
+--
+-- Name: django_session_expire_date_a5c62663; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX django_session_expire_date_a5c62663 ON public.django_session USING btree (expire_date);
+
+
+--
+-- Name: django_session_session_key_c0390e0f_like; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX django_session_session_key_c0390e0f_like ON public.django_session USING btree (session_key varchar_pattern_ops);
+
+
+--
+-- Name: idx_activitylog_geom_gist; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_activitylog_geom_gist ON public.dashboard_activitylog USING gist (geom_point);
+
+
+--
+-- Name: idx_activitylog_raw_detail_gin; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_activitylog_raw_detail_gin ON public.dashboard_activitylog USING gin (raw_detail);
+
+
+--
+-- Name: idx_auditlog_platform_timestamp; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_auditlog_platform_timestamp ON public.dashboard_auditlog USING btree (platform, "timestamp" DESC);
+
+
+--
+-- Name: idx_facilityzone_geom_gist; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_facilityzone_geom_gist ON public.dashboard_facilityzone USING gist (geom);
+
+
+--
+-- Name: idx_riskevent_scenario_score; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_riskevent_scenario_score ON public.dashboard_riskevent USING btree (scenario, base_score DESC);
+
+
+--
+-- Name: idx_workstation_geom_gist; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_workstation_geom_gist ON public.dashboard_workstation USING gist (geom);
+
+
+--
+-- Name: dashboard_auditlog trg_prevent_auditlog_mutation; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_prevent_auditlog_mutation BEFORE DELETE OR UPDATE ON public.dashboard_auditlog FOR EACH ROW EXECUTE FUNCTION public.fn_prevent_auditlog_mutation();
+
+
+--
+-- Name: dashboard_activitylog trg_sync_activitylog_postgis; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_sync_activitylog_postgis BEFORE INSERT OR UPDATE ON public.dashboard_activitylog FOR EACH ROW EXECUTE FUNCTION public.fn_sync_activitylog_postgis();
+
+
+--
+-- Name: dashboard_facilityzone trg_sync_facilityzone_geom; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_sync_facilityzone_geom BEFORE INSERT OR UPDATE ON public.dashboard_facilityzone FOR EACH ROW EXECUTE FUNCTION public.fn_sync_facilityzone_geom();
+
+
+--
+-- Name: dashboard_workstation trg_sync_workstation_geom; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_sync_workstation_geom BEFORE INSERT OR UPDATE ON public.dashboard_workstation FOR EACH ROW EXECUTE FUNCTION public.fn_sync_workstation_geom();
+
+
+--
+-- Name: auth_group_permissions auth_group_permissio_permission_id_84c5c92e_fk_auth_perm; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_group_permissions
+    ADD CONSTRAINT auth_group_permissio_permission_id_84c5c92e_fk_auth_perm FOREIGN KEY (permission_id) REFERENCES public.auth_permission(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: auth_group_permissions auth_group_permissions_group_id_b120cbf9_fk_auth_group_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_group_permissions
+    ADD CONSTRAINT auth_group_permissions_group_id_b120cbf9_fk_auth_group_id FOREIGN KEY (group_id) REFERENCES public.auth_group(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: auth_permission auth_permission_content_type_id_2f476e4b_fk_django_co; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_permission
+    ADD CONSTRAINT auth_permission_content_type_id_2f476e4b_fk_django_co FOREIGN KEY (content_type_id) REFERENCES public.django_content_type(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: auth_user_groups auth_user_groups_group_id_97559544_fk_auth_group_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_user_groups
+    ADD CONSTRAINT auth_user_groups_group_id_97559544_fk_auth_group_id FOREIGN KEY (group_id) REFERENCES public.auth_group(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: auth_user_groups auth_user_groups_user_id_6a12ed8b_fk_auth_user_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_user_groups
+    ADD CONSTRAINT auth_user_groups_user_id_6a12ed8b_fk_auth_user_id FOREIGN KEY (user_id) REFERENCES public.auth_user(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: auth_user_user_permissions auth_user_user_permi_permission_id_1fbb5f2c_fk_auth_perm; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_user_user_permissions
+    ADD CONSTRAINT auth_user_user_permi_permission_id_1fbb5f2c_fk_auth_perm FOREIGN KEY (permission_id) REFERENCES public.auth_permission(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: auth_user_user_permissions auth_user_user_permissions_user_id_a95ead1b_fk_auth_user_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.auth_user_user_permissions
+    ADD CONSTRAINT auth_user_user_permissions_user_id_a95ead1b_fk_auth_user_id FOREIGN KEY (user_id) REFERENCES public.auth_user(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_activitylog dashboard_activitylo_monitored_user_id_6f303706_fk_dashboard; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_activitylog
+    ADD CONSTRAINT dashboard_activitylo_monitored_user_id_6f303706_fk_dashboard FOREIGN KEY (monitored_user_id) REFERENCES public.dashboard_monitoreduser(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_activitylog dashboard_activitylo_risk_event_id_253e349a_fk_dashboard; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_activitylog
+    ADD CONSTRAINT dashboard_activitylo_risk_event_id_253e349a_fk_dashboard FOREIGN KEY (risk_event_id) REFERENCES public.dashboard_riskevent(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_activitylog dashboard_activitylo_workstation_id_ddada3b1_fk_dashboard; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_activitylog
+    ADD CONSTRAINT dashboard_activitylo_workstation_id_ddada3b1_fk_dashboard FOREIGN KEY (workstation_id) REFERENCES public.dashboard_workstation(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_auditlog dashboard_auditlog_reviewer_id_384abe42_fk_auth_user_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_auditlog
+    ADD CONSTRAINT dashboard_auditlog_reviewer_id_384abe42_fk_auth_user_id FOREIGN KEY (reviewer_id) REFERENCES public.auth_user(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_etlqualitycheck dashboard_etlquality_dataset_version_id_5aef6e59_fk_dashboard; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_etlqualitycheck
+    ADD CONSTRAINT dashboard_etlquality_dataset_version_id_5aef6e59_fk_dashboard FOREIGN KEY (dataset_version_id) REFERENCES public.dashboard_datasetversion(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_monitoreduser dashboard_monitoredu_home_zone_id_13fae691_fk_dashboard; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_monitoreduser
+    ADD CONSTRAINT dashboard_monitoredu_home_zone_id_13fae691_fk_dashboard FOREIGN KEY (home_zone_id) REFERENCES public.dashboard_facilityzone(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_riskevent dashboard_riskevent_assigned_to_id_80d05701_fk_auth_user_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_riskevent
+    ADD CONSTRAINT dashboard_riskevent_assigned_to_id_80d05701_fk_auth_user_id FOREIGN KEY (assigned_to_id) REFERENCES public.auth_user(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_riskevent dashboard_riskevent_monitored_user_id_e1d04f8c_fk_dashboard; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_riskevent
+    ADD CONSTRAINT dashboard_riskevent_monitored_user_id_e1d04f8c_fk_dashboard FOREIGN KEY (monitored_user_id) REFERENCES public.dashboard_monitoreduser(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_simulationrun dashboard_simulation_dataset_version_id_d083a55e_fk_dashboard; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_simulationrun
+    ADD CONSTRAINT dashboard_simulation_dataset_version_id_d083a55e_fk_dashboard FOREIGN KEY (dataset_version_id) REFERENCES public.dashboard_datasetversion(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_userprofile dashboard_userprofile_user_id_4f57b936_fk_auth_user_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_userprofile
+    ADD CONSTRAINT dashboard_userprofile_user_id_4f57b936_fk_auth_user_id FOREIGN KEY (user_id) REFERENCES public.auth_user(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: dashboard_workstation dashboard_workstatio_facility_zone_id_fe4b62cd_fk_dashboard; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.dashboard_workstation
+    ADD CONSTRAINT dashboard_workstatio_facility_zone_id_fe4b62cd_fk_dashboard FOREIGN KEY (facility_zone_id) REFERENCES public.dashboard_facilityzone(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: django_admin_log django_admin_log_content_type_id_c4bce8eb_fk_django_co; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.django_admin_log
+    ADD CONSTRAINT django_admin_log_content_type_id_c4bce8eb_fk_django_co FOREIGN KEY (content_type_id) REFERENCES public.django_content_type(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: django_admin_log django_admin_log_user_id_c564eba6_fk_auth_user_id; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.django_admin_log
+    ADD CONSTRAINT django_admin_log_user_id_c564eba6_fk_auth_user_id FOREIGN KEY (user_id) REFERENCES public.auth_user(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: TABLE dashboard_activitylog; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.dashboard_activitylog TO dw_role_analyst;
+
+
+--
+-- Name: TABLE dashboard_auditlog; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT ON TABLE public.dashboard_auditlog TO dw_role_analyst;
+GRANT SELECT,INSERT ON TABLE public.dashboard_auditlog TO dw_role_admin;
+
+
+--
+-- Name: TABLE dashboard_datasetversion; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.dashboard_datasetversion TO dw_role_admin;
+
+
+--
+-- Name: TABLE dashboard_etlqualitycheck; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.dashboard_etlqualitycheck TO dw_role_admin;
+
+
+--
+-- Name: TABLE dashboard_facilityzone; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.dashboard_facilityzone TO dw_role_analyst;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.dashboard_facilityzone TO dw_role_admin;
+
+
+--
+-- Name: TABLE dashboard_modelmetric; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.dashboard_modelmetric TO dw_role_analyst;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.dashboard_modelmetric TO dw_role_admin;
+
+
+--
+-- Name: TABLE dashboard_monitoreduser; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.dashboard_monitoreduser TO dw_role_analyst;
+
+
+--
+-- Name: TABLE dashboard_riskevent; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.dashboard_riskevent TO dw_role_analyst;
+
+
+--
+-- Name: COLUMN dashboard_riskevent.case_status; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT UPDATE(case_status) ON TABLE public.dashboard_riskevent TO dw_role_analyst;
+
+
+--
+-- Name: COLUMN dashboard_riskevent.updated_at; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT UPDATE(updated_at) ON TABLE public.dashboard_riskevent TO dw_role_analyst;
+
+
+--
+-- Name: COLUMN dashboard_riskevent.assigned_to_id; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT UPDATE(assigned_to_id) ON TABLE public.dashboard_riskevent TO dw_role_analyst;
+
+
+--
+-- Name: TABLE dashboard_simulationrun; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.dashboard_simulationrun TO dw_role_manager;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.dashboard_simulationrun TO dw_role_admin;
+
+
+--
+-- Name: TABLE dashboard_systemstate; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.dashboard_systemstate TO dw_role_admin;
+
+
+--
+-- Name: TABLE dashboard_userprofile; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.dashboard_userprofile TO dw_role_admin;
+
+
+--
+-- Name: TABLE dashboard_workstation; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.dashboard_workstation TO dw_role_analyst;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.dashboard_workstation TO dw_role_admin;
+
+
+--
+-- Name: TABLE vw_audit_trail_sanitized; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.vw_audit_trail_sanitized TO dw_role_manager;
+
+
+--
+-- Name: TABLE vw_postgis_geofence_anomalies; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.vw_postgis_geofence_anomalies TO dw_role_analyst;
+
+
+--
+-- Name: TABLE vw_postgis_spatial_jumps; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.vw_postgis_spatial_jumps TO dw_role_analyst;
+
+
+--
+-- Name: TABLE vw_risk_overview_dashboard; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.vw_risk_overview_dashboard TO dw_role_viewer;
+
+
+--
+-- Name: TABLE vw_user_baseline_vs_current; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.vw_user_baseline_vs_current TO dw_role_analyst;
+
+
+--
+-- PostgreSQL database dump complete
+--
+
+\unrestrict vxnpaeCjfEJP1wQGZYEezdk7wlNcGYKcmWuN8viKTB0PGQfAj8IzFvk8fyTHD6s
+

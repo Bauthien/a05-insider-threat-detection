@@ -1,0 +1,201 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<!-- 4 Anomaly KPI Cards -->
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <p id="lbl-an-total" class="text-xs font-bold uppercase text-slate-400">Total Anomalies</p>
+    <p id="an-kpi-total" class="text-3xl font-extrabold text-[#1E293B] mt-2">0</p>
+  </div>
+  <div class="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <p id="lbl-an-new" class="text-xs font-bold uppercase text-blue-600">New Anomalies</p>
+    <p id="an-kpi-new" class="text-3xl font-extrabold text-[#2563EB] mt-2">0</p>
+  </div>
+  <div class="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <p id="lbl-an-high" class="text-xs font-bold uppercase text-red-600">High &amp; Critical Risk</p>
+    <p id="an-kpi-high" class="text-3xl font-extrabold text-[#DC2626] mt-2">0</p>
+  </div>
+  <div class="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
+    <p id="lbl-an-res" class="text-xs font-bold uppercase text-emerald-600">Resolved / Verified</p>
+    <p id="an-kpi-res" class="text-3xl font-extrabold text-[#16A34A] mt-2">0</p>
+  </div>
+</section>
+
+<!-- Filters -->
+<section class="bg-white rounded-xl border border-[#E2E8F0] p-4 mb-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+  <div class="flex flex-wrap items-center gap-2.5 flex-1">
+    <input id="an-q" type="text" oninput="loadAnomalies()" placeholder="Search User ID, Event ID..."
+      class="px-3 py-2 text-xs border border-slate-300 rounded-lg w-56" />
+    <select id="an-pattern" onchange="loadAnomalies()" class="px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+      <option value="All">All 6 anomaly types</option>
+      <option value="off_hours_logon">Off-hours logon / Đăng nhập giờ bất thường</option>
+      <option value="unusual_file_access">Infrequent file access / Truy cập tệp lạ</option>
+      <option value="bulk_file_copy">Bulk file copy / Sao chép tệp số lượng lớn</option>
+      <option value="unrecognized_device">Unrecognized USB / Sử dụng thiết bị lạ</option>
+      <option value="suspicious_email">Suspicious email / Email đáng ngờ</option>
+      <option value="activity_spike">Sudden activity spike / Đột biến hoạt động</option>
+    </select>
+    <select id="an-tier" onchange="loadAnomalies()" class="px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+      <option value="All">All risk tiers</option>
+      <option value="Critical">Critical (75–100)</option>
+      <option value="High">High (50–74)</option>
+      <option value="Medium">Medium (30–49)</option>
+      <option value="Low">Low (0–29)</option>
+    </select>
+    <select id="an-status" onchange="loadAnomalies()" class="px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+      <option value="All">All verification states</option>
+      <option value="Pending">Pending</option>
+      <option value="In Review">In Review</option>
+      <option value="Monitoring">Monitoring</option>
+      <option value="Closed">Closed</option>
+      <option value="Dismissed">Dismissed</option>
+    </select>
+  </div>
+</section>
+
+<!-- Anomalous Behaviors Table -->
+<section class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs text-left">
+      <thead class="font-semibold uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+        <tr>
+          <th class="py-3 px-4" data-i18n="common.user_id">User ID</th>
+          <th class="py-3 px-4">Anomaly Pattern</th>
+          <th class="py-3 px-4">First Detected</th>
+          <th class="py-3 px-4">Latest Seen</th>
+          <th class="py-3 px-4 text-center">Occurrences</th>
+          <th class="py-3 px-4" data-i18n="common.score">Risk Score</th>
+          <th class="py-3 px-4" data-i18n="common.severity">Severity</th>
+          <th class="py-3 px-4" data-i18n="common.status">Verification Status</th>
+        </tr>
+      </thead>
+      <tbody id="anomalies-tbody" class="divide-y divide-slate-100"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Anomaly Detail & History Drawer -->
+<div id="an-drawer" class="dw-drawer-backdrop" onclick="if (event.target === this) document.getElementById('an-drawer').classList.remove('open')">
+  <div class="dw-drawer-panel">
+    <div class="flex items-center justify-between pb-4 border-b border-slate-200">
+      <h3 id="an-dr-title" class="text-lg font-bold text-slate-900">Anomaly Details</h3>
+      <button type="button" onclick="document.getElementById('an-drawer').classList.remove('open')" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 rounded-lg">Close</button>
+    </div>
+    <div id="an-dr-body" class="mt-4 space-y-4"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let cachedAnomalies = null;
+
+  function updateAnomalyLabels() {
+    const vi = DataWatch.getLang() === 'vi';
+    document.getElementById('lbl-an-total').textContent = vi ? 'Tổng số bất thường' : 'Total Anomalies';
+    document.getElementById('lbl-an-new').textContent = vi ? 'Bất thường mới' : 'New Anomalies';
+    document.getElementById('lbl-an-high').textContent = vi ? 'Bất thường rủi ro cao' : 'High & Critical Risk';
+    document.getElementById('lbl-an-res').textContent = vi ? 'Bất thường đã xử lý' : 'Resolved / Verified';
+  }
+
+  function renderAnomalies(d) {
+    cachedAnomalies = d;
+    updateAnomalyLabels();
+    document.getElementById('an-kpi-total').textContent = d.kpi.total_anomalies;
+    document.getElementById('an-kpi-new').textContent = d.kpi.new_anomalies;
+    document.getElementById('an-kpi-high').textContent = d.kpi.high_risk_anomalies;
+    document.getElementById('an-kpi-res').textContent = d.kpi.resolved_anomalies;
+
+    const tbody = document.getElementById('anomalies-tbody');
+    const items = d.anomalies || [];
+    if (!items.length) {
+      tbody.innerHTML = DataWatch.emptyRowHtml(8);
+      return;
+    }
+
+    tbody.innerHTML = items.map((e) => `
+      <tr onclick="openAnomalyDetail('${DataWatch.escapeHtml(e.event_id)}')" class="hover:bg-blue-50/50 cursor-pointer transition">
+        <td class="py-3 px-4 font-mono font-bold text-slate-900">${DataWatch.escapeHtml(e.user_id)} <span class="text-slate-400 font-normal">(${DataWatch.escapeHtml(e.department)})</span></td>
+        <td class="py-3 px-4 font-semibold text-slate-800">${DataWatch.escapeHtml(DataWatch.term(e.anomaly_pattern_label))}</td>
+        <td class="py-3 px-4 font-mono text-slate-500">${DataWatch.escapeHtml(e.first_detected_at)}</td>
+        <td class="py-3 px-4 font-mono text-slate-600">${DataWatch.escapeHtml(e.occurred_at)}</td>
+        <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 font-mono font-bold rounded bg-slate-100 text-slate-800">${e.occurrence_count}x</span></td>
+        <td class="py-3 px-4 font-mono font-bold text-slate-900">${e.score}/100</td>
+        <td class="py-3 px-4">${DataWatch.riskBadgeHtml(e.risk_tier_4)}</td>
+        <td class="py-3 px-4">${DataWatch.caseStatusBadgeHtml(e.case_status)}</td>
+      </tr>
+    `).join('');
+  }
+
+  async function loadAnomalies() {
+    const tbody = document.getElementById('anomalies-tbody');
+    if (!cachedAnomalies) tbody.innerHTML = DataWatch.loadingRowHtml(8);
+    const p = new URLSearchParams({
+      q: document.getElementById('an-q').value.trim(),
+      pattern: document.getElementById('an-pattern').value,
+      tier: document.getElementById('an-tier').value,
+      status: document.getElementById('an-status').value,
+    });
+    const res = await DataWatch.apiFetch(`/api/anomalies?${p.toString()}`);
+    if (!res.ok) {
+      tbody.innerHTML = DataWatch.errorRowHtml(8, res.data.error, 'loadAnomalies()');
+      return;
+    }
+    renderAnomalies(res.data);
+  }
+
+  async function openAnomalyDetail(eventId) {
+    const drawer = document.getElementById('an-drawer');
+    const body = document.getElementById('an-dr-body');
+    drawer.classList.add('open');
+    body.innerHTML = '<p class="text-xs text-slate-400">Loading related history...</p>';
+
+    const res = await DataWatch.apiFetch(`/api/cases/${encodeURIComponent(eventId)}`);
+    if (!res.ok) return;
+    const c = res.data.case;
+    document.getElementById('an-dr-title').textContent = `${c.event_id} • ${c.user_id}`;
+
+    body.innerHTML = `
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-3xl font-extrabold text-red-600">${c.score}</span>
+            <span class="text-xs text-slate-500">/ 100</span>
+            <p class="text-xs italic text-slate-500 mt-0.5">Illustrative score; not a verdict</p>
+          </div>
+          <div class="text-right space-y-1">
+            <div>${DataWatch.riskBadgeHtml(c.risk_tier_4)}</div>
+            <div>${DataWatch.caseStatusBadgeHtml(c.case_status)}</div>
+          </div>
+        </div>
+        <p class="text-xs text-slate-700 mt-3 leading-relaxed">${DataWatch.escapeHtml(c.context_summary)}</p>
+      </div>
+
+      <div class="flex gap-2">
+        <a href="/cases?event_id=${encodeURIComponent(c.event_id)}" class="flex-1 text-center py-2 text-xs font-semibold bg-[#2563EB] text-white rounded-lg hover:bg-blue-700">Open Investigation</a>
+        <a href="/timeline/${encodeURIComponent(c.user_id)}" class="flex-1 text-center py-2 text-xs font-semibold bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">View Behavior Timeline</a>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-bold uppercase text-slate-400 mb-2">Related Activity Logs</h4>
+        <div class="space-y-2">
+          ${(res.data.related_events || []).map((r) => `
+            <div class="p-2.5 rounded-lg border border-slate-200 text-xs flex items-center justify-between gap-2">
+              <div>
+                <span class="font-mono font-bold">${DataWatch.escapeHtml(r.display_time)}</span>
+                ${DataWatch.logTypeBadgeHtml(r.activity_subtype)}
+                <p class="text-slate-700 mt-1">${DataWatch.escapeHtml(r.summary)}</p>
+              </div>
+              ${DataWatch.riskBadgeHtml(r.severity)}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  window.onDataWatchStateChanged = () => loadAnomalies();
+  window.onLanguageChanged = () => { if (cachedAnomalies) renderAnomalies(cachedAnomalies); };
+  loadAnomalies();
+</script>
+{% endblock %}
+

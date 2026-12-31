@@ -1,0 +1,229 @@
+from django.contrib.auth import logout
+from django.contrib.auth.models import User
+from django.shortcuts import redirect, render
+
+from .auth_rbac import (
+    create_jwt_token,
+    get_permissions_for_role,
+    get_role_label,
+    get_user_profile,
+    render_403,
+    web_login_required,
+)
+from .models import AuditLog, ModelMetric, MonitoredUser, RiskEvent, SystemState, UserProfile, Workstation
+from .services import DEMO_ACCOUNTS, ensure_seed_data
+
+
+def _base_context(request, active_nav: str, page_title: str, i18n_title_key: str = '') -> dict:
+    ensure_seed_data()
+    state = SystemState.get_solo()
+    profile = get_user_profile(request.user)
+    role = profile.role if profile else UserProfile.ROLE_VIEWER
+    perms = get_permissions_for_role(role, state.admin_raw_log_restricted)
+    display = (profile.display_name if profile and profile.display_name else request.user.username)
+    initials = ''.join([part[0].upper() for part in display.split()[:2]]) or 'DW'
+    return {
+        'active_nav': active_nav,
+        'page_title': page_title,
+        'i18n_title_key': i18n_title_key or f'nav.{active_nav}',
+        'state': state,
+        'profile': profile,
+        'user_initials': initials,
+        'role': role,
+        'role_label': get_role_label(role),
+        'perms': perms,
+        'scenario_choices': SystemState.SCENARIO_CHOICES,
+    }
+
+
+def login_page(request):
+    ensure_seed_data()
+    if request.user.is_authenticated:
+        profile = get_user_profile(request.user)
+        if not (profile and profile.is_locked):
+            return redirect('/overview')
+    locked_notice = request.GET.get('locked') == '1'
+    quick_accounts = [
+        {
+            'username': u,
+            'password': p,
+            'role': r,
+            'role_label': get_role_label(r),
+            'display_name': name,
+            'department': dept,
+        }
+        for u, p, r, name, dept in DEMO_ACCOUNTS
+    ]
+    return render(
+        request,
+        'dashboard/login.html',
+        {
+            'locked_notice': locked_notice,
+            'quick_accounts': quick_accounts,
+        },
+    )
+
+
+def logout_page(request):
+    logout(request)
+    return redirect('/login')
+
+
+@web_login_required
+def root_redirect(request):
+    return redirect('/overview')
+
+
+@web_login_required
+def overview_page(request):
+    ctx = _base_context(request, 'overview', 'Security Overview — Insider Risk Monitoring', 'page.overview.title')
+    return render(request, 'dashboard/overview.html', ctx)
+
+
+@web_login_required
+def logs_page(request):
+    ctx = _base_context(request, 'logs', 'Activity Monitoring & Log Explorer', 'page.logs.title')
+    users = list(MonitoredUser.objects.all().order_by('user_code').values_list('user_code', flat=True))
+    devices = list(Workstation.objects.all().order_by('workstation_code').values_list('workstation_code', flat=True))
+    departments = sorted(set(MonitoredUser.objects.values_list('synthetic_department', flat=True)))
+    ctx.update({
+        'monitored_users': users,
+        'devices': devices,
+        'departments': departments,
+        'preselect_user': request.GET.get('user_id', 'All'),
+        'preselect_type': request.GET.get('log_type', 'All'),
+        'preselect_q': request.GET.get('q', ''),
+    })
+    return render(request, 'dashboard/logs.html', ctx)
+
+
+@web_login_required
+def anomalies_page(request):
+    ctx = _base_context(request, 'anomalies', 'Anomaly Detection', 'page.anomalies.title')
+    return render(request, 'dashboard/anomalies.html', ctx)
+
+
+@web_login_required
+def risk_analysis_page(request):
+    ctx = _base_context(request, 'risk_analysis', 'Account Risk Analysis', 'page.risk_analysis.title')
+    return render(request, 'dashboard/risk_analysis.html', ctx)
+
+
+@web_login_required
+def alerts_page(request):
+    ctx = _base_context(request, 'alerts', 'Security Alerts Management', 'page.alerts.title')
+    handlers = list(
+        User.objects.filter(profile__role__in=[UserProfile.ROLE_ANALYST, UserProfile.ROLE_MANAGER])
+        .order_by('username')
+        .values_list('username', flat=True)
+    )
+    ctx.update({'handlers': handlers})
+    return render(request, 'dashboard/alerts.html', ctx)
+
+
+@web_login_required
+def timeline_page(request, user_id=None):
+    ctx = _base_context(request, 'cases', 'Risk Timeline – User Behavior Profile', 'page.timeline.title')
+    users = list(MonitoredUser.objects.all().order_by('user_code'))
+    selected_code = user_id or (users[0].user_code if users else 'U-015')
+    if ctx['perms']['is_anonymized_overview']:
+        user_options = [{'code': u.anonymized_code, 'label': f'{u.anonymized_code} (Anonymized)'} for u in users]
+        matched = MonitoredUser.objects.filter(user_code__iexact=selected_code).first()
+        if matched:
+            selected_code = matched.anonymized_code
+    else:
+        user_options = [{'code': u.user_code, 'label': f'{u.user_code} — {u.synthetic_department}'} for u in users]
+
+    ctx.update({
+        'user_options': user_options,
+        'selected_user_id': selected_code,
+    })
+    return render(request, 'dashboard/timeline.html', ctx)
+
+
+@web_login_required
+def cases_page(request):
+    ctx = _base_context(request, 'cases', 'Incident Investigation & Case Queue', 'page.cases.title')
+    assignees = list(User.objects.order_by('username').values_list('username', flat=True))
+    ctx.update({
+        'assignees': assignees,
+        'preselect_event': request.GET.get('event_id', ''),
+    })
+    return render(request, 'dashboard/cases.html', ctx)
+
+
+@web_login_required
+def monitored_users_page(request):
+    ctx = _base_context(request, 'monitored_users', 'Monitored Internal Accounts', 'page.monitored_users.title')
+    return render(request, 'dashboard/monitored_users.html', ctx)
+
+
+@web_login_required
+def reports_page(request):
+    ctx = _base_context(request, 'reports', 'Reports & Security Statistics', 'page.reports.title')
+    return render(request, 'dashboard/reports.html', ctx)
+
+
+@web_login_required
+def audit_page(request):
+    ctx = _base_context(request, 'reports', 'Audit Trail & Accountability Reports', 'page.audit.title')
+    if not ctx['perms']['can_view_audit']:
+        return render_403(
+            request,
+            title='Audit Trail Restricted by RBAC',
+            message='The Viewer / Observer role is not authorized to access Audit Trail records or export audit reports.',
+        )
+    reviewers = list(AuditLog.objects.values_list('reviewer_username', flat=True).distinct().order_by('reviewer_username'))
+    actions = list(AuditLog.objects.values_list('action', flat=True).distinct().order_by('action'))
+    ctx.update({
+        'reviewers': reviewers,
+        'actions': actions,
+    })
+    return render(request, 'dashboard/audit.html', ctx)
+
+
+@web_login_required
+def admin_panel_page(request):
+    ctx = _base_context(request, 'admin_panel', 'System Settings, Model Lab & RBAC', 'page.admin_panel.title')
+    if not ctx['perms']['can_view_admin_panel']:
+        return render_403(
+            request,
+            title='Model Lab & Settings Restricted by RBAC',
+            message='The Viewer / Observer role is not authorized to access Model Lab or System Administration.',
+        )
+    default_tab = 'users' if ctx['perms']['can_edit_admin_panel'] else 'models'
+    ctx.update({
+        'default_tab': default_tab,
+        'role_choices': UserProfile.ROLE_CHOICES,
+        'model_metrics': ModelMetric.objects.all(),
+        'events_for_mobile_sim': RiskEvent.objects.select_related('monitored_user').filter(
+            scenario=ctx['state'].active_scenario
+        ).order_by('-base_score')[:6],
+    })
+    return render(request, 'dashboard/admin_panel.html', ctx)
+
+
+@web_login_required
+def profile_page(request):
+    ctx = _base_context(request, 'profile', 'Account Profile & Security', 'page.profile.title')
+    jwt_token = create_jwt_token(request.user)
+    matrix_rows = [
+        ('Personal Profile & Password', ctx['perms']['can_profile']),
+        ('Overview Dashboard (KPIs, Trend, Events)', ctx['perms']['can_view_overview']),
+        ('Run Live Replay & What-if Threshold', ctx['perms']['can_run_replay']),
+        ('Reset Demo Sandbox', ctx['perms']['can_reset_demo']),
+        ('Risk Timeline Detailed Milestones', ctx['perms']['can_view_timeline_details']),
+        ('User Cases – Open Review / Keep Monitoring', ctx['perms']['can_decide_review_monitor']),
+        ('User Cases – Close Case Formally', ctx['perms']['can_close_case']),
+        ('Log Explorer – View Individual Metadata Rows', ctx['perms']['can_view_log_metadata']),
+        ('Log Explorer – Inspect Sensitive raw_detail', ctx['perms']['can_view_raw_detail']),
+        ('Audit Trail – View Decision History', ctx['perms']['can_view_audit']),
+        ('Audit Trail – Export CSV / JSON', ctx['perms']['can_export_audit']),
+        ('Model Lab (Read / Write)', ctx['perms']['can_view_model_lab']),
+        ('System Admin (Users, Roles, Sandbox)', ctx['perms']['can_edit_admin_panel']),
+    ]
+    ctx.update({
+        'jwt_token': jwt_token,
+        'matrix_rows': matrix_rows,
+    })
+    return render(request, 'dashboard/profile.html', ctx)

@@ -1,0 +1,129 @@
+from django.contrib import admin
+from django.urls import path
+
+from dashboard import api_views, views
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+
+    # Web Portal Routes (9 Unified INSIGHT SECURITY + DataWatch Modules + Profile)
+    path('', views.root_redirect, name='root'),
+    path('login', views.login_page, name='login'),
+    path('login/', views.login_page),
+    path('logout', views.logout_page, name='logout'),
+    path('logout/', views.logout_page),
+
+    # 1. Overview
+    path('overview', views.overview_page, name='overview'),
+    path('overview/', views.overview_page),
+
+    # 2. Activity Monitoring / Log Explorer
+    path('logs', views.logs_page, name='logs'),
+    path('logs/', views.logs_page),
+    path('activity', views.logs_page, name='activity'),
+    path('activity/', views.logs_page),
+
+    # 3. Anomaly Detection
+    path('anomalies', views.anomalies_page, name='anomalies'),
+    path('anomalies/', views.anomalies_page),
+
+    # 4. Risk Analysis
+    path('risk-analysis', views.risk_analysis_page, name='risk_analysis'),
+    path('risk-analysis/', views.risk_analysis_page),
+
+    # 5. Security Alerts
+    path('alerts', views.alerts_page, name='alerts'),
+    path('alerts/', views.alerts_page),
+
+    # 6. Incident Investigation & Risk Timeline
+    path('cases', views.cases_page, name='cases'),
+    path('cases/', views.cases_page),
+    path('timeline', views.timeline_page, name='timeline_default'),
+    path('timeline/', views.timeline_page),
+    path('timeline/<str:user_id>', views.timeline_page, name='timeline_user'),
+    path('timeline/<str:user_id>/', views.timeline_page),
+
+    # 7. Monitored User Management
+    path('monitored-users', views.monitored_users_page, name='monitored_users'),
+    path('monitored-users/', views.monitored_users_page),
+
+    # 8. Reports & Audit Trail
+    path('reports', views.reports_page, name='reports'),
+    path('reports/', views.reports_page),
+    path('audit', views.audit_page, name='audit'),
+    path('audit/', views.audit_page),
+
+    # 9. Settings, Model Lab & Profile
+    path('admin-panel', views.admin_panel_page, name='admin_panel'),
+    path('admin-panel/', views.admin_panel_page),
+    path('settings', views.admin_panel_page, name='settings_page'),
+    path('settings/', views.admin_panel_page),
+    path('profile', views.profile_page, name='profile'),
+    path('profile/', views.profile_page),
+
+    # Shared REST API (Web + Flutter Mobile Sync)
+    path('api/auth/login', api_views.api_login, name='api_login'),
+    path('api/auth/login/', api_views.api_login),
+    path('api/auth/logout', api_views.api_logout, name='api_logout'),
+    path('api/auth/logout/', api_views.api_logout),
+    path('api/auth/change-password', api_views.api_change_password, name='api_change_password'),
+    path('api/auth/change-password/', api_views.api_change_password),
+
+    path('api/overview', api_views.api_overview, name='api_overview'),
+    path('api/overview/', api_views.api_overview),
+    path('api/threshold', api_views.api_update_threshold, name='api_threshold'),
+    path('api/threshold/', api_views.api_update_threshold),
+    path('api/replay/start', api_views.api_replay_start, name='api_replay_start'),
+    path('api/replay/start/', api_views.api_replay_start),
+    path('api/replay/reset', api_views.api_replay_reset, name='api_replay_reset'),
+    path('api/replay/reset/', api_views.api_replay_reset),
+
+    path('api/anomalies', api_views.api_anomalies, name='api_anomalies'),
+    path('api/anomalies/', api_views.api_anomalies),
+    path('api/risk-analysis', api_views.api_risk_analysis, name='api_risk_analysis'),
+    path('api/risk-analysis/', api_views.api_risk_analysis),
+    path('api/monitored-users', api_views.api_monitored_users, name='api_monitored_users'),
+    path('api/monitored-users/', api_views.api_monitored_users),
+    path('api/reports', api_views.api_reports_summary, name='api_reports_summary'),
+    path('api/reports/', api_views.api_reports_summary),
+    path('api/notifications', api_views.api_notifications, name='api_notifications'),
+    path('api/notifications/', api_views.api_notifications),
+
+    path('api/timeline/<str:user_id>', api_views.api_timeline, name='api_timeline'),
+    path('api/timeline/<str:user_id>/', api_views.api_timeline),
+
+    path('api/cases', api_views.api_cases_list, name='api_cases_list'),
+    path('api/cases/', api_views.api_cases_list),
+    path('api/cases/<str:event_id>', api_views.api_case_detail, name='api_case_detail'),
+    path('api/cases/<str:event_id>/', api_views.api_case_detail),
+    path('api/cases/<str:event_id>/decision', api_views.api_case_decision, name='api_case_decision'),
+    path('api/cases/<str:event_id>/decision/', api_views.api_case_decision),
+    path('api/cases/<str:event_id>/assign', api_views.api_case_assign, name='api_case_assign'),
+    path('api/cases/<str:event_id>/assign/', api_views.api_case_assign),
+
+    path('api/logs', api_views.api_logs_list, name='api_logs_list'),
+    path('api/logs/', api_views.api_logs_list),
+    path('api/logs/<int:log_id>/detail', api_views.api_log_raw_detail, name='api_log_raw_detail'),
+    path('api/logs/<int:log_id>/detail/', api_views.api_log_raw_detail),
+
+    path('api/audit', api_views.api_audit_list, name='api_audit_list'),
+    path('api/audit/', api_views.api_audit_list),
+    path('api/audit/export', api_views.api_audit_export, name='api_audit_export'),
+    path('api/audit/export/', api_views.api_audit_export),
+
+    path('api/admin/users', api_views.api_admin_users, name='api_admin_users'),
+    path('api/admin/users/', api_views.api_admin_users),
+    path('api/admin/users/<int:user_id>', api_views.api_admin_user_update, name='api_admin_user_update'),
+    path('api/admin/users/<int:user_id>/', api_views.api_admin_user_update),
+    path('api/admin/models', api_views.api_admin_models, name='api_admin_models'),
+    path('api/admin/models/', api_views.api_admin_models),
+    path('api/admin/models/activate', api_views.api_admin_model_activate, name='api_admin_model_activate'),
+    path('api/admin/models/activate/', api_views.api_admin_model_activate),
+    path('api/admin/sandbox', api_views.api_admin_sandbox, name='api_admin_sandbox'),
+    path('api/admin/sandbox/', api_views.api_admin_sandbox),
+
+    path('api/mobile/overview', api_views.api_mobile_overview, name='api_mobile_overview'),
+    path('api/mobile/overview/', api_views.api_mobile_overview),
+    path('api/spatial/geofence', api_views.api_spatial_geofence, name='api_spatial_geofence'),
+    path('api/spatial/geofence/', api_views.api_spatial_geofence),
+]
