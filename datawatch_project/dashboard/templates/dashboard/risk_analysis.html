@@ -1,12 +1,11 @@
 {% extends "dashboard/base.html" %}
 {% block content %}
-<!-- 4-Tier Risk Scale Reference & Ethical Notice -->
+<!-- Risk Scale Reference & Ethical Notice -->
 <section class="bg-white rounded-xl border border-[#E2E8F0] p-4 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
   <div class="flex flex-wrap items-center gap-3 text-xs">
-    <span class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">0–29: Low / Thấp</span>
-    <span class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold">30–49: Medium / Trung bình</span>
-    <span class="px-3 py-1.5 rounded-lg bg-orange-50 text-orange-800 border border-orange-200 font-semibold">50–74: High / Cao</span>
-    <span class="px-3 py-1.5 rounded-lg bg-red-50 text-red-800 border border-red-200 font-semibold">75–100: Critical / Nghiêm trọng</span>
+    <span data-risk-range="Low" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold"></span>
+    <span data-risk-range="Medium" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold"></span>
+    <span data-risk-range="High" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-800 border border-red-200 font-semibold"></span>
   </div>
   <p class="text-xs italic text-slate-500 font-medium">
     Note: Risk scores highlight accounts requiring human verification; they do not conclude data leakage (Illustrative score; not a verdict).
@@ -68,6 +67,7 @@
 
   function renderRiskAnalysis(d) {
     cachedRisk = d;
+    DataWatch.updateHeaderState(d.state);
     const vi = DataWatch.getLang() === 'vi';
     document.getElementById('ra-dept-title').textContent = vi ? 'Phân bố rủi ro theo phòng ban' : 'Risk Distribution by Department';
     document.getElementById('ra-trend-title').textContent = vi ? 'Xu hướng điểm rủi ro theo thời gian' : 'Average Risk Score Trend';
@@ -78,10 +78,10 @@
       <div>
         <div class="flex justify-between text-xs mb-1">
           <span class="font-semibold text-slate-700">${DataWatch.escapeHtml(dep.department)}</span>
-          <span class="font-mono font-bold text-slate-900">Avg ${dep.avg_score}</span>
+          <span class="font-mono font-bold text-slate-900">${DataWatch.phrase('Avg')} ${dep.avg_score}</span>
         </div>
         <div class="w-full bg-slate-100 rounded-full h-2.5">
-          <div class="h-2.5 rounded-full ${dep.avg_score >= 75 ? 'bg-[#DC2626]' : dep.avg_score >= 50 ? 'bg-[#EA580C]' : 'bg-[#2563EB]'}" style="width:${Math.min(100, dep.avg_score)}%"></div>
+          <div class="h-2.5 rounded-full ${DataWatch.riskBarClass(DataWatch.riskOf(dep.avg_score))}" style="width:${Math.min(100, dep.avg_score)}%"></div>
         </div>
       </div>
     `).join('');
@@ -90,7 +90,7 @@
     const tr = d.risk_trend || [];
     const svg = document.getElementById('ra-trend-svg');
     if (tr.length) {
-      const W = 380, H = 190, padL = 32, padR = 16, padT = 18, padB = 28;
+      const W = 380, H = 190, padL = 32, padR = 30, padT = 18, padB = 28;
       const plotW = W - padL - padR, plotH = H - padT - padB;
       const stepX = plotW / Math.max(1, tr.length - 1);
       const pts = tr.map((p, i) => ({
@@ -101,9 +101,9 @@
       const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
       svg.innerHTML = `
         <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#E2E8F0" />
-        <path d="${path}" fill="none" stroke="#EA580C" stroke-width="2.8" />
+        <path d="${path}" fill="none" stroke="#2563EB" stroke-width="2.8" />
         ${pts.map((p) => `
-          <circle cx="${p.x}" cy="${p.y}" r="5" fill="#EA580C" stroke="#fff" stroke-width="2" />
+          <circle cx="${p.x}" cy="${p.y}" r="5" fill="#2563EB" stroke="#fff" stroke-width="2" />
           <text x="${p.x}" y="${p.y - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E293B">${p.avg_score}</text>
           <text x="${p.x}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="#64748B">${p.label}</text>
         `).join('')}
@@ -114,12 +114,12 @@
       <a href="/timeline/${encodeURIComponent(u.user_id)}" class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 border border-slate-100 text-xs">
         <div class="flex items-center gap-2">
           <span class="w-5 h-5 rounded-full bg-slate-800 text-white text-[10px] font-bold flex items-center justify-center">${idx + 1}</span>
-          <span class="font-mono font-bold text-slate-900">${DataWatch.escapeHtml(u.user_id)}</span>
+          <span class="font-mono font-bold text-slate-900 whitespace-nowrap">${DataWatch.escapeHtml(u.user_id)}</span>
           <span class="text-slate-400">${DataWatch.escapeHtml(u.department)}</span>
         </div>
         <div class="flex items-center gap-2">
           <span class="font-mono font-extrabold text-slate-900">${u.score}</span>
-          ${DataWatch.riskBadgeHtml(u.risk_tier_4)}
+          ${DataWatch.riskBadgeHtml(u.risk)}
         </div>
       </a>
     `).join('');
@@ -130,14 +130,14 @@
         <td class="py-3 px-4 font-mono font-bold text-slate-900">${DataWatch.escapeHtml(r.user_id)}</td>
         <td class="py-3 px-4 text-slate-700">${DataWatch.escapeHtml(r.department)}</td>
         <td class="py-3 px-4 text-center font-mono font-bold">${r.anomaly_count}</td>
-        <td class="py-3 px-4 font-mono font-extrabold text-slate-900">${r.score}/100</td>
-        <td class="py-3 px-4">${DataWatch.riskBadgeHtml(r.risk_tier_4)}</td>
+        <td class="py-3 px-4">${DataWatch.scoreBarHtml(r.score, r.risk)}</td>
+        <td class="py-3 px-4">${DataWatch.riskBadgeHtml(r.risk)}</td>
         <td class="py-3 px-4 max-w-md">
           <p class="font-semibold text-slate-800">${DataWatch.escapeHtml(r.latest_suspicious)}</p>
           <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${DataWatch.escapeHtml(r.explanation)}</p>
         </td>
         <td class="py-3 px-4 text-right">
-          <a href="/timeline/${encodeURIComponent(r.user_id)}" class="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-[#2563EB] rounded-lg hover:bg-blue-100">Timeline →</a>
+          <a href="/timeline/${encodeURIComponent(r.user_id)}" class="px-3 py-1.5 text-xs font-semibold whitespace-nowrap bg-blue-50 text-[#2563EB] rounded-lg hover:bg-blue-100">Timeline →</a>
         </td>
       </tr>
     `).join('');

@@ -1,4 +1,4 @@
-/* INSIGHT SECURITY / DataWatch A05 — Enterprise Security Dashboard Stylesheet */
+/* DataWatch A05 — Enterprise Security Dashboard Stylesheet */
 :root {
   --dw-navy: #172B4D;
   --dw-navy-hover: #1f3a68;
@@ -104,7 +104,7 @@ input[type="range"].dw-slider {
   appearance: none;
   height: 8px;
   border-radius: 9999px;
-  background: linear-gradient(90deg, #16A34A 0%, #F59E0B 38%, #EA580C 68%, #DC2626 100%);
+  background: linear-gradient(90deg, #16A34A 0%, #F59E0B 50%, #DC2626 100%);
   outline: none;
 }
 
@@ -247,4 +247,185 @@ input[type="range"].dw-slider:disabled {
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 4px;
+}
+
+body.font-sans {
+  font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
+}
+
+.dw-nav-group {
+  margin: 18px 0 8px !important; /* beats Tailwind's space-y */
+  padding: 0 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.dw-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.dw-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16A34A;
+  animation: dwPulse 2s ease-out infinite;
+}
+
+.dw-live[data-state='off'] {
+  color: #991b1b;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.dw-live[data-state='off'] i {
+  background: #DC2626;
+  animation: none;
+}
+
+@keyframes dwPulse {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); }
+  70%, 100% { box-shadow: 0 0 0 7px rgba(22, 163, 74, 0); }
+}
+
+.dw-gauge-value {
+  animation: dwGauge 0.6s ease-out;
+}
+
+@keyframes dwGauge {
+  from { stroke-dasharray: 0 100; }
+}
+
+/* Overview hero: one segment per risk level, sized by its number of cases */
+.dw-segment {
+  flex: 1 1 0;
+  min-width: 84px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  text-align: left;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 4px solid var(--seg);
+  transition: background-color 0.15s ease, flex-grow 0.3s ease;
+}
+
+.dw-segment:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.dw-segment[aria-pressed='true'] {
+  background: #fff;
+  color: #172B4D;
+}
+
+.dw-segment:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+#risk-events-tbody tr:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: -2px;
+}
+
+/* Clickable KPI cards and chart rows */
+.dw-card-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dw-card-link:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.14);
+}
+
+.dw-card-link:focus-visible,
+.dw-chart-hit:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: 2px;
+}
+
+.dw-chart-hit {
+  cursor: pointer;
+}
+
+.dw-chart-hit:hover {
+  opacity: 0.8;
+}
+
+/* Grid children may shrink below their content, so wide tables scroll inside their own card */
+main .grid > * {
+  min-width: 0;
+}
+
+.dw-sidebar-backdrop {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  #dw-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 1023px) {
+  #dw-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 48;
+    overflow-y: auto;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease, visibility 0.2s;
+  }
+
+  #dw-sidebar.open {
+    visibility: visible;
+    transform: none;
+  }
+
+  .dw-sidebar-backdrop.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 46;
+    background: rgba(15, 23, 42, 0.48);
+  }
+}
+
+@media (max-width: 639px) {
+  #hdr-notif-dropdown {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

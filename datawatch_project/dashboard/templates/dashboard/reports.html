@@ -2,7 +2,7 @@
 {% block content %}
 <!-- Top Sub-Tab Switcher between Statistical Reports & Immutable Audit Trail -->
 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-  <div class="inline-flex rounded-xl bg-white border border-[#E2E8F0] p-1 shadow-sm">
+  <div class="inline-flex flex-wrap rounded-xl bg-white border border-[#E2E8F0] p-1 shadow-sm">
     <a href="/reports" class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] text-white">1. Statistical Security Reports</a>
     {% if perms.can_view_audit %}
     <a href="/audit" class="px-4 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-50">2. Immutable Audit Trail (Web &amp; Mobile)</a>
@@ -11,9 +11,9 @@
 
   <div class="flex flex-wrap items-center gap-2">
     <select id="rep-period" onchange="loadReports()" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white">
-      <option value="7d">Last 7 days / 7 ngày qua</option>
-      <option value="30d" selected>Last 30 days / 30 ngày qua</option>
-      <option value="90d">Quarter (90 days) / Quý hiện tại</option>
+      <option value="7d">Last 7 days</option>
+      <option value="30d" selected>Last 30 days</option>
+      <option value="90d">Quarter (90 days)</option>
     </select>
     {% if perms.can_export_audit %}
     <a href="/api/audit/export?format=csv" class="px-3.5 py-1.5 text-xs font-semibold bg-[#2563EB] text-white rounded-lg hover:bg-blue-700">Export CSV</a>
@@ -31,10 +31,10 @@
   </div>
   <div class="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
     <p class="text-xs font-bold uppercase text-amber-600">Total Anomaly Occurrences</p>
-    <p id="rep-total-occ" class="text-3xl font-extrabold text-[#EA580C] mt-2">0</p>
+    <p id="rep-total-occ" class="text-3xl font-extrabold text-[#B45309] mt-2">0</p>
   </div>
   <div class="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <p class="text-xs font-bold uppercase text-red-600">High &amp; Critical Events</p>
+    <p class="text-xs font-bold uppercase text-red-600">High-Risk Events</p>
     <p id="rep-crit-ev" class="text-3xl font-extrabold text-[#DC2626] mt-2">0</p>
   </div>
   <div class="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
@@ -86,6 +86,7 @@
 
   function renderReports(d) {
     cachedReports = d;
+    DataWatch.updateHeaderState(d.state);
     const vi = DataWatch.getLang() === 'vi';
     document.getElementById('rep-monthly-title').textContent = vi ? 'Xu hướng hoạt động & bất thường theo tháng' : 'Monthly Activity & Anomaly Trend';
     document.getElementById('rep-dept-title').textContent = vi ? 'So sánh mức độ rủi ro giữa các phòng ban' : 'Department Risk Comparison';
@@ -121,10 +122,10 @@
       <div>
         <div class="flex justify-between text-xs mb-1">
           <span class="font-semibold text-slate-700">${DataWatch.escapeHtml(dep.department)}</span>
-          <span class="font-mono font-bold text-slate-900">Avg ${dep.avg_score} (Max ${dep.max_score})</span>
+          <span class="font-mono font-bold text-slate-900">${DataWatch.phrase('Avg')} ${dep.avg_score} (${DataWatch.phrase('Max')} ${dep.max_score})</span>
         </div>
         <div class="w-full bg-slate-100 rounded-full h-2.5">
-          <div class="h-2.5 rounded-full ${dep.avg_score >= 75 ? 'bg-[#DC2626]' : dep.avg_score >= 50 ? 'bg-[#EA580C]' : 'bg-[#2563EB]'}" style="width:${Math.min(100, dep.avg_score)}%"></div>
+          <div class="h-2.5 rounded-full ${DataWatch.riskBarClass(DataWatch.riskOf(dep.avg_score))}" style="width:${Math.min(100, dep.avg_score)}%"></div>
         </div>
       </div>
     `).join('');
@@ -136,7 +137,7 @@
           <td class="py-3 px-4 text-center font-mono">${dep.events}</td>
           <td class="py-3 px-4 text-center font-mono font-bold">${dep.anomalies}</td>
           <td class="py-3 px-4 font-mono font-bold text-slate-800">${dep.avg_score}</td>
-          <td class="py-3 px-4 font-mono font-bold text-red-600">${dep.max_score}</td>
+          <td class="py-3 px-4 font-mono font-bold ${DataWatch.riskTextClass(DataWatch.riskOf(dep.max_score))}">${dep.max_score}</td>
         </tr>
       `).join('')
       : DataWatch.emptyRowHtml(5);

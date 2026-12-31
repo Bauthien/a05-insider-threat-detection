@@ -3,22 +3,21 @@
 <!-- 5 Alert Classification Tabs -->
 <section class="bg-white rounded-xl border border-[#E2E8F0] p-4 mb-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
   <div class="flex flex-wrap items-center gap-1.5">
-    <button type="button" data-status="All" onclick="setAlertTab('All')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">All Alerts / Tất cả</button>
-    <button type="button" data-status="Pending" onclick="setAlertTab('Pending')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">New / Cảnh báo mới</button>
-    <button type="button" data-status="Verifying" onclick="setAlertTab('Verifying')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">Verifying / Đang xác minh</button>
-    <button type="button" data-status="Closed" onclick="setAlertTab('Closed')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">Resolved / Đã xử lý</button>
-    <button type="button" data-status="Dismissed" onclick="setAlertTab('Dismissed')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">Dismissed / Đã loại bỏ</button>
+    <button type="button" data-status="All" onclick="setAlertTab('All')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">All Alerts</button>
+    <button type="button" data-status="Pending" onclick="setAlertTab('Pending')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">New</button>
+    <button type="button" data-status="Verifying" onclick="setAlertTab('Verifying')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">Verifying</button>
+    <button type="button" data-status="Closed" onclick="setAlertTab('Closed')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">Resolved</button>
+    <button type="button" data-status="Dismissed" onclick="setAlertTab('Dismissed')" class="al-tab px-3.5 py-2 text-xs font-semibold rounded-lg transition">Dismissed</button>
   </div>
 
-  <div class="flex items-center gap-2">
+  <div class="flex flex-wrap items-center gap-2">
     <input id="al-q" type="text" oninput="loadAlerts()" placeholder="Search Alert ID, User ID..."
       class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-48" />
     <select id="al-tier" onchange="loadAlerts()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
       <option value="All">All severities</option>
-      <option value="Critical">Critical (75–100)</option>
-      <option value="High">High (50–74)</option>
-      <option value="Medium">Medium (30–49)</option>
-      <option value="Low">Low (0–29)</option>
+      <option value="High" data-risk-range="High">High / Review</option>
+      <option value="Medium" data-risk-range="Medium">Medium / Check</option>
+      <option value="Low" data-risk-range="Low">Low / Monitor</option>
     </select>
   </div>
 </section>
@@ -52,7 +51,8 @@
   const canDecide = "{{ perms.can_decide_review_monitor }}" === "True";
   const canClose = "{{ perms.can_close_case }}" === "True";
   const availableHandlers = JSON.parse(document.getElementById('alerts-handlers-json').textContent || '[]');
-  let activeAlertTab = 'All';
+  const query = new URLSearchParams(window.location.search);
+  let activeAlertTab = query.get('status') || 'All';
   let cachedAlerts = null;
 
   function highlightAlertTabs() {
@@ -102,8 +102,8 @@
           <td class="py-3 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">${DataWatch.escapeHtml(a.occurred_at)}</td>
           <td class="py-3 px-3 font-mono font-bold text-slate-800">${DataWatch.escapeHtml(a.user_id)} <span class="font-sans font-normal text-slate-400">(${DataWatch.escapeHtml(a.department)})</span></td>
           <td class="py-3 px-3 font-medium text-slate-700">${DataWatch.escapeHtml(DataWatch.term(a.anomaly_pattern_label))}</td>
-          <td class="py-3 px-3 font-mono font-bold text-slate-900">${a.score}</td>
-          <td class="py-3 px-3">${DataWatch.riskBadgeHtml(a.risk_tier_4)}</td>
+          <td class="py-3 px-3">${DataWatch.scoreBarHtml(a.score, a.risk)}</td>
+          <td class="py-3 px-3">${DataWatch.riskBadgeHtml(a.risk)}</td>
           <td class="py-3 px-3">${assigneeCell}</td>
           <td class="py-3 px-3">${DataWatch.caseStatusBadgeHtml(a.case_status)}</td>
           <td class="py-3 px-3 text-right whitespace-nowrap">${actionBtns}</td>
@@ -168,6 +168,7 @@
 
   window.onDataWatchStateChanged = () => loadAlerts();
   window.onLanguageChanged = () => { if (cachedAlerts) renderAlerts(cachedAlerts); };
+  if (query.get('risk')) document.getElementById('al-tier').value = query.get('risk');
   highlightAlertTabs();
   loadAlerts();
 </script>

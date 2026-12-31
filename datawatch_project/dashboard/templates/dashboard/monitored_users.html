@@ -16,9 +16,9 @@
     </select>
     <select id="mu-status" onchange="loadMonitoredUsers()" class="px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
       <option value="All">All monitoring statuses</option>
-      <option value="Normal">Normal / Bình thường</option>
-      <option value="Under Watch">Under Watch / Đang theo dõi</option>
-      <option value="Under Review">Under Review / Đang xác minh</option>
+      <option value="Normal">Normal</option>
+      <option value="Under Watch">Under Watch</option>
+      <option value="Under Review">Under Review</option>
     </select>
   </div>
 </section>
@@ -53,7 +53,7 @@
 
   function renderMonitoredUsers(d) {
     cachedUsers = d;
-    document.getElementById('mu-pop-badge').textContent = `Synthetic Population: ${d.total_population}`;
+    document.getElementById('mu-pop-badge').textContent = `${DataWatch.phrase('Synthetic Population')}: ${d.total_population}`;
 
     if (!deptInitialized && d.departments) {
       const sel = document.getElementById('mu-dept');
@@ -79,7 +79,7 @@
         : st === 'Under Watch'
         ? 'bg-amber-100 text-amber-800 border-amber-200'
         : 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      return `<span class="px-2.5 py-0.5 text-xs font-semibold rounded-full border ${cls}">${DataWatch.escapeHtml(DataWatch.term(st))}</span>`;
+      return `<span class="px-2.5 py-0.5 text-xs font-semibold rounded-full border whitespace-nowrap ${cls}">${DataWatch.escapeHtml(DataWatch.term(st))}</span>`;
     };
 
     const vi = DataWatch.getLang() === 'vi';
@@ -91,9 +91,9 @@
         <td class="py-3 px-4 font-mono text-[11px] text-slate-500">${DataWatch.escapeHtml(u.home_zone)}</td>
         <td class="py-3 px-4">${statusBadge(u.monitoring_status)}</td>
         <td class="py-3 px-4 text-center font-mono font-bold">${u.anomaly_count}</td>
-        <td class="py-3 px-4">
-          <span class="font-mono font-extrabold mr-1.5">${u.score}</span>
-          ${DataWatch.riskBadgeHtml(u.risk_tier_4)}
+        <td class="py-3 px-4 whitespace-nowrap">
+          <span class="mr-1.5">${DataWatch.scoreBarHtml(u.score, u.risk)}</span>
+          ${DataWatch.riskBadgeHtml(u.risk)}
         </td>
         <td class="py-3 px-4 font-mono text-[11px] text-slate-500">${DataWatch.escapeHtml(u.last_activity)}</td>
         <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">

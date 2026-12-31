@@ -233,7 +233,7 @@ def api_overview(request):
     if log_type_filter and log_type_filter != 'All':
         filtered = [e for e in filtered if e['primary_log_type'] == log_type_filter]
     if risk_filter and risk_filter != 'All':
-        filtered = [e for e in filtered if e['risk'] == risk_filter or e['risk_tier_4'] == risk_filter]
+        filtered = [e for e in filtered if e['risk'] == risk_filter]
 
     high_count = sum(1 for e in all_serialized if e['risk'] == 'High')
     medium_count = sum(1 for e in all_serialized if e['risk'] == 'Medium')
@@ -255,7 +255,7 @@ def api_overview(request):
     for e in all_serialized:
         tier4_counts[e['risk_tier_4']] = tier4_counts.get(e['risk_tier_4'], 0) + 1
 
-    high_crit_users = len({e['user_id'] for e in all_serialized if e['risk_tier_4'] in ('High', 'Critical')})
+    high_risk_users = len({e['user_id'] for e in all_serialized if e['risk'] == 'High'})
 
     cat_counts = {k: 0 for k in ANOMALY_PATTERN_LABELS}
     for e in all_serialized:
@@ -271,7 +271,7 @@ def api_overview(request):
             'users': state.total_synthetic_users,
             'activities_today': total_logs * 18,
             'anomalies_detected': anomalous_logs,
-            'high_risk_users': high_crit_users,
+            'high_risk_users': high_risk_users,
             'alerts': alerts_count,
             'open_cases': open_cases_count,
             'high_count': high_count,
@@ -281,7 +281,7 @@ def api_overview(request):
                 'users': '+0.0%',
                 'activities': '+11.4%' if state.active_scenario == SystemState.SCENARIO_B1 else '+1.2%',
                 'anomalies': '+24.8%' if state.active_scenario == SystemState.SCENARIO_B1 else '-18.0%',
-                'high_users': '+16.7%' if high_crit_users else '0.0%',
+                'high_users': '+16.7%' if high_risk_users else '0.0%',
                 'open_cases': '-8.3%',
             },
         },
@@ -292,6 +292,11 @@ def api_overview(request):
                 'normal_pct': normal_pct,
                 'anomalous_pct': anomalous_pct,
             },
+            'risk_distribution': [
+                {'level': 'Low', 'count': low_count},
+                {'level': 'Medium', 'count': medium_count},
+                {'level': 'High', 'count': high_count},
+            ],
             'tier4_distribution': [
                 {'tier': 'Low', 'count': tier4_counts['Low']},
                 {'tier': 'Medium', 'count': tier4_counts['Medium']},
@@ -579,7 +584,7 @@ def api_cases_list(request):
                     continue
             elif row['case_status'] != status_filter:
                 continue
-        if risk_filter and risk_filter != 'All' and row['risk'] != risk_filter and row['risk_tier_4'] != risk_filter:
+        if risk_filter and risk_filter != 'All' and row['risk'] != risk_filter:
             continue
         if assignee_filter and assignee_filter != 'All' and row['assigned_to'] != assignee_filter:
             continue
@@ -910,6 +915,7 @@ def api_logs_list(request):
             'source_ip': lg.source_ip,
             'result_status': lg.result_status,
             'event_risk_score': lg.event_risk_score,
+            'risk': classify_risk(lg.event_risk_score, state.threshold)[0],
             'risk_tier_4': classify_risk_4tier(lg.event_risk_score, state.threshold),
             'action_summary': lg.action_summary,
             'severity': lg.severity,
@@ -1004,14 +1010,14 @@ def api_anomalies(request):
 
     total_anomalies = len(all_events)
     new_anomalies = sum(1 for e in all_events if e['case_status'] == 'Pending')
-    high_crit = sum(1 for e in all_events if e['risk_tier_4'] in ('High', 'Critical'))
+    high_risk = sum(1 for e in all_events if e['risk'] == 'High')
     resolved = sum(1 for e in all_events if e['case_status'] in ('Closed', 'Dismissed'))
 
     filtered = []
     for e in all_events:
         if pattern_filter and pattern_filter != 'All' and e['anomaly_pattern'] != pattern_filter:
             continue
-        if tier_filter and tier_filter != 'All' and e['risk_tier_4'] != tier_filter:
+        if tier_filter and tier_filter != 'All' and e['risk'] != tier_filter:
             continue
         if status_filter and status_filter != 'All' and e['case_status'] != status_filter:
             continue
@@ -1024,7 +1030,7 @@ def api_anomalies(request):
         'kpi': {
             'total_anomalies': total_anomalies,
             'new_anomalies': new_anomalies,
-            'high_risk_anomalies': high_crit,
+            'high_risk_anomalies': high_risk,
             'resolved_anomalies': resolved,
         },
         'patterns': [{'key': k, 'label': v} for k, v in ANOMALY_PATTERN_LABELS.items()],
@@ -1065,6 +1071,7 @@ def api_risk_analysis(request):
         u_events = events_by_user.get(mu.id, [])
         top_ev = max(u_events, key=lambda x: compute_effective_score(x, state)) if u_events else None
         score = compute_effective_score(top_ev, state) if top_ev else 18
+        risk, _ = classify_risk(score, state.threshold)
         tier4 = classify_risk_4tier(score, state.threshold)
         tier_counts[tier4] = tier_counts.get(tier4, 0) + 1
 
@@ -1081,6 +1088,7 @@ def api_risk_analysis(request):
             'job_role': 'Masked Role' if anon else mu.synthetic_role,
             'anomaly_count': anom_counts.get(mu.id, top_ev.occurrence_count if top_ev else 0),
             'score': score,
+            'risk': risk,
             'risk_tier_4': tier4,
             'event_id': top_ev.event_id if top_ev else '-',
             'latest_suspicious': (
@@ -1154,11 +1162,12 @@ def api_monitored_users(request):
         u_events = events_by_user.get(mu.id, [])
         top_ev = max(u_events, key=lambda x: compute_effective_score(x, state)) if u_events else None
         score = compute_effective_score(top_ev, state) if top_ev else 18
+        risk, _ = classify_risk(score, state.threshold)
         tier4 = classify_risk_4tier(score, state.threshold)
 
         if top_ev and top_ev.case_status in ('In Review', 'Escalated'):
             mon_status = 'Under Review'
-        elif tier4 in ('High', 'Critical') or (top_ev and top_ev.case_status == 'Monitoring'):
+        elif risk in ('High', 'Medium') or (top_ev and top_ev.case_status == 'Monitoring'):
             mon_status = 'Under Watch'
         else:
             mon_status = 'Normal'
@@ -1183,6 +1192,7 @@ def api_monitored_users(request):
             'monitoring_status': mon_status,
             'anomaly_count': anom_counts.get(mu.id, 0),
             'score': score,
+            'risk': risk,
             'risk_tier_4': tier4,
             'last_activity': last_ts.strftime('%Y-%m-%d %H:%M UTC') if last_ts else 'N/A',
             'latest_event_id': top_ev.event_id if top_ev else '',
@@ -1252,7 +1262,7 @@ def api_reports_summary(request):
         'summary': {
             'total_events': len(events),
             'total_anomaly_occurrences': sum(e['occurrence_count'] for e in events),
-            'critical_high_events': tier4['Critical'] + tier4['High'],
+            'critical_high_events': sum(1 for e in events if e['risk'] == 'High'),
             'resolved_rate_pct': round(
                 ((status_breakdown['Closed'] + status_breakdown['Dismissed']) / max(1, len(events))) * 100, 1
             ),
@@ -1288,6 +1298,7 @@ def api_notifications(request):
             'event_id': ev.event_id,
             'user_id': u_code,
             'score': sc,
+            'risk': classify_risk(sc, state.threshold)[0],
             'risk_tier_4': t4,
             'pattern_label': ANOMALY_PATTERN_LABELS.get(ev.anomaly_pattern, ev.primary_log_type),
             'occurred_at': ev.occurred_at.strftime('%H:%M UTC'),
@@ -1297,6 +1308,9 @@ def api_notifications(request):
     return JsonResponse({
         'unread_count': len(items),
         'notifications': items,
+        'state': _serialize_state(state),
+        # Changes whenever anyone (Web or Mobile) records an action; clients poll it to stay in sync.
+        'revision': AuditLog.objects.order_by('-id').values_list('id', flat=True).first() or 0,
     })
 
 

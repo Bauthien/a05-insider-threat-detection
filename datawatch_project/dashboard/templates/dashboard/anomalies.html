@@ -11,7 +11,7 @@
     <p id="an-kpi-new" class="text-3xl font-extrabold text-[#2563EB] mt-2">0</p>
   </div>
   <div class="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <p id="lbl-an-high" class="text-xs font-bold uppercase text-red-600">High &amp; Critical Risk</p>
+    <p id="lbl-an-high" class="text-xs font-bold uppercase text-red-600">High Risk</p>
     <p id="an-kpi-high" class="text-3xl font-extrabold text-[#DC2626] mt-2">0</p>
   </div>
   <div class="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
@@ -27,19 +27,18 @@
       class="px-3 py-2 text-xs border border-slate-300 rounded-lg w-56" />
     <select id="an-pattern" onchange="loadAnomalies()" class="px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
       <option value="All">All 6 anomaly types</option>
-      <option value="off_hours_logon">Off-hours logon / Đăng nhập giờ bất thường</option>
-      <option value="unusual_file_access">Infrequent file access / Truy cập tệp lạ</option>
-      <option value="bulk_file_copy">Bulk file copy / Sao chép tệp số lượng lớn</option>
-      <option value="unrecognized_device">Unrecognized USB / Sử dụng thiết bị lạ</option>
-      <option value="suspicious_email">Suspicious email / Email đáng ngờ</option>
-      <option value="activity_spike">Sudden activity spike / Đột biến hoạt động</option>
+      <option value="off_hours_logon">Off-hours logon</option>
+      <option value="unusual_file_access">Infrequent file access</option>
+      <option value="bulk_file_copy">Bulk file copy</option>
+      <option value="unrecognized_device">Unrecognized USB</option>
+      <option value="suspicious_email">Suspicious email</option>
+      <option value="activity_spike">Sudden activity spike</option>
     </select>
     <select id="an-tier" onchange="loadAnomalies()" class="px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
-      <option value="All">All risk tiers</option>
-      <option value="Critical">Critical (75–100)</option>
-      <option value="High">High (50–74)</option>
-      <option value="Medium">Medium (30–49)</option>
-      <option value="Low">Low (0–29)</option>
+      <option value="All">All risk levels</option>
+      <option value="High" data-risk-range="High">High</option>
+      <option value="Medium" data-risk-range="Medium">Medium</option>
+      <option value="Low" data-risk-range="Low">Low</option>
     </select>
     <select id="an-status" onchange="loadAnomalies()" class="px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
       <option value="All">All verification states</option>
@@ -93,7 +92,7 @@
     const vi = DataWatch.getLang() === 'vi';
     document.getElementById('lbl-an-total').textContent = vi ? 'Tổng số bất thường' : 'Total Anomalies';
     document.getElementById('lbl-an-new').textContent = vi ? 'Bất thường mới' : 'New Anomalies';
-    document.getElementById('lbl-an-high').textContent = vi ? 'Bất thường rủi ro cao' : 'High & Critical Risk';
+    document.getElementById('lbl-an-high').textContent = vi ? 'Bất thường rủi ro cao' : 'High Risk';
     document.getElementById('lbl-an-res').textContent = vi ? 'Bất thường đã xử lý' : 'Resolved / Verified';
   }
 
@@ -119,8 +118,8 @@
         <td class="py-3 px-4 font-mono text-slate-500">${DataWatch.escapeHtml(e.first_detected_at)}</td>
         <td class="py-3 px-4 font-mono text-slate-600">${DataWatch.escapeHtml(e.occurred_at)}</td>
         <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 font-mono font-bold rounded bg-slate-100 text-slate-800">${e.occurrence_count}x</span></td>
-        <td class="py-3 px-4 font-mono font-bold text-slate-900">${e.score}/100</td>
-        <td class="py-3 px-4">${DataWatch.riskBadgeHtml(e.risk_tier_4)}</td>
+        <td class="py-3 px-4">${DataWatch.scoreBarHtml(e.score, e.risk)}</td>
+        <td class="py-3 px-4">${DataWatch.riskBadgeHtml(e.risk)}</td>
         <td class="py-3 px-4">${DataWatch.caseStatusBadgeHtml(e.case_status)}</td>
       </tr>
     `).join('');
@@ -158,12 +157,12 @@
       <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
         <div class="flex items-center justify-between">
           <div>
-            <span class="text-3xl font-extrabold text-red-600">${c.score}</span>
+            <span class="text-3xl font-extrabold ${DataWatch.riskTextClass(c.risk)}">${c.score}</span>
             <span class="text-xs text-slate-500">/ 100</span>
             <p class="text-xs italic text-slate-500 mt-0.5">Illustrative score; not a verdict</p>
           </div>
           <div class="text-right space-y-1">
-            <div>${DataWatch.riskBadgeHtml(c.risk_tier_4)}</div>
+            <div>${DataWatch.riskBadgeHtml(c.risk)}</div>
             <div>${DataWatch.caseStatusBadgeHtml(c.case_status)}</div>
           </div>
         </div>
@@ -185,7 +184,7 @@
                 ${DataWatch.logTypeBadgeHtml(r.activity_subtype)}
                 <p class="text-slate-700 mt-1">${DataWatch.escapeHtml(r.summary)}</p>
               </div>
-              ${DataWatch.riskBadgeHtml(r.severity)}
+              ${DataWatch.riskBadgeHtml(r.severity, false)}
             </div>
           `).join('')}
         </div>
@@ -195,6 +194,8 @@
 
   window.onDataWatchStateChanged = () => loadAnomalies();
   window.onLanguageChanged = () => { if (cachedAnomalies) renderAnomalies(cachedAnomalies); };
+  const presetPattern = new URLSearchParams(window.location.search).get('pattern');
+  if (presetPattern) document.getElementById('an-pattern').value = presetPattern;
   loadAnomalies();
 </script>
 {% endblock %}

@@ -77,6 +77,7 @@ def root_redirect(request):
 @web_login_required
 def overview_page(request):
     ctx = _base_context(request, 'overview', 'Security Overview — Insider Risk Monitoring', 'page.overview.title')
+    ctx['window_choices'] = [(1, '24h'), (5, '5 days'), (7, '7 days')]
     return render(request, 'dashboard/overview.html', ctx)
 
 
@@ -148,6 +149,8 @@ def cases_page(request):
     ctx.update({
         'assignees': assignees,
         'preselect_event': request.GET.get('event_id', ''),
+        # Same starters as the mobile app's Case Review screen.
+        'note_hints': ['Verified with:', 'Business reason:', 'Still unclear:', 'Next step:'],
     })
     return render(request, 'dashboard/cases.html', ctx)
 

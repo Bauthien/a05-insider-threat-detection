@@ -388,6 +388,7 @@
       return;
     }
     DataWatch.updateHeaderState(res.data.state);
+    DataWatch.markSynced();
     DataWatch.showToast(res.data.message, 'success');
     loadModels();
   }
@@ -427,6 +428,7 @@
       return;
     }
     DataWatch.updateHeaderState(res.data.state);
+    DataWatch.markSynced();
     DataWatch.showToast(res.data.message, 'success');
   }
 
@@ -434,6 +436,8 @@
     loadModels();
     loadAdminUsers();
   };
+
+  window.onDataWatchDataChanged = () => {}; // keep unsaved form input
 
   switchAdminTab(currentTab);
   loadAdminUsers();

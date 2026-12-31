@@ -3,6 +3,7 @@ import json
 from django.core.exceptions import PermissionDenied
 from django.db import DatabaseError, connection
 from django.test import Client, TestCase
+from django.test.utils import CaptureQueriesContext
 
 from dashboard.models import ActivityLog, AuditLog, DatasetVersion, FacilityZone, RiskEvent, SimulationRun, SystemState
 from dashboard.services import ensure_seed_data
@@ -291,4 +292,47 @@ class DataWatchRBACAndWorkflowTests(TestCase):
         self.assertEqual(fp_r.status_code, 200)
         self.assertEqual(RiskEvent.objects.get(event_id='EV-213').case_status, RiskEvent.STATUS_DISMISSED)
 
+    def test_web_and_mobile_share_one_three_level_risk_scale(self):
+        client, _ = self._login_api('analyst', 'Analyst@123')
+        client.post('/api/threshold', json.dumps({'threshold': 70, 'window_days': 7}), content_type='application/json')
 
+        cases = {c['event_id']: c for c in client.get('/api/cases').json()['cases']}
+        self.assertEqual((cases['EV-210']['risk'], cases['EV-210']['action']), ('High', 'Review'))
+        self.assertEqual((cases['EV-209']['risk'], cases['EV-209']['action']), ('Medium', 'Check'))
+
+        # Filtering by a level returns only that level, on every endpoint the web uses
+        for url, key in (('/api/cases?risk=High', 'cases'), ('/api/overview?risk=High', 'events'), ('/api/anomalies?tier=High', 'anomalies')):
+            rows = client.get(url).json()[key]
+            self.assertTrue(rows, url)
+            self.assertEqual({r['risk'] for r in rows}, {'High'}, url)
+
+        # Every payload that carries a score carries the same 3-level label
+        high = [c for c in cases.values() if c['risk'] == 'High']
+        for url, key in (('/api/risk-analysis', 'ranking'), ('/api/monitored-users', 'users'), ('/api/notifications', 'notifications'), ('/api/logs', 'rows')):
+            for row in client.get(url).json()[key]:
+                self.assertIn(row['risk'], ('High', 'Medium', 'Low'), url)
+        ov = client.get('/api/overview?window=7').json()
+        self.assertEqual([d['level'] for d in ov['charts']['risk_distribution']], ['Low', 'Medium', 'High'])
+        self.assertEqual(sum(d['count'] for d in ov['charts']['risk_distribution']), len(ov['events']))
+        self.assertEqual(client.get('/api/anomalies').json()['kpi']['high_risk_anomalies'], len(high))
+        self.assertEqual(client.get('/api/reports').json()['summary']['critical_high_events'], len(high))
+
+    def test_notifications_revision_changes_after_a_mobile_decision(self):
+        client, _ = self._login_api('analyst', 'Analyst@123')
+        before = client.get('/api/notifications').json()
+        self.assertEqual(before['revision'], client.get('/api/notifications').json()['revision'])
+        self.assertEqual(before['state']['threshold'], SystemState.get_solo().threshold)
+        r = client.post('/api/cases/EV-210/decision', json.dumps({
+            'action': 'open_review', 'reason_note': 'Checked on phone.', 'platform': 'Mobile',
+        }), content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertNotEqual(before['revision'], client.get('/api/notifications').json()['revision'])
+
+    def test_reading_pages_does_not_write_to_the_database(self):
+        client, _ = self._login_api('analyst', 'Analyst@123')
+        urls = ('/api/overview', '/api/cases', '/api/notifications', '/api/audit', '/api/risk-analysis')
+        for url in urls:
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(client.get(url).status_code, 200)
+            writes = [q['sql'] for q in ctx if q['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+            self.assertEqual(writes, [], url)

@@ -69,11 +69,11 @@
         Type</label>
       <select id="log-subtype" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
         <option value="All">All 5 types</option>
-        <option value="Logon">Logon / Đăng nhập</option>
-        <option value="File Access">File Access / Truy cập tệp</option>
-        <option value="File Copy">File Copy / Sao chép tệp</option>
-        <option value="Device Connect">Device Connect / Kết nối thiết bị</option>
-        <option value="Email Activity">Email Activity / Hoạt động email</option>
+        <option value="Logon">Logon</option>
+        <option value="File Access">File Access</option>
+        <option value="File Copy">File Copy</option>
+        <option value="Device Connect">Device Connect</option>
+        <option value="Email Activity">Email Activity</option>
       </select>
     </div>
     <div>
@@ -99,8 +99,8 @@
       <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.result">Result</label>
       <select id="log-result" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
         <option value="All">All statuses</option>
-        <option value="Success">Success / Thành công</option>
-        <option value="Flagged">Flagged / Đáng ngờ</option>
+        <option value="Success">Success</option>
+        <option value="Flagged">Flagged</option>
       </select>
     </div>
     <div>
@@ -114,7 +114,7 @@
       <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
         <input id="log-anom-only" type="checkbox" onchange="loadLogs(1)"
           class="rounded border-slate-300 text-blue-600" />
-        Anomalous only / Chỉ hiện bất thường
+        Anomalous only
       </label>
       <div class="flex items-center gap-1.5 text-xs text-slate-500">
         <span>To:</span>
@@ -243,7 +243,7 @@
     if (!tbody || d.restricted) return;
 
     logNumPages = d.num_pages || 1;
-    document.getElementById('logs-page-info').textContent = `Page ${d.page} / ${d.num_pages} (${d.filtered_total} records)`;
+    document.getElementById('logs-page-info').textContent = `${DataWatch.phrase('Page')} ${d.page} / ${d.num_pages} (${d.filtered_total} ${DataWatch.phrase('records')})`;
     document.getElementById('logs-prev-btn').disabled = !d.has_prev;
     document.getElementById('logs-next-btn').disabled = !d.has_next;
 
@@ -265,18 +265,18 @@
         <td class="py-2.5 px-3 font-mono text-[11px] text-slate-700">${DataWatch.escapeHtml(r.device_code)}</td>
         <td class="py-2.5 px-3 font-mono text-[11px] text-slate-500">${DataWatch.escapeHtml(r.source_ip)}</td>
         <td class="py-2.5 px-3">
-          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full ${r.result_status === 'Flagged' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full whitespace-nowrap ${r.result_status === 'Flagged' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">
             ${DataWatch.escapeHtml(DataWatch.term(r.result_status))}
           </span>
         </td>
-        <td class="py-2.5 px-3">
+        <td class="py-2.5 px-3 whitespace-nowrap">
           <span class="font-mono font-bold mr-1">${r.event_risk_score}</span>
-          ${DataWatch.riskBadgeHtml(r.risk_tier_4)}
+          ${DataWatch.riskBadgeHtml(r.risk, false)}
         </td>
         <td class="py-2.5 px-3 text-right">
           <button type="button" onclick="openRawLogDrawer(${r.id})"
             class="px-2.5 py-1 text-[11px] font-semibold rounded-lg border ${d.can_view_raw_detail ? 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100' : 'border-amber-200 bg-amber-50 text-amber-800'}">
-            ${d.can_view_raw_detail ? 'Detail' : '403'}
+            ${d.can_view_raw_detail ? DataWatch.phrase('Detail') : '403'}
           </button>
         </td>
       </tr>
@@ -363,6 +363,9 @@
 
   window.onDataWatchStateChanged = () => loadLogs(1);
   window.onLanguageChanged = () => { if (lastLogsData) renderLogsTable(lastLogsData); };
+  window.onDataWatchDataChanged = () => {}; // decisions do not change activity logs
+  const anomalousBox = document.getElementById('log-anom-only');
+  if (anomalousBox && new URLSearchParams(window.location.search).has('anomalous')) anomalousBox.checked = true;
   loadLogs(1);
 </script>
 {% endblock %}

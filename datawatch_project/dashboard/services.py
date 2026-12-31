@@ -182,6 +182,16 @@ SYNTHETIC_USERS_DATA = [
 ]
 
 
+def _seed(model, lookup: dict, defaults: dict):
+    """Like update_or_create, but writes only when a value differs: this runs on every request."""
+    obj, created = model.objects.get_or_create(**lookup, defaults=defaults)
+    if not created and any(getattr(obj, field) != value for field, value in defaults.items()):
+        for field, value in defaults.items():
+            setattr(obj, field, value)
+        obj.save()
+    return obj
+
+
 def ensure_seed_data():
     for username, password, role, display_name, dept in DEMO_ACCOUNTS:
         user, created = User.objects.get_or_create(
@@ -205,10 +215,7 @@ def ensure_seed_data():
         )
 
     for ds in DATASET_VERSIONS:
-        dv, _ = DatasetVersion.objects.update_or_create(
-            version_code=ds['version_code'],
-            defaults=ds,
-        )
+        dv = _seed(DatasetVersion, {'version_code': ds['version_code']}, ds)
         if not dv.quality_checks.exists():
             EtlQualityCheck.objects.bulk_create([
                 EtlQualityCheck(
@@ -242,13 +249,13 @@ def ensure_seed_data():
 
     zones_by_code = {}
     for z in FACILITY_ZONES_DATA:
-        zf, _ = FacilityZone.objects.update_or_create(zone_code=z['zone_code'], defaults=z)
-        zones_by_code[z['zone_code']] = zf
+        zones_by_code[z['zone_code']] = _seed(FacilityZone, {'zone_code': z['zone_code']}, z)
 
     for ws_code, host, dtype, ip, zcode, lat, lon in WORKSTATIONS_DATA:
-        Workstation.objects.update_or_create(
-            workstation_code=ws_code,
-            defaults={
+        _seed(
+            Workstation,
+            {'workstation_code': ws_code},
+            {
                 'hostname': host,
                 'device_type': dtype,
                 'ip_address': ip,
@@ -259,10 +266,7 @@ def ensure_seed_data():
         )
 
     for m in MODEL_DEFINITIONS:
-        ModelMetric.objects.update_or_create(
-            model_key=m['model_key'],
-            defaults=m,
-        )
+        _seed(ModelMetric, {'model_key': m['model_key']}, m)
 
     state = SystemState.get_solo()
     if not MonitoredUser.objects.exists() or not RiskEvent.objects.exists():
