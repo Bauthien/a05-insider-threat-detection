@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'api_client.dart';
+import 'app_state.dart';
 import 'models.dart';
 
 const kPrimary = Color(0xFF2563EB); // same blue as the Web portal
@@ -95,42 +97,48 @@ class Section extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    // A Material, so touch ripples inside the card stay visible.
+    child: Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: kLine),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (title != null) ...[
-          // Wraps instead of overflowing when the system font is large.
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              children: [
-                Text(
-                  title!,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: kLine),
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title != null) ...[
+              // Wraps instead of overflowing when the system font is large.
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Text(
+                      title!,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    ?trailing,
+                  ],
                 ),
-                ?trailing,
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        child,
-      ],
+              ),
+              const SizedBox(height: 12),
+            ],
+            child,
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -284,3 +292,248 @@ class RunStrip extends StatelessWidget {
 }
 
 String windowLabel(int days) => days == 1 ? '1 day' : '$days days';
+
+/// Loads something for one screen and reloads it after every sync. Change the
+/// [key] to start over with a different query.
+class SyncedView<T> extends StatefulWidget {
+  const SyncedView({
+    super.key,
+    required this.state,
+    required this.load,
+    required this.builder,
+  });
+  final AppState state;
+  final Future<T> Function() load;
+  final Widget Function(T data) builder;
+
+  @override
+  State<SyncedView<T>> createState() => _SyncedViewState<T>();
+}
+
+class _SyncedViewState<T> extends State<SyncedView<T>> {
+  T? _data;
+  String? _error;
+  late int _revision = widget.state.revision;
+  int _seq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.state.addListener(_onStateChanged);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (widget.state.isSignedIn && widget.state.revision != _revision) {
+      _revision = widget.state.revision;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final seq = ++_seq;
+    try {
+      final data = await widget.load();
+      if (!mounted || seq != _seq) return;
+      setState(() {
+        _data = data;
+        _error = null;
+      });
+    } on ApiException catch (e) {
+      if (mounted && seq == _seq) setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = _data;
+    if (data == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: _error == null
+              ? const CircularProgressIndicator()
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: _load,
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_error != null)
+          Notice(
+            'Showing older data. $_error',
+            icon: Icons.cloud_off,
+            isError: true,
+          ),
+        widget.builder(data),
+      ],
+    );
+  }
+}
+
+class LogTile extends StatelessWidget {
+  const LogTile(this.log, {super.key});
+  final RelatedLog log;
+
+  static const _icons = {
+    'Logon': Icons.login,
+    'File': Icons.description_outlined,
+    'Device': Icons.usb,
+    'Email': Icons.mail_outline,
+  };
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(_icons[log.logType] ?? Icons.history, size: 20, color: kMuted),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${log.time} · ${log.type}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                StatusBadge(log.severity, level: log.severity),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(log.summary),
+            Text(
+              '${log.device} · ${log.resource}',
+              style: const TextStyle(color: kMuted, fontSize: 13),
+            ),
+            if (log.outsideGeofence)
+              const Text(
+                'Outside authorized area',
+                style: TextStyle(color: kMuted, fontSize: 13),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class HistoryTile extends StatelessWidget {
+  const HistoryTile(this.entry, {super.key, this.showEvent = false});
+  final HistoryEntry entry;
+  final bool showEvent;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              entry.action,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          StatusBadge(entry.platform),
+        ],
+      ),
+      if (showEvent)
+        Text(
+          entry.userId == '-'
+              ? entry.eventId
+              : '${entry.eventId} · ${entry.userId}',
+          style: const TextStyle(color: kMuted, fontSize: 13),
+        ),
+      const SizedBox(height: 4),
+      Text(entry.note),
+      Text(
+        '${entry.reviewer} · ${entry.timestamp}\n'
+        '${entry.runId} · ${entry.modelVersion}',
+        style: const TextStyle(color: kMuted, fontSize: 13),
+      ),
+    ],
+  );
+}
+
+/// Children separated by thin lines.
+class DividedColumn extends StatelessWidget {
+  const DividedColumn({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final (i, child) in children.indexed) ...[
+        if (i > 0) const Divider(height: 24, color: kLine),
+        child,
+      ],
+    ],
+  );
+}
+
+class WindowPicker extends StatelessWidget {
+  const WindowPicker({super.key, required this.value, this.onChanged});
+  final int value;
+  final ValueChanged<int>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: SegmentedButton<int>(
+      segments: [
+        for (final d in const [1, 5, 7])
+          ButtonSegment(value: d, label: Text(windowLabel(d))),
+      ],
+      selected: {value},
+      onSelectionChanged: onChanged == null ? null : (s) => onChanged!(s.first),
+    ),
+  );
+}
+
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    ) ??
+    false;

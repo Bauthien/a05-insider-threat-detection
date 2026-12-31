@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../charts.dart';
 import '../models.dart';
 import '../widgets.dart';
+import 'behavior_screen.dart';
 
 void openCase(BuildContext context, AppState state, String id) =>
     Navigator.of(context).push(
@@ -18,6 +21,14 @@ String signalLevel(int value) => value >= 80
     : value >= 40
     ? 'Check'
     : 'Normal';
+
+/// Openers that prompt for the facts; the reviewer still writes them.
+const _noteStarters = [
+  'Verified with:',
+  'Business reason:',
+  'Still unclear:',
+  'Next step:',
+];
 
 class CaseReviewScreen extends StatefulWidget {
   const CaseReviewScreen({
@@ -34,6 +45,7 @@ class CaseReviewScreen extends StatefulWidget {
 
 class _CaseReviewScreenState extends State<CaseReviewScreen> {
   final _note = TextEditingController();
+  final _noteFocus = FocusNode();
   CaseDetail? _detail;
   String? _loadError, _noteError, _submitError;
   bool _submitting = false;
@@ -51,6 +63,7 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
   void dispose() {
     widget.state.removeListener(_onStateChanged);
     _note.dispose();
+    _noteFocus.dispose();
     super.dispose();
   }
 
@@ -75,12 +88,52 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
     }
   }
 
-  Future<void> _submit(String action, String doneMessage) async {
-    if (_note.text.trim().isEmpty) {
-      setState(() => _noteError = 'Enter a reason before saving.');
+  void _addStarter(String starter) {
+    final text = _note.text.trimRight();
+    final next = text.isEmpty ? '$starter ' : '$text\n$starter ';
+    _note.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    _noteFocus.requestFocus();
+    setState(() => _noteError = null);
+  }
+
+  void _openBehavior(String userId) {
+    _noteFocus.unfocus(); // or the keyboard would reopen on return
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BehaviorScreen(state: widget.state, userId: userId),
+      ),
+    );
+  }
+
+  Future<void> _confirmClose() async {
+    if (_isUnfinished(_note.text)) {
+      setState(() => _noteError = _noteRequired);
       return;
     }
-    FocusScope.of(context).unfocus();
+    final ok = await confirm(
+      context,
+      title: 'Close this case?',
+      message: 'It leaves the open queue on Web and Mobile.',
+      action: 'Close case',
+    );
+    if (ok && mounted) await _submit('close_case', 'Case closed.');
+  }
+
+  static const _noteRequired = 'Enter a reason before saving.';
+
+  /// Empty, or a starter such as "Verified with:" that was never completed.
+  static bool _isUnfinished(String note) =>
+      note.trim().isEmpty || note.trim().endsWith(':');
+
+  Future<void> _submit(String action, String doneMessage) async {
+    if (_isUnfinished(_note.text)) {
+      setState(() => _noteError = _noteRequired);
+      return;
+    }
+    _noteFocus.unfocus();
     setState(() {
       _submitting = true;
       _noteError = null;
@@ -90,6 +143,7 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
       await widget.state.decide(widget.caseId, action, _note.text);
       if (!mounted) return;
       _note.clear();
+      HapticFeedback.mediumImpact();
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(doneMessage)));
       await _load();
@@ -142,10 +196,11 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
   Widget _content(CaseDetail d) {
     final e = d.event;
     final p = d.permissions;
+    final threshold = widget.state.overview?.state.threshold ?? 70;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_loadError != null)
             Notice(
@@ -157,26 +212,20 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
             title: 'Anomaly score',
             trailing: StatusBadge.risk(e),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text.rich(
-                  TextSpan(
-                    text: '${e.score}',
-                    style: const TextStyle(
-                      fontSize: 44,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    children: const [
-                      TextSpan(
-                        text: '/100',
-                        style: TextStyle(fontSize: 18, color: kMuted),
-                      ),
-                    ],
+                Center(
+                  child: ScoreGauge(
+                    score: e.score,
+                    threshold: threshold,
+                    color: riskColor(e.risk),
                   ),
                 ),
-                ScoreBar(value: e.score, color: riskColor(e.risk)),
-                const SizedBox(height: 8),
-                const Text(kDisclaimer, style: TextStyle(color: kMuted)),
+                const SizedBox(height: 10),
+                Text(
+                  'High starts at $threshold. $kDisclaimer.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: kMuted),
+                ),
               ],
             ),
           ),
@@ -198,6 +247,12 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
               ],
             ),
           ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.insights),
+            label: const Text('Compare with normal behavior'),
+            onPressed: () => _openBehavior(e.userId),
+          ),
+          const SizedBox(height: 12),
           if (p.canDecide) _decision(p) else _readOnlyNotice(p),
           Section(
             title: 'Case details',
@@ -259,8 +314,20 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final s in _noteStarters)
+              ActionChip(
+                label: Text(s.substring(0, s.length - 1)),
+                onPressed: _submitting ? null : () => _addStarter(s),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
         TextField(
           key: const Key('decision-note'),
+          focusNode: _noteFocus,
           controller: _note,
           minLines: 3,
           maxLines: 6,
@@ -293,9 +360,7 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
         if (p.canCloseCase) ...[
           const SizedBox(height: 10),
           OutlinedButton(
-            onPressed: _submitting
-                ? null
-                : () => _submit('close_case', 'Case closed.'),
+            onPressed: _submitting ? null : _confirmClose,
             child: const Text('Close case'),
           ),
         ],
@@ -305,66 +370,15 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
 
   Widget _logs(List<RelatedLog> logs) => Section(
     title: 'Related activity',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (logs.isEmpty) const Text('No related activity in this scenario.'),
-        for (final (i, l) in logs.indexed) ...[
-          if (i > 0) const Divider(height: 20, color: kLine),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${l.time} · ${l.type}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-              StatusBadge(l.severity, level: l.severity),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(l.summary),
-          Text(
-            '${l.device} · ${l.resource}',
-            style: const TextStyle(color: kMuted, fontSize: 13),
-          ),
-          if (l.outsideGeofence)
-            const Text(
-              'Outside authorized area',
-              style: TextStyle(color: kMuted, fontSize: 13),
-            ),
-        ],
-      ],
-    ),
+    child: logs.isEmpty
+        ? const Text('No related activity in this scenario.')
+        : DividedColumn(children: [for (final l in logs) LogTile(l)]),
   );
 
   Widget _history(List<HistoryEntry> history) => Section(
     title: 'Decision history',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (history.isEmpty) const Text('No decisions recorded yet.'),
-        for (final (i, h) in history.indexed) ...[
-          if (i > 0) const Divider(height: 20, color: kLine),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  h.action,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-              StatusBadge(h.platform),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(h.note),
-          Text(
-            '${h.reviewer} · ${h.timestamp}\n${h.runId} · ${h.modelVersion}',
-            style: const TextStyle(color: kMuted, fontSize: 13),
-          ),
-        ],
-      ],
-    ),
+    child: history.isEmpty
+        ? const Text('No decisions recorded yet.')
+        : DividedColumn(children: [for (final h in history) HistoryTile(h)]),
   );
 }

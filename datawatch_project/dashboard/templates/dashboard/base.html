@@ -1,17 +1,19 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ page_title }} — INSIGHT SECURITY (DataWatch A05)</title>
+  <title>{{ page_title }} — DataWatch A05</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="{% static 'dashboard/app.css' %}" />
 </head>
 <body class="bg-[#F8FAFC] text-[#1E293B] font-sans antialiased">
   <div class="flex min-h-screen">
     <!-- Left Enterprise Navy Sidebar (#172B4D) — 9 Menu Modules -->
-    <aside id="dw-sidebar" class="w-64 shrink-0 dw-sidebar-navy flex flex-col justify-between p-4 hidden lg:flex">
+    <aside id="dw-sidebar" class="w-64 shrink-0 dw-sidebar-navy flex flex-col justify-between p-4">
       <div>
         <!-- Logo & System Name -->
         <a href="/overview" class="flex items-center gap-3 px-2 py-2 mb-5">
@@ -21,8 +23,8 @@
             </svg>
           </div>
           <div class="min-w-0">
-            <span class="font-bold text-sm tracking-wide text-white block truncate" data-i18n="brand.title">INSIGHT SECURITY</span>
-            <span class="text-[11px] text-slate-300 block truncate" data-i18n="brand.subtitle">DataWatch • Insider Risk DSS</span>
+            <span class="font-bold text-sm tracking-wide text-white block truncate" data-i18n="brand.title">DataWatch</span>
+            <span class="text-[11px] text-slate-300 block truncate" data-i18n="brand.subtitle">Insider Risk DSS • A05</span>
           </div>
         </a>
 
@@ -56,12 +58,14 @@
               <span data-i18n="nav.risk_analysis">Risk Analysis</span>
             </span>
           </a>
+          <p class="dw-nav-group" data-i18n="nav.section.respond">Respond &amp; investigate</p>
           <!-- 5. Security Alerts -->
           <a href="/alerts" class="dw-nav-link {% if active_nav == 'alerts' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
               <span data-i18n="nav.alerts">Security Alerts</span>
             </span>
+            <span id="nav-alert-badge" class="hidden px-1.5 min-w-[20px] text-center text-[11px] font-bold rounded-full bg-red-600 text-white"></span>
           </a>
           <!-- 6. Incident Investigation (Cases + Timeline) -->
           <a href="/cases" class="dw-nav-link {% if active_nav == 'cases' or active_nav == 'timeline' %}active{% endif %}">
@@ -70,6 +74,7 @@
               <span data-i18n="nav.cases">Incident Investigation</span>
             </span>
           </a>
+          <p class="dw-nav-group" data-i18n="nav.section.manage">Administration</p>
           <!-- 7. Monitored User Management -->
           <a href="/monitored-users" class="dw-nav-link {% if active_nav == 'monitored_users' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
@@ -121,19 +126,21 @@
       </div>
     </aside>
 
+    <div id="dw-sidebar-backdrop" class="dw-sidebar-backdrop" onclick="DataWatch.toggleSidebar(false)"></div>
+
     <!-- Main Right Column -->
     <div class="flex-1 flex flex-col min-w-0">
       <!-- Top Enterprise Header (Breadcrumb, Global Search, VN/US Flag Toggle, Notification Bell, Date, Avatar) -->
-      <header class="bg-white border-b border-[#E2E8F0] px-6 py-3">
+      <header class="bg-white border-b border-[#E2E8F0] px-4 sm:px-6 py-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <!-- Left: Mobile Toggle + Breadcrumb -->
           <div class="flex items-center gap-3">
-            <button type="button" onclick="document.getElementById('dw-sidebar').classList.toggle('hidden')" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600">
+            <button type="button" onclick="DataWatch.toggleSidebar(true)" aria-label="Open menu" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
             <div>
               <nav class="flex items-center gap-1.5 text-xs text-[#64748B]">
-                <a href="/overview" class="font-semibold text-[#172B4D] hover:text-[#2563EB]">INSIGHT SECURITY</a>
+                <a href="/overview" class="font-semibold text-[#172B4D] hover:text-[#2563EB]">DataWatch</a>
                 <span>/</span>
                 <span class="font-medium text-[#2563EB]" data-i18n="{{ i18n_title_key }}">{{ page_title }}</span>
               </nav>
@@ -191,8 +198,8 @@
             </button>
 
             <!-- Notification Bell Dropdown -->
-            <div class="relative">
-              <button type="button" onclick="document.getElementById('hdr-notif-dropdown').classList.toggle('hidden')"
+            <div id="hdr-notif" class="relative">
+              <button type="button" aria-label="Notifications" onclick="document.getElementById('hdr-notif-dropdown').classList.toggle('hidden')"
                 class="relative p-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0"/></svg>
                 <span id="hdr-notif-badge" class="hidden absolute -top-1 -right-1 px-1.5 py-0.2 text-[10px] font-bold bg-red-600 text-white rounded-full">0</span>
@@ -229,12 +236,13 @@
             <span>Run ID: <strong id="hdr-run-id" class="text-slate-800 font-mono">{{ state.current_run_id }}</strong></span>
             <span>&bull;</span>
             <span>Model: <strong id="hdr-model-version" class="text-slate-800 font-mono">{{ state.model_version }}</strong></span>
+            <span id="hdr-live" class="dw-live text-[11px]" data-state="on"><i></i><span data-live-text>Live</span></span>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
             <label for="hdr-scenario-select" class="text-xs font-medium text-slate-500 hidden sm:inline" data-i18n="hdr.session">Demo session:</label>
-            <select id="hdr-scenario-select" {% if not perms.can_run_replay %}disabled{% endif %}
-              class="text-xs font-medium bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 disabled:bg-slate-100 disabled:text-slate-400">
+            <select id="hdr-scenario-select" aria-label="Demo scenario" {% if not perms.can_run_replay %}disabled{% endif %}
+              class="max-w-full text-xs font-medium bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 disabled:bg-slate-100 disabled:text-slate-400">
               {% for val, label in scenario_choices %}
               <option value="{{ val }}" {% if state.active_scenario == val %}selected{% endif %}>{{ label }}</option>
               {% endfor %}
@@ -260,7 +268,7 @@
       </header>
 
       <!-- Main Page Body -->
-      <main class="flex-1 p-6 max-w-[1600px] w-full mx-auto">
+      <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
         {% block content %}{% endblock %}
       </main>
     </div>

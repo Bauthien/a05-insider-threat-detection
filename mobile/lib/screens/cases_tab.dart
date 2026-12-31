@@ -23,30 +23,71 @@ class _CasesTabState extends State<CasesTab> {
     'Dismissed',
   ];
   String _status = 'All';
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    final cases = [
+    final query = _search.text.trim().toLowerCase();
+    final found = [
       for (final c in state.cases)
+        if ('${c.id} ${c.userId} ${c.pattern} ${c.logType}'
+            .toLowerCase()
+            .contains(query))
+          c,
+    ];
+    final cases = [
+      for (final c in found)
         if (_status == 'All' || c.caseStatus == _status) c,
     ];
+    int count(String s) => s == 'All'
+        ? found.length
+        : found.where((c) => c.caseStatus == s).length;
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: TextField(
+            key: const Key('case-search'),
+            controller: _search,
+            autocorrect: false,
+            textInputAction: TextInputAction.search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search user, event or pattern',
+              isDense: true,
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(_search.clear),
+                    ),
+            ),
+          ),
+        ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Row(
             children: [
               for (final s in _statuses)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(s),
-                    selected: _status == s,
-                    onSelected: (_) => setState(() => _status = s),
+                if (s == 'All' || s == _status || count(s) > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text('$s (${count(s)})'),
+                      selected: _status == s,
+                      onSelected: (_) => setState(() => _status = s),
+                    ),
                   ),
-                ),
             ],
           ),
         ),
@@ -63,7 +104,9 @@ class _CasesTabState extends State<CasesTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (cases.isEmpty)
-                        const Text('No cases have this status.'),
+                        const Text(
+                          'No cases match. Try another search or status.',
+                        ),
                       for (final (i, c) in cases.indexed) ...[
                         if (i > 0) const Divider(height: 1, color: kLine),
                         EventTile(

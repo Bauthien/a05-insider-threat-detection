@@ -2,7 +2,7 @@
 {% block content %}
 <!-- Top Sub-Navigation between Investigation Queue & Behavioral Baseline Timeline -->
 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-  <div class="inline-flex rounded-xl bg-white border border-[#E2E8F0] p-1 shadow-sm">
+  <div class="inline-flex flex-wrap rounded-xl bg-white border border-[#E2E8F0] p-1 shadow-sm">
     <a href="/cases" class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] text-white">1. Incident Investigation Queue</a>
     <a id="top-tl-switch" href="/timeline/" class="px-4 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-50">2. Baseline vs Current Timeline</a>
   </div>
@@ -27,19 +27,18 @@
         class="col-span-2 px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
       <select id="case-filter-status" onchange="loadCases()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
         <option value="All">All statuses</option>
-        <option value="Pending">Pending / Mới</option>
-        <option value="In Review">In Review / Đang xác minh</option>
-        <option value="Monitoring">Monitoring / Theo dõi</option>
-        <option value="Escalated">Escalated / Chuyển cấp</option>
-        <option value="Closed">Closed / Đã đóng</option>
-        <option value="Dismissed">Dismissed / Cảnh báo sai</option>
+        <option value="Pending">Pending</option>
+        <option value="In Review">In Review</option>
+        <option value="Monitoring">Monitoring</option>
+        <option value="Escalated">Escalated</option>
+        <option value="Closed">Closed</option>
+        <option value="Dismissed">Dismissed</option>
       </select>
       <select id="case-filter-risk" onchange="loadCases()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
-        <option value="All">All risk tiers</option>
-        <option value="Critical">Critical (75–100)</option>
-        <option value="High">High (50–74)</option>
-        <option value="Medium">Medium (30–49)</option>
-        <option value="Low">Low (0–29)</option>
+        <option value="All">All risk levels</option>
+        <option value="High" data-risk-range="High">High</option>
+        <option value="Medium" data-risk-range="Medium">Medium</option>
+        <option value="Low" data-risk-range="Low">Low</option>
       </select>
       <select id="case-filter-assignee" onchange="loadCases()" class="col-span-2 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
         <option value="All">All assignees</option>
@@ -76,11 +75,8 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
           <p class="text-xs font-semibold uppercase text-slate-400">Anomaly Score</p>
-          <div class="flex items-baseline gap-2 mt-1">
-            <span id="cd-score" class="text-4xl font-extrabold text-[#DC2626]">86</span>
-            <span class="text-xs text-slate-500">/ 100</span>
-          </div>
-          <p class="text-xs text-slate-500 italic font-medium mt-1">Illustrative score; not a verdict</p>
+          <div id="cd-gauge" class="mt-1"></div>
+          <p class="text-xs text-slate-500 italic font-medium mt-1 text-center">Illustrative score; not a verdict</p>
           <p id="cd-summary" class="text-xs text-slate-600 mt-3 leading-relaxed"></p>
         </div>
 
@@ -114,15 +110,20 @@
         <textarea id="case-decision-note" rows="3"
           placeholder="Document verification context, related evidence, and rationale (required before submitting)..."
           class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        <div class="mt-2 flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] text-slate-500">Start with:</span>
+          {% for hint in note_hints %}<button type="button" onclick="useNoteHint(this)" class="px-2 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded-full text-slate-600 hover:border-blue-400 hover:text-blue-700">{{ hint }}</button>
+          {% endfor %}
+        </div>
         <p id="case-decision-error" class="hidden mt-1.5 text-xs font-semibold text-red-600"></p>
 
         {% if perms.can_close_case %}
         <div class="mt-2.5 flex items-center gap-2 text-xs">
           <label for="case-close-classif" class="font-semibold text-slate-600">Formal Classification:</label>
           <select id="case-close-classif" class="px-2.5 py-1 border border-slate-300 rounded-lg bg-white text-xs">
-            <option value="suspected_risk">Suspected Insider Risk / Nghi ngờ mối đe dọa nội bộ</option>
-            <option value="confirmed_exposure">Confirmed Data Exposure / Sự kiện rò rỉ đã xác nhận</option>
-            <option value="false_positive">Benign / Cảnh báo sai (False Positive)</option>
+            <option value="suspected_risk">Suspected Insider Risk</option>
+            <option value="confirmed_exposure">Confirmed Data Exposure</option>
+            <option value="false_positive">Benign</option>
           </select>
         </div>
         {% endif %}
@@ -219,14 +220,14 @@
         class="w-full text-left p-3.5 rounded-xl border transition ${c.event_id === activeCaseId ? 'border-[#2563EB] bg-blue-50/60 shadow-sm' : 'border-slate-200 hover:bg-slate-50'}">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-xs font-bold text-slate-900">${DataWatch.escapeHtml(c.event_id)} &bull; ${DataWatch.escapeHtml(c.user_id)}</span>
-          ${DataWatch.riskBadgeHtml(c.risk_tier_4)}
+          ${DataWatch.riskBadgeHtml(c.risk)}
         </div>
         <div class="flex items-center justify-between mt-2 text-xs">
           <div class="flex items-center gap-1.5">
             ${DataWatch.caseStatusBadgeHtml(c.case_status)}
             ${DataWatch.logTypeBadgeHtml(c.primary_log_type)}
           </div>
-          <span class="font-mono font-bold text-slate-700">${c.score}/100</span>
+          ${DataWatch.scoreBarHtml(c.score, c.risk)}
         </div>
         <p class="text-[11px] text-slate-500 mt-1.5">${DataWatch.escapeHtml(c.department)} &bull; ${DataWatch.escapeHtml(DataWatch.term(c.assigned_to))}</p>
       </button>
@@ -241,6 +242,15 @@
     await loadCases(false);
   }
 
+  // Redraw only on change, so background syncs do not replay the animation.
+  let gaugeKey = '';
+  function setGauge(score, risk) {
+    const html = DataWatch.gaugeHtml(score, risk);
+    if (html === gaugeKey) return;
+    gaugeKey = html;
+    document.getElementById('cd-gauge').innerHTML = html;
+  }
+
   async function loadCaseDetail(eventId) {
     const res = await DataWatch.apiFetch(`/api/cases/${encodeURIComponent(eventId)}`);
     if (!res.ok) return;
@@ -248,10 +258,10 @@
     const c = res.data.case;
     document.getElementById('cd-event-id').textContent = c.event_id;
     document.getElementById('cd-case-status').innerHTML = DataWatch.caseStatusBadgeHtml(c.case_status);
-    document.getElementById('cd-risk-badge').innerHTML = DataWatch.riskBadgeHtml(c.risk_tier_4);
+    document.getElementById('cd-risk-badge').innerHTML = DataWatch.riskBadgeHtml(c.risk);
     document.getElementById('cd-classif-badge').innerHTML = DataWatch.classificationBadgeHtml(c.classification);
     document.getElementById('cd-meta').textContent = `User ${c.user_id} • ${c.department} (${c.job_role}) • Run ${c.run_id}`;
-    document.getElementById('cd-score').textContent = c.score;
+    setGauge(c.score, c.risk);
     document.getElementById('cd-summary').textContent = c.context_summary;
     document.getElementById('cd-assignee').textContent = DataWatch.term(c.assigned_to);
     document.getElementById('cd-model').textContent = c.model_version;
@@ -282,7 +292,7 @@
               <span class="font-mono text-[11px] text-slate-500">${DataWatch.escapeHtml(r.device_code)} (${DataWatch.escapeHtml(r.source_ip)})</span>
               ${r.is_outside_geofence ? '<span class="px-1.5 py-0.5 text-[10px] font-bold bg-red-100 text-red-700 rounded">OUTSIDE GEOFENCE</span>' : ''}
             </div>
-            ${DataWatch.riskBadgeHtml(r.severity)}
+            ${DataWatch.riskBadgeHtml(r.severity, false)}
           </div>
           <p class="text-slate-800 font-medium mt-1">${DataWatch.escapeHtml(r.summary)}</p>
           <p class="font-mono text-[11px] text-slate-500 mt-0.5">Resource: ${DataWatch.escapeHtml(r.resource_target)}</p>
@@ -291,7 +301,7 @@
       : '<p class="text-xs text-slate-400">No related indicators in this scenario.</p>';
 
     const history = res.data.history || [];
-    document.getElementById('cd-history-count').textContent = `${history.length} entries`;
+    document.getElementById('cd-history-count').textContent = `${history.length} ${DataWatch.phrase('entries')}`;
     document.getElementById('cd-history-list').innerHTML = history.length
       ? history.map((h) => `
         <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
@@ -310,7 +320,26 @@
       : '<p class="text-xs text-slate-400 py-4 text-center">No verification decisions recorded for this case yet.</p>';
   }
 
-  async function submitCaseDecision(action) {
+  function useNoteHint(btn) {
+    const noteEl = document.getElementById('case-decision-note');
+    noteEl.value = `${noteEl.value.trim()} ${btn.textContent.trim()} `.trimStart();
+    noteEl.focus();
+  }
+
+  function submitCaseDecision(action) {
+    const noteEl = document.getElementById('case-decision-note');
+    if (action !== 'close_case' || !noteEl.value.trim()) {
+      sendCaseDecision(action);
+      return;
+    }
+    DataWatch.openConfirmModal({
+      title: `${DataWatch.phrase('Close this case?')} ${activeCaseId}`,
+      message: DataWatch.phrase('The case is marked Closed on Web and Mobile, and the decision is recorded permanently in the Audit Trail.'),
+      onConfirm: () => sendCaseDecision(action),
+    });
+  }
+
+  async function sendCaseDecision(action) {
     if (!activeCaseId) return;
     const noteEl = document.getElementById('case-decision-note');
     const errEl = document.getElementById('case-decision-error');
@@ -347,6 +376,5 @@
   window.onDataWatchStateChanged = () => loadCases(false);
   window.onLanguageChanged = () => loadCases(false);
   loadCases(false);
-  setInterval(() => loadCases(false), 12000);
 </script>
 {% endblock %}

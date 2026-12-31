@@ -12,11 +12,13 @@ class FakeServer {
   final String role;
 
   int threshold = 70, window = 5;
-  String status = 'Pending';
+  String status = 'Pending', scenario = 'scenario_b1';
+  int run = 1;
   bool expired = false, offline = false, crashed = false;
   int inFlight = 0, maxInFlight = 0;
   final decisions = <Map<String, dynamic>>[];
   final policies = <Map<String, dynamic>>[];
+  final replays = <Map<String, dynamic>>[];
 
   bool get _reviewer => role == 'analyst' || role == 'manager';
 
@@ -25,6 +27,7 @@ class FakeServer {
     'can_decide_review_monitor': _reviewer,
     'can_close_case': role == 'manager',
     'can_drag_threshold': role != 'viewer',
+    'can_run_replay': role != 'viewer',
     'can_view_log_metadata': role != 'viewer',
     'can_view_audit': role != 'viewer',
     'is_anonymized_overview': role == 'viewer',
@@ -115,8 +118,9 @@ class FakeServer {
       int n(String risk) => events.where((e) => e['risk'] == risk).length;
       return _json({
         'state': {
-          'current_run_id': 'RUN-2026-001',
+          'current_run_id': 'RUN-2026-00$run',
           'model_version': 'demo-rule-v1.0',
+          'active_scenario': scenario,
           'scenario_label': 'Scenario B1',
           'threshold': threshold,
           'window_days': window,
@@ -128,6 +132,10 @@ class FakeServer {
           'medium_count': n('Medium'),
           'low_count': n('Low'),
         },
+        'trend': [
+          {'label': 'Mon', 'deviations': 3},
+          {'label': 'Tue', 'deviations': 8},
+        ],
         'events': events,
         'permissions': permissions,
       });
@@ -176,6 +184,67 @@ class FakeServer {
       decisions.add(body);
       status = body['action'] == 'open_review' ? 'In Review' : 'Monitoring';
       return _json({'ok': true});
+    }
+    if (path == '/api/replay/start') {
+      replays.add(body);
+      scenario = body['scenario'] as String;
+      run++;
+      return _json({'ok': true});
+    }
+    if (path.startsWith('/api/timeline/')) {
+      final masked = role == 'viewer';
+      return _json({
+        'user_id': path.split('/').last,
+        'department': masked ? 'Masked Unit' : 'Finance',
+        'job_role': masked ? 'Masked Role' : 'Analyst',
+        'context_summary': 'Left the Finance Wing.',
+        'timeline_restricted': masked,
+        'comparison': [
+          {
+            'channel': 'File',
+            'baseline': 26,
+            'current': r.url.queryParameters['window'] == '7' ? 160 : 118,
+            'delta_pct': 354,
+          },
+        ],
+        'timeline_events': [
+          if (!masked)
+            for (final (type, summary) in [
+              ('Logon', 'Off-hours logon'),
+              ('File', 'Bulk copy'),
+            ])
+              {
+                'display_time': '02:15 AM',
+                'log_type': type,
+                'activity_subtype': type,
+                'severity': 'High',
+                'device_code': 'WS-015',
+                'resource_target': 'share',
+                'action_summary': summary,
+              },
+        ],
+      });
+    }
+    if (path == '/api/audit') {
+      if (role == 'viewer') return _json({'error': 'Restricted'}, 403);
+      return _json({
+        'scoped_own_only': role == 'analyst',
+        'summary': {'total_records': 2, 'web_count': 1, 'mobile_count': 1},
+        'entries': [
+          for (final platform in ['Web', 'Mobile'])
+            {
+              'timestamp': 't',
+              'event_id': 'EV-210',
+              'user_id': 'U-015',
+              'reviewer': 'analyst',
+              'action': 'Open Review',
+              'reason_note': 'Note from $platform',
+              'platform': platform,
+              'run_id': 'RUN-2026-001',
+              'model_version': 'demo-rule-v1.0',
+            },
+        ],
+      });
     }
     if (path == '/api/threshold') {
       policies.add(body);

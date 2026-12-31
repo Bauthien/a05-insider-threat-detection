@@ -2,7 +2,7 @@
 {% block content %}
 <!-- Top Sub-Tab Switcher between Statistical Reports & Immutable Audit Trail -->
 <div class="mb-4">
-  <div class="inline-flex rounded-xl bg-white border border-[#E2E8F0] p-1 shadow-sm">
+  <div class="inline-flex flex-wrap rounded-xl bg-white border border-[#E2E8F0] p-1 shadow-sm">
     <a href="/reports" class="px-4 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-50">1. Statistical Security Reports</a>
     <a href="/audit" class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] text-white">2. Immutable Audit Trail (Web &amp; Mobile)</a>
   </div>
@@ -159,13 +159,13 @@
     document.getElementById('aud-total').textContent = s.total_records;
     document.getElementById('aud-web').textContent = s.web_count;
     document.getElementById('aud-mobile').textContent = s.mobile_count;
-    document.getElementById('aud-avg-min').textContent = `${s.avg_handling_minutes} min`;
+    document.getElementById('aud-avg-min').textContent = `${s.avg_handling_minutes} ${DataWatch.phrase('min')}`;
     document.getElementById('aud-runs').textContent = s.unique_runs;
 
     const tbody = document.getElementById('audit-tbody');
     const entries = res.data.entries || [];
     if (!entries.length) {
-      tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-xs text-slate-400">No audit records match the selected filters.</td></tr>';
+      tbody.innerHTML = DataWatch.emptyRowHtml(8);
       return;
     }
 
@@ -188,7 +188,7 @@
       </tr>
     `).join('');
 
-    if (showNotice) DataWatch.showToast('Audit Trail refreshed.', 'info');
+    if (showNotice) DataWatch.showToast(DataWatch.phrase('Audit Trail refreshed.'), 'info');
   }
 
   function exportAudit(fmt) {
@@ -199,6 +199,7 @@
   }
 
   window.onDataWatchStateChanged = () => loadAudit(false);
+  window.onLanguageChanged = () => loadAudit(false);
   loadAudit(false);
 </script>
 {% endblock %}

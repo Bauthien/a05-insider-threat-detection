@@ -1,10 +1,10 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sign in — INSIGHT SECURITY (DataWatch A05)</title>
+  <title>Sign in — DataWatch A05</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="{% static 'dashboard/app.css' %}" />
 </head>
@@ -20,8 +20,8 @@
             </svg>
           </div>
           <div>
-            <h1 class="text-lg font-bold tracking-wide">INSIGHT SECURITY</h1>
-            <p class="text-xs text-slate-300">DataWatch &bull; Insider Risk DSS</p>
+            <h1 class="text-lg font-bold tracking-wide">DataWatch</h1>
+            <p class="text-xs text-slate-300">Insider Risk DSS &bull; A05</p>
           </div>
         </div>
 
@@ -92,7 +92,7 @@
 
       {% if locked_notice %}
       <div class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
-        Tài khoản đã bị Quản trị viên khóa quyền truy cập / Portal account locked by Administrator.
+        Portal account locked by Administrator.
       </div>
       {% endif %}
 
@@ -144,13 +144,14 @@
   </div>
 
   <script>
-    let lgLang = localStorage.getItem('dw_lang') || 'vi';
+    let lgLang = localStorage.getItem('dw_lang') || 'en';
 
     function renderLoginLang() {
       const vi = lgLang === 'vi';
+      document.documentElement.lang = lgLang;
       document.getElementById('lg-flag-vn').classList.toggle('active', vi);
       document.getElementById('lg-flag-us').classList.toggle('active', !vi);
-      document.getElementById('lg-heading').textContent = vi ? 'Đăng nhập INSIGHT SECURITY' : 'Sign in to INSIGHT SECURITY';
+      document.getElementById('lg-heading').textContent = vi ? 'Đăng nhập DataWatch' : 'Sign in to DataWatch';
       document.getElementById('lg-sub').textContent = vi
         ? 'Xác thực tài khoản để truy cập không gian làm việc theo đúng phân quyền RBAC.'
         : 'Authenticate with your portal credentials to initialize your role-scoped workspace.';
@@ -158,6 +159,15 @@
       document.getElementById('lg-lbl-pass').textContent = vi ? 'Mật khẩu' : 'Password';
       document.getElementById('signin-btn').textContent = vi ? 'Đăng nhập' : 'Sign in';
       document.getElementById('lg-quick-hint').textContent = vi ? 'Bấm để chuyển nhanh vai trò demo' : 'Click to auto-sign in for demo';
+      document.getElementById('lg-b1').textContent = vi
+        ? 'Xác thực phiên JWT ngắn hạn & phân quyền chặt chẽ 4 vai trò RBAC.'
+        : 'Short-lived JWT sessions with strict RBAC across four roles.';
+      document.getElementById('lg-b2').textContent = vi
+        ? 'Hỗ trợ con người xác minh ngữ cảnh; điểm rủi ro minh họa, không kết tội tự động.'
+        : 'People verify the context. Scores are illustrative, not a verdict.';
+      document.getElementById('lg-b3').textContent = vi
+        ? 'CSDL PostgreSQL + PostGIS dùng chung cho Web & Flutter Mobile.'
+        : 'One PostgreSQL + PostGIS database shared by Web and Flutter Mobile.';
       document.getElementById('lg-desc').textContent = vi
         ? 'Hệ hỗ trợ ra quyết định phát hiện hành vi bất thường và nguy cơ rò rỉ dữ liệu nội bộ, đồng bộ PostgreSQL/PostGIS & Audit Trail 2 chiều Web – Mobile.'
         : 'Decision Support System for reviewing behavioral anomaly signals across Logon, File, Device, and Email logs with RBAC and immutable Web–Mobile Audit Trail.';

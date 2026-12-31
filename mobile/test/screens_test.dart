@@ -50,18 +50,19 @@ void main() {
     await start(tester, FakeServer('analyst'));
     expect(
       tester.widget<Text>(find.byKey(const Key('signal-count'))).data,
-      '2',
+      '1',
     );
     expect(find.text('High / Review'), findsOneWidget);
     expect(find.text('Medium / Check'), findsOneWidget);
     expect(find.text('Illustrative score; not a verdict'), findsOneWidget);
 
-    await tester.tap(find.text('Filter'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Medium').last);
+    await tester.tap(find.byKey(const Key('risk-Medium')));
     await tester.pumpAndSettle();
     expect(find.text('U-015'), findsNothing);
     expect(find.text('U-034'), findsOneWidget);
+    await tester.tap(find.text('Show all'));
+    await tester.pumpAndSettle();
+    expect(find.text('U-015'), findsOneWidget);
     await close(tester);
   });
 
@@ -73,7 +74,10 @@ void main() {
     await openCase(tester, 'U-015');
     expect(find.text('Elevated'), findsOneWidget);
     expect(find.text('Unverified'), findsOneWidget);
-    expect(find.text('Illustrative score; not a verdict'), findsOneWidget);
+    expect(
+      find.textContaining('Illustrative score; not a verdict'),
+      findsOneWidget,
+    );
     expect(find.text('Close case'), findsNothing);
 
     await tester.tap(find.text('Open review'));
@@ -190,6 +194,210 @@ void main() {
     }
     await openCase(tester, 'U-015');
     expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('trend chart shows the touched point', (tester) async {
+    await start(tester, FakeServer('analyst'));
+    expect(find.text('Tue: 8 unusual signals'), findsOneWidget);
+    final chart = tester.getRect(find.byKey(const Key('trend-chart')));
+    await tester.tapAt(chart.centerLeft + const Offset(20, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Mon: 3 unusual signals'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('bell lists waiting cases and opens one', (tester) async {
+    await start(tester, FakeServer('analyst'));
+    await tester.tap(find.byTooltip('1 waiting for a decision'));
+    await tester.pumpAndSettle();
+    expect(find.text('Waiting for a decision'), findsOneWidget);
+    await tester.tap(find.text('U-015').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Decision note'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('case search filters by user and can be cleared', (tester) async {
+    await start(tester, FakeServer('analyst'));
+    await tester.tap(find.text('Cases'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('case-search')), 'nobody');
+    await tester.pumpAndSettle();
+    expect(find.text('0 cases'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 case'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a note starter alone is not a reason', (tester) async {
+    final server = FakeServer('analyst');
+    await start(tester, server);
+    await openCase(tester, 'U-015');
+    await tester.tap(find.text('Verified with'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a reason before saving.'), findsOneWidget);
+    expect(server.decisions, isEmpty);
+    await close(tester);
+  });
+
+  testWidgets('closing a case asks first', (tester) async {
+    final server = FakeServer('manager');
+    await start(tester, server);
+    await openCase(tester, 'U-015');
+    await tester.enterText(find.byKey(const Key('decision-note')), 'Checked');
+    await tester.tap(find.text('Close case'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(server.decisions, isEmpty);
+    await tester.tap(find.text('Close case'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm')));
+    await tester.pumpAndSettle();
+    expect(server.decisions.single['action'], 'close_case');
+    await close(tester);
+  });
+
+  testWidgets('behavior compares periods and filters activity', (tester) async {
+    await start(tester, FakeServer('analyst'));
+    await openCase(tester, 'U-015');
+    await tester.tap(find.text('Compare with normal behavior'));
+    await tester.pumpAndSettle();
+    expect(find.text('118'), findsOneWidget);
+    expect(find.text('+354%'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'File'));
+    await tester.pumpAndSettle();
+    expect(find.text('Off-hours logon'), findsNothing);
+    expect(find.text('Bulk copy'), findsOneWidget);
+    await tester.tap(find.text('7 days'));
+    await tester.pumpAndSettle();
+    expect(find.text('160'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('viewer sees behavior totals only, and no audit trail', (
+    tester,
+  ) async {
+    await start(tester, FakeServer('viewer'));
+    await openCase(tester, 'USR-A01');
+    await tester.tap(find.text('Compare with normal behavior'));
+    await tester.pumpAndSettle();
+    expect(find.text('Baseline vs current'), findsOneWidget);
+    expect(find.textContaining('Finance'), findsNothing);
+    expect(find.textContaining('totals only'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open audit trail'), findsNothing);
+    await tester.tap(find.text('Replay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Run replay'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('audit trail filters by platform', (tester) async {
+    await start(tester, FakeServer('analyst'));
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open audit trail'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your actions'), findsOneWidget);
+    await tester.tap(find.text('Mobile (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Note from Mobile'), findsOneWidget);
+    expect(find.text('Note from Web'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('replay starts a run; switching scenario asks first', (
+    tester,
+  ) async {
+    final server = FakeServer('analyst');
+    await start(tester, server);
+    await tester.tap(find.text('Replay'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Run replay'));
+    await tester.pumpAndSettle();
+    expect(server.replays.single, {
+      'scenario': 'scenario_b1',
+      'window_days': 5,
+      'platform': 'Mobile',
+    });
+    expect(find.text('New run: RUN-2026-002.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('scenario_a')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Run replay'));
+    await tester.pumpAndSettle();
+    expect(server.replays, hasLength(1));
+    await tester.tap(find.byKey(const Key('confirm')));
+    await tester.pumpAndSettle();
+    expect(server.replays.last['scenario'], 'scenario_a');
+    await close(tester);
+  });
+
+  testWidgets('a policy change made on the Web is announced', (tester) async {
+    final server = FakeServer('analyst');
+    await start(tester, server);
+    server.threshold = 80;
+    await tester.pump(AppState.pollInterval);
+    await tester.pumpAndSettle();
+    expect(find.text('Alert threshold is now 80.'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('new screens fit a small phone with large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await start(tester, FakeServer('manager'), size: const Size(320, 3600));
+    await openCase(tester, 'U-015');
+    await tester.tap(find.text('Compare with normal behavior'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open audit trail'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('a demo account signs in with one tap', (tester) async {
+    await start(tester, FakeServer('viewer'), signIn: false);
+    await tester.tap(find.text('Viewer'));
+    await tester.pumpAndSettle();
+    // The fake only accepts "ok", so reaching the server is the proof.
+    expect(find.text('Invalid username or password.'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('returning from behavior does not reopen the keyboard', (
+    tester,
+  ) async {
+    await start(tester, FakeServer('analyst'));
+    await openCase(tester, 'U-015');
+    await tester.enterText(find.byKey(const Key('decision-note')), 'Checked');
+    await tester.tap(find.text('Open review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compare with normal behavior'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final note = tester.widget<TextField>(
+      find.byKey(const Key('decision-note')),
+    );
+    expect(note.focusNode!.hasFocus, isFalse);
     await close(tester);
   });
 }

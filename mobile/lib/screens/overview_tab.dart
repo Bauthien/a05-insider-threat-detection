@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../charts.dart';
+import '../models.dart';
 import '../widgets.dart';
 import 'case_review_screen.dart';
 
@@ -14,6 +16,9 @@ class OverviewTab extends StatefulWidget {
 
 class _OverviewTabState extends State<OverviewTab> {
   String _risk = 'All';
+
+  void _toggle(String risk) =>
+      setState(() => _risk = _risk == risk ? 'All' : risk);
 
   @override
   Widget build(BuildContext context) {
@@ -31,33 +36,37 @@ class _OverviewTabState extends State<OverviewTab> {
         padding: const EdgeInsets.all(16),
         children: [
           RunStrip(o.state),
+          _summary(o),
           Section(
-            title: 'Signals to review',
-            child: Row(
+            title: _risk == 'All' ? 'Review list' : 'Review list: $_risk',
+            trailing: _risk == 'All'
+                ? null
+                : TextButton(
+                    onPressed: () => _toggle(_risk),
+                    child: const Text('Show all'),
+                  ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${o.alerts}',
-                  key: const Key('signal-count'),
-                  style: const TextStyle(
-                    fontSize: 44,
-                    height: 1,
-                    fontWeight: FontWeight.w700,
+                const Text(kDisclaimer, style: TextStyle(color: kMuted)),
+                if (events.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Text('No events match this filter.'),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      StatusBadge('${o.high} High', level: 'High'),
-                      StatusBadge('${o.medium} Medium', level: 'Medium'),
-                      StatusBadge('${o.openCases} open cases'),
-                    ],
+                for (final (i, e) in events.indexed) ...[
+                  if (i > 0) const Divider(height: 1, color: kLine),
+                  EventTile(
+                    event: e,
+                    onTap: () => openCase(context, state, e.id),
                   ),
-                ),
+                ],
               ],
             ),
+          ),
+          Section(
+            title: 'Activity deviation over time',
+            child: TrendChart(points: o.trend),
           ),
           Section(
             title: 'Activity timeline',
@@ -84,54 +93,100 @@ class _OverviewTabState extends State<OverviewTab> {
               ],
             ),
           ),
-          Section(
-            title: 'Review list',
-            trailing: PopupMenuButton<String>(
-              tooltip: 'Filter by risk level',
-              initialValue: _risk,
-              onSelected: (v) => setState(() => _risk = v),
-              itemBuilder: (_) => [
-                for (final r in const ['All', 'High', 'Medium', 'Low'])
-                  PopupMenuItem(value: r, child: Text(r)),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.filter_list, size: 20, color: kPrimary),
-                    const SizedBox(width: 6),
-                    Text(
-                      _risk == 'All' ? 'Filter' : 'Filter: $_risk',
-                      style: const TextStyle(
-                        color: kPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summary(Overview o) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: kInk,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Signals to review',
+          style: TextStyle(color: Colors.white, fontSize: 16),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: 12,
+          children: [
+            Text(
+              '${o.high}',
+              key: const Key('signal-count'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 48,
+                height: 1.1,
+                fontWeight: FontWeight.w700,
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'scored ${o.state.threshold} or higher\n'
+                '${o.openCases} open ${o.openCases == 1 ? 'case' : 'cases'}',
+                style: const TextStyle(color: Color(0xFFCBD5E1)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            for (final (i, (risk, count)) in [
+              ('High', o.high),
+              ('Medium', o.medium),
+              ('Low', o.low),
+            ].indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(child: _riskTile(risk, count)),
+            ],
+          ],
+        ),
+      ],
+    ),
+  );
+
+  /// Tapping a level filters the list below; tapping it again clears it.
+  Widget _riskTile(String risk, int count) {
+    final selected = _risk == risk;
+    final fg = selected ? riskColor(risk) : Colors.white;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? Colors.white : Colors.white.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          key: Key('risk-$risk'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => _toggle(risk),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(kDisclaimer, style: TextStyle(color: kMuted)),
-                if (events.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Text('No events match this filter.'),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                   ),
-                for (final (i, e) in events.indexed) ...[
-                  if (i > 0) const Divider(height: 1, color: kLine),
-                  EventTile(
-                    event: e,
-                    onTap: () => openCase(context, state, e.id),
-                  ),
-                ],
+                ),
+                FittedBox(
+                  child: Text(risk, style: TextStyle(color: fg)),
+                ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
