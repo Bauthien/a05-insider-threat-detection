@@ -126,4 +126,16 @@ urlpatterns = [
     path('api/mobile/overview/', api_views.api_mobile_overview),
     path('api/spatial/geofence', api_views.api_spatial_geofence, name='api_spatial_geofence'),
     path('api/spatial/geofence/', api_views.api_spatial_geofence),
+
+    # Team API Contract Aliases (backward-compatible with initial assignment sheet)
+    path('api/dashboard/summary', api_views.api_overview, name='api_dashboard_summary'),
+    path('api/dashboard/summary/', api_views.api_overview),
+    path('api/events', api_views.api_cases_list, name='api_events_alias'),
+    path('api/events/', api_views.api_cases_list),
+    path('api/events/<str:event_id>/timeline', api_views.api_event_timeline_alias, name='api_event_timeline_alias'),
+    path('api/events/<str:event_id>/timeline/', api_views.api_event_timeline_alias),
+    path('api/events/<str:event_id>/decision', api_views.api_case_decision, name='api_event_decision_alias'),
+    path('api/events/<str:event_id>/decision/', api_views.api_case_decision),
+    path('api/demo/replay', api_views.api_demo_replay_alias, name='api_demo_replay_alias'),
+    path('api/demo/replay/', api_views.api_demo_replay_alias),
 ]

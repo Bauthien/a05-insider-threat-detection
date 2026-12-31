@@ -1,0 +1,24 @@
+# Python & Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+.venv/
+env/
+datawatch_project/venv/
+
+# Local SQLite fallback & environment secrets
+*.sqlite3-journal
+.env
+.env.local
+
+# Nested accidental clone directory
+a05-insider-threat-detection/
+
+# IDE & OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+

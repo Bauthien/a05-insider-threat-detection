@@ -1865,3 +1865,34 @@ def api_spatial_geofence(request):
             'features': zone_features + anomaly_features,
         },
     })
+
+
+@require_GET
+@api_auth_required
+def api_event_timeline_alias(request, event_id):
+    """Compatibility alias for GET /api/events/<id>/timeline from team API contract."""
+    ensure_seed_data()
+    ev = RiskEvent.objects.select_related('monitored_user').filter(
+        Q(event_id__iexact=event_id) | Q(monitored_user__user_code__iexact=event_id)
+    ).first()
+    target_user = ev.monitored_user.user_code if ev else event_id
+    return api_timeline(request, target_user)
+
+
+@csrf_exempt
+@require_POST
+@api_auth_required
+def api_demo_replay_alias(request):
+    """Compatibility alias for POST /api/demo/replay ({scenario, reset}) from team API contract."""
+    data = _json_body(request)
+    if data.get('reset'):
+        return api_replay_reset(request)
+    scen_map = {
+        'A_normal': SystemState.SCENARIO_A,
+        'B_cert_anomaly': SystemState.SCENARIO_B1,
+    }
+    if data.get('scenario') in scen_map:
+        data['scenario'] = scen_map[data['scenario']]
+        request._body = json.dumps(data).encode('utf-8')
+    return api_replay_start(request)
+
