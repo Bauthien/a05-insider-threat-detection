@@ -1,12 +1,79 @@
 /* DataWatch Shared Frontend Engine */
 window.DataWatch = (() => {
   let currentLang = localStorage.getItem('dw_lang') || 'en';
+  let currentTheme = localStorage.getItem('dw_theme') === 'dark' ? 'dark' : 'light';
   let modalCallback = null;
   let modalRequireNote = false;
   let threshold = 70;
   let activeScenario = null;
   let modalCancel = null;
   const RISK_ACTIONS = { High: 'Review', Medium: 'Check', Low: 'Monitor' };
+
+  function getTheme() {
+    return currentTheme;
+  }
+
+  function applyTheme() {
+    const isDark = currentTheme === 'dark';
+    document.documentElement.classList.toggle('dw-dark', isDark);
+    document.querySelectorAll('.dw-theme-light').forEach((el) => {
+      el.classList.toggle('active', !isDark);
+    });
+    document.querySelectorAll('.dw-theme-dark').forEach((el) => {
+      el.classList.toggle('active', isDark);
+    });
+  }
+
+  let themeSwitchTimer = null;
+  let langSwitchTimer = null;
+  const prefersReducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function setTheme(theme, ev = null) {
+    const next = theme === 'dark' ? 'dark' : 'light';
+    if (next === currentTheme) return;
+    currentTheme = next;
+    localStorage.setItem('dw_theme', currentTheme);
+
+    if (document.startViewTransition && !prefersReducedMotion()) {
+      const btn = (ev && ev.currentTarget) || document.querySelector('.dw-theme-toggle');
+      const rect = btn ? btn.getBoundingClientRect() : null;
+      const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 160;
+      const y = rect ? rect.top + rect.height / 2 : 32;
+      const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
+      document.documentElement.classList.add('dw-vt-theme');
+      const vt = document.startViewTransition(() => {
+        applyTheme();
+      });
+      vt.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+          {
+            duration: 460,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        );
+      }).catch(() => {});
+      vt.finished.finally(() => {
+        document.documentElement.classList.remove('dw-vt-theme');
+      });
+      return;
+    }
+
+    document.documentElement.classList.add('dw-theme-switching');
+    applyTheme();
+    clearTimeout(themeSwitchTimer);
+    themeSwitchTimer = setTimeout(() => {
+      document.documentElement.classList.remove('dw-theme-switching');
+    }, 360);
+  }
+
+  function toggleTheme(ev = null) {
+    setTheme(currentTheme === 'dark' ? 'light' : 'dark', ev);
+  }
 
   function getLang() {
     return currentLang;
@@ -55,8 +122,74 @@ window.DataWatch = (() => {
   const originalAttrs = new WeakMap();
 
   function phrase(text) {
-    const vi = currentLang === 'vi' && window.DW_PHRASES_VI && window.DW_PHRASES_VI[text];
-    return vi || text;
+    if (text === null || text === undefined) return '';
+    const s = String(text);
+    if (currentLang !== 'vi') return s;
+    const dict = window.DW_PHRASES_VI || {};
+    if (dict[s]) return dict[s];
+
+    // Routine log summaries: "Summary text (Department)"
+    const parenMatch = s.match(/^(.+?)\s*\(([^()]+)\)$/);
+    if (parenMatch) {
+      const left = parenMatch[1].trim();
+      const right = parenMatch[2].trim();
+      if (right === 'Anonymized') return `${dict[left] || left} (Ẩn danh)`;
+      if (dict[left] || dict[right]) {
+        return `${dict[left] || left} (${dict[right] || right})`;
+      }
+    }
+
+    // Account selector options: "U-015 — Finance"
+    const dashMatch = s.match(/^([A-Z]+-\w+)\s*—\s*(.+)$/);
+    if (dashMatch && dict[dashMatch[2].trim()]) {
+      return `${dashMatch[1]} — ${dict[dashMatch[2].trim()]}`;
+    }
+
+    // Dynamic backend toast & audit strings
+    let m;
+    if ((m = s.match(/^Live Replay completed under (.+?)\.?$/))) {
+      return `Đã chạy phân tích xong dưới phiên ${m[1]}.`;
+    }
+    if ((m = s.match(/^Demo sandbox reset cleanly \((.+?)\)\.?$/))) {
+      return `Đã đặt lại dữ liệu demo thành công (${m[1]}).`;
+    }
+    if ((m = s.match(/^Case (EV-\d+) updated to (.+?) and recorded in immutable Audit Trail \((.+?)\)\.?$/))) {
+      return `Hồ sơ ${m[1]} đã chuyển sang "${term(m[2])}" và ghi bất biến vào Nhật ký kiểm toán (${m[3]}).`;
+    }
+    if ((m = s.match(/^Assigned (EV-\d+) to (@.+?)\.?$/))) {
+      return `Đã phân công ${m[1]} cho ${m[2]}.`;
+    }
+    if ((m = s.match(/^Activated (.+?) \((.+?)\) under (.+?)\.?$/))) {
+      return `Đã kích hoạt mô hình ${m[1]} (${m[2]}) dưới phiên ${m[3]}.`;
+    }
+    if ((m = s.match(/^Loaded (.+?) \(seed=(\d+), (.+?)\)\.?$/))) {
+      return `Đã nạp ${dict[m[1]] || m[1]} (seed=${m[2]}, ${m[3]}).`;
+    }
+    if ((m = s.match(/^Updated portal account "(.+?)": (.+)\.?$/))) {
+      return `Đã cập nhật tài khoản "${m[1]}": ${m[2]}.`;
+    }
+    if ((m = s.match(/^Created portal user "(.+?)" with role (.+?)\.?$/))) {
+      return `Đã tạo tài khoản "${m[1]}" với vai trò ${term(m[2])}.`;
+    }
+    if ((m = s.match(/^What-if policy updated: Threshold (\d+) -> (\d+), Window (\d+)d -> (\d+)d \(no model retraining\)\.?$/))) {
+      return `Cập nhật chính sách What-if: Ngưỡng ${m[1]} → ${m[2]}, Cửa sổ ${m[3]} ngày → ${m[4]} ngày (không cần huấn luyện lại mô hình).`;
+    }
+    if ((m = s.match(/^Executed Live Replay \((.+?)\) with window=(\d+)d, threshold=(\d+), seed=(\d+)\.?$/))) {
+      return `Đã chạy phân tích kịch bản (${dict[m[1]] || m[1]}) với cửa sổ=${m[2]} ngày, ngưỡng=${m[3]}, seed=${m[4]}.`;
+    }
+    if ((m = s.match(/^Admin reset sandbox to (.+?) \(seed=(\d+), threshold=(\d+), window=(\d+)d\)\.?$/))) {
+      return `Quản trị viên đã đặt lại dữ liệu về ${dict[m[1]] || m[1]} (seed=${m[2]}, ngưỡng=${m[3]}, cửa sổ=${m[4]} ngày).`;
+    }
+    if ((m = s.match(/^Assigned alert (EV-\d+) to (@.+?) for context verification\.?$/))) {
+      return `Đã phân công cảnh báo ${m[1]} cho ${m[2]} để xác minh ngữ cảnh.`;
+    }
+    if ((m = s.match(/^Switched active scoring model from (.+?) to (.+?) \((.+?)\) across Web and Mobile\.?$/))) {
+      return `Đã chuyển mô hình chấm điểm từ ${m[1]} sang ${m[2]} (${m[3]}) đồng bộ trên Web và Mobile.`;
+    }
+    if ((m = s.match(/^Loaded (.+?) with deterministic seed=(\d+); Admin raw log separation=(True|False)\.?$/))) {
+      return `Đã nạp ${dict[m[1]] || m[1]} với seed=${m[2]}; Chặn Quản trị viên xem log thô=${m[3] === 'True' ? 'Bật' : 'Tắt'}.`;
+    }
+    return s;
   }
 
   function translateNode(node) {
@@ -101,6 +234,10 @@ window.DataWatch = (() => {
       const translated = t(k, el.textContent);
       if (translated) el.textContent = translated;
     });
+    const headingEl = document.querySelector('header h1[data-i18n]');
+    if (headingEl && headingEl.textContent) {
+      document.title = `${headingEl.textContent.trim()} — DataWatch`;
+    }
     translatePhrases(document.body);
     document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
       const k = el.getAttribute('data-i18n-placeholder');
@@ -112,12 +249,35 @@ window.DataWatch = (() => {
   }
 
   function setLang(lang) {
-    currentLang = lang === 'en' ? 'en' : 'vi';
+    const next = lang === 'en' ? 'en' : 'vi';
+    if (next === currentLang) return;
+    currentLang = next;
     localStorage.setItem('dw_lang', currentLang);
-    applyTranslations();
-    if (typeof window.onLanguageChanged === 'function') {
-      window.onLanguageChanged(currentLang);
+
+    const runUpdate = () => {
+      applyTranslations();
+      if (typeof window.onLanguageChanged === 'function') {
+        window.onLanguageChanged(currentLang);
+      }
+    };
+
+    if (document.startViewTransition && !prefersReducedMotion()) {
+      document.documentElement.classList.add('dw-vt-lang');
+      const vt = document.startViewTransition(runUpdate);
+      vt.finished.finally(() => {
+        document.documentElement.classList.remove('dw-vt-lang');
+        loadNotifications();
+      });
+      return;
     }
+
+    document.documentElement.classList.add('dw-lang-fallback');
+    runUpdate();
+    loadNotifications();
+    clearTimeout(langSwitchTimer);
+    langSwitchTimer = setTimeout(() => {
+      document.documentElement.classList.remove('dw-lang-fallback');
+    }, 260);
   }
 
   function toggleLang() {
@@ -510,7 +670,7 @@ window.DataWatch = (() => {
     }
     updateHeaderState(res.data.state);
     markSynced();
-    showToast(res.data.message || 'Live Replay completed.', 'success');
+    showToast(phrase(res.data.message || 'Live Replay completed.'), 'success');
     if (typeof window.onDataWatchStateChanged === 'function') {
       window.onDataWatchStateChanged(res.data.state);
     }
@@ -532,13 +692,14 @@ window.DataWatch = (() => {
     }
     updateHeaderState(res.data.state);
     markSynced();
-    showToast(res.data.message || 'Demo sandbox reset.', 'success');
+    showToast(phrase(res.data.message || 'Demo sandbox reset.'), 'success');
     if (typeof window.onDataWatchStateChanged === 'function') {
       window.onDataWatchStateChanged(res.data.state);
     }
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    applyTheme();
     applyTranslations();
     const scenEl = document.getElementById('hdr-scenario-select');
     if (scenEl) activeScenario = scenEl.value;
@@ -560,6 +721,9 @@ window.DataWatch = (() => {
   });
 
   return {
+    getTheme,
+    setTheme,
+    toggleTheme,
     getLang,
     setLang,
     toggleLang,

@@ -194,6 +194,8 @@ def _seed(model, lookup: dict, defaults: dict):
 
 def ensure_seed_data():
     for username, password, role, display_name, dept in DEMO_ACCOUNTS:
+        if UserProfile.objects.filter(role=role).exists():
+            continue
         user, created = User.objects.get_or_create(
             username=username,
             defaults={

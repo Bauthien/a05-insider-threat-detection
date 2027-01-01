@@ -1,46 +1,49 @@
 {% extends "dashboard/base.html" %}
 {% block content %}
-<!-- Top Sub-Navigation between Investigation Queue & Behavioral Baseline Timeline -->
-<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-  <div class="inline-flex flex-wrap rounded-xl bg-white border border-[#E2E8F0] p-1 shadow-sm">
-    <a href="/cases" class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] text-white">1. Incident Investigation Queue</a>
-    <a id="top-tl-switch" href="/timeline/" class="px-4 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-50">2. Baseline vs Current Timeline</a>
+<!-- MITIGA STYLE SUB-NAVIGATION BAR -->
+<div class="mb-5 border-b border-[#E6ECF5] flex flex-wrap items-center justify-between gap-3">
+  <div class="flex items-center gap-6">
+    <a href="/cases" class="dw-mitiga-subtab active">1. Incident Investigation Queue</a>
+    <a id="top-tl-switch" href="/timeline/" class="dw-mitiga-subtab">2. Baseline vs Current Timeline</a>
   </div>
-  <span class="text-xs text-slate-500">Distinguishes: Anomaly Alert &bull; Suspected Insider Risk &bull; Confirmed Data Exposure</span>
+  <div class="flex items-center gap-2 pb-2">
+    <span class="hidden xl:inline text-[11px] text-slate-400 mr-2">Distinguishes: Anomaly Alert &bull; Suspected Insider Risk &bull; Confirmed Data Exposure</span>
+    <a id="cd-timeline-btn" href="/timeline/U-015" class="px-3 py-1.5 text-xs font-semibold bg-white text-slate-700 border border-[#DCE5F2] rounded-lg hover:bg-slate-50">Risk timeline</a>
+    <a id="cd-logs-btn" href="/logs?user_id=U-015" class="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-[#2563EB] border border-blue-200 rounded-lg hover:bg-blue-100">Inspect logs</a>
+    <button type="button" onclick="loadCases(true)" class="px-3 py-1.5 text-xs font-semibold bg-[#2563EB] text-white rounded-lg hover:bg-blue-700 shadow-sm">Sync now</button>
+  </div>
 </div>
 
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-  <!-- Left Column: Case Queue -->
-  <section class="lg:col-span-5 bg-white rounded-xl border border-[#E2E8F0] p-5 shadow-sm flex flex-col">
+<!-- MITIGA 3-COLUMN FORENSIC INVESTIGATION WORKBENCH -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+  <!-- COLUMN 1 (3 cols): LINES OF EFFORT / CASE QUEUE -->
+  <section class="xl:col-span-3 dw-card p-4">
     <div class="flex items-center justify-between mb-3">
-      <div>
-        <h2 class="text-base font-bold text-slate-900">Case Queue</h2>
-        <p class="text-xs text-slate-500">Human-in-the-loop verification queue synced with Mobile</p>
-      </div>
-      <button type="button" onclick="loadCases(true)" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">
-        Sync now
-      </button>
+      <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Case Queue</h2>
+      <span id="case-queue-count" class="px-2 py-0.5 text-[11px] font-bold bg-blue-50 text-[#2563EB] rounded-full font-mono">0</span>
     </div>
 
-    <div class="grid grid-cols-2 gap-2 mb-3">
+    <div class="space-y-2 mb-3">
       <input id="case-search" type="text" oninput="loadCases()" placeholder="Search Event / User ID..."
-        class="col-span-2 px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
-      <select id="case-filter-status" onchange="loadCases()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
-        <option value="All">All statuses</option>
-        <option value="Pending">Pending</option>
-        <option value="In Review">In Review</option>
-        <option value="Monitoring">Monitoring</option>
-        <option value="Escalated">Escalated</option>
-        <option value="Closed">Closed</option>
-        <option value="Dismissed">Dismissed</option>
-      </select>
-      <select id="case-filter-risk" onchange="loadCases()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
-        <option value="All">All risk levels</option>
-        <option value="High" data-risk-range="High">High</option>
-        <option value="Medium" data-risk-range="Medium">Medium</option>
-        <option value="Low" data-risk-range="Low">Low</option>
-      </select>
-      <select id="case-filter-assignee" onchange="loadCases()" class="col-span-2 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+        class="w-full px-3 py-1.5 text-xs bg-[#F4F7FB] border border-[#DCE5F2] rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+        <select id="case-filter-status" onchange="loadCases()" class="w-full px-2 py-1.5 text-[11px] border border-[#DCE5F2] rounded-lg bg-white truncate">
+          <option value="All">All statuses</option>
+          <option value="Pending">Pending</option>
+          <option value="In Review">In Review</option>
+          <option value="Monitoring">Monitoring</option>
+          <option value="Escalated">Escalated</option>
+          <option value="Closed">Closed</option>
+          <option value="Dismissed">Dismissed</option>
+        </select>
+        <select id="case-filter-risk" onchange="loadCases()" class="w-full px-2 py-1.5 text-[11px] border border-[#DCE5F2] rounded-lg bg-white truncate">
+          <option value="All">All risk levels</option>
+          <option value="High" data-risk-range="High">High</option>
+          <option value="Medium" data-risk-range="Medium">Medium</option>
+          <option value="Low" data-risk-range="Low">Low</option>
+        </select>
+      </div>
+      <select id="case-filter-assignee" onchange="loadCases()" class="w-full px-2 py-1.5 text-[11px] border border-[#DCE5F2] rounded-lg bg-white">
         <option value="All">All assignees</option>
         <option value="Unassigned">Unassigned</option>
         {% for a in assignees %}
@@ -52,136 +55,155 @@
     <div id="case-queue-list" class="space-y-2 overflow-y-auto max-h-[680px] pr-1"></div>
   </section>
 
-  <!-- Right Column: Investigation Detail + Evidence + Decision Panel + History -->
-  <section class="lg:col-span-7 space-y-5">
-    <div class="bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-sm">
-      <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 id="cd-event-id" class="text-xl font-bold font-mono text-slate-900">EV-210</h2>
-            <span id="cd-case-status"></span>
-            <span id="cd-risk-badge"></span>
-            <span id="cd-classif-badge"></span>
+  <!-- COLUMN 2 (5 cols): MITIGA INCIDENT TIMELINE & EVIDENCE STREAM -->
+  <section class="xl:col-span-5 space-y-5">
+    <div class="dw-card p-5">
+      <!-- Timeline Header: Entries Counter + Multi-Color Categories Bar (MITIGA Signature) -->
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+        <div class="flex items-center gap-4">
+          <div>
+            <p class="text-[11px] font-semibold text-slate-400">Timeline Entries</p>
+            <p id="mitiga-entry-total" class="text-3xl font-extrabold text-slate-900 font-mono leading-tight">0</p>
           </div>
-          <p id="cd-meta" class="text-xs text-slate-500 mt-1.5">User U-015 &bull; Finance &bull; Run RUN-2026-001</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <a id="cd-timeline-btn" href="/timeline/U-015" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-200">Risk timeline</a>
-          <a id="cd-logs-btn" href="/logs?user_id=U-015" class="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-[#2563EB] border border-blue-200 rounded-lg hover:bg-blue-100">Inspect logs</a>
-        </div>
-      </div>
-
-      <!-- Score + Signals -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-          <p class="text-xs font-semibold uppercase text-slate-400">Anomaly Score</p>
-          <div id="cd-gauge" class="mt-1"></div>
-          <p class="text-xs text-slate-500 italic font-medium mt-1 text-center">Illustrative score; not a verdict</p>
-          <p id="cd-summary" class="text-xs text-slate-600 mt-3 leading-relaxed"></p>
-        </div>
-
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-          <p class="text-xs font-semibold uppercase text-slate-400 mb-3">Explainable Signals</p>
-          <div id="cd-signals" class="space-y-3"></div>
-          <div class="mt-4 pt-3 border-t border-slate-200 text-xs text-slate-500 flex justify-between">
-            <span>Assignee: <strong id="cd-assignee" class="text-slate-800">Unassigned</strong></span>
-            <span>Model: <strong id="cd-model" class="font-mono text-slate-800">demo-rule-v1.0</strong></span>
+          <div class="h-10 w-px bg-slate-200"></div>
+          <div class="flex-1 min-w-[180px]">
+            <p class="text-[11px] font-semibold text-slate-400 mb-1.5">Evidence &amp; Chronological Activity Stream</p>
+            <div id="mitiga-cat-bar" class="w-full h-1.5 rounded-full overflow-hidden flex bg-slate-100 mb-2"></div>
+            <div id="mitiga-cat-pills" class="flex flex-wrap gap-1.5"></div>
           </div>
         </div>
+        <button id="mitiga-star-toggle" type="button" onclick="toggleAnomOnly()"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-full border border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-[#2563EB] transition">
+          <span>★</span>
+          <span>Anomalous only</span>
+        </button>
       </div>
 
-      <!-- Evidence & Activity Timeline Panel (5 Subtypes + Resource + Device + Geofence) -->
-      <div class="mb-5">
-        <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2">Evidence &amp; Chronological Activity Stream</h3>
-        <div id="cd-related-events" class="space-y-2"></div>
-      </div>
-
-      <!-- Investigation Decision Panel -->
-      <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <h3 class="text-sm font-bold text-slate-900">Investigation Decision Panel</h3>
-          <span class="text-[11px] text-slate-500">Immutable Web / Mobile Audit Trail</span>
-        </div>
-
-        {% if perms.can_decide_review_monitor or perms.can_close_case %}
-        <label for="case-decision-note" class="block text-xs font-semibold text-slate-700 mb-1">
-          Decision note / Investigation findings <span class="text-red-600">* (Mandatory)</span>
-        </label>
-        <textarea id="case-decision-note" rows="3"
-          placeholder="Document verification context, related evidence, and rationale (required before submitting)..."
-          class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-        <div class="mt-2 flex flex-wrap items-center gap-1.5">
-          <span class="text-[11px] text-slate-500">Start with:</span>
-          {% for hint in note_hints %}<button type="button" onclick="useNoteHint(this)" class="px-2 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded-full text-slate-600 hover:border-blue-400 hover:text-blue-700">{{ hint }}</button>
-          {% endfor %}
-        </div>
-        <p id="case-decision-error" class="hidden mt-1.5 text-xs font-semibold text-red-600"></p>
-
-        {% if perms.can_close_case %}
-        <div class="mt-2.5 flex items-center gap-2 text-xs">
-          <label for="case-close-classif" class="font-semibold text-slate-600">Formal Classification:</label>
-          <select id="case-close-classif" class="px-2.5 py-1 border border-slate-300 rounded-lg bg-white text-xs">
-            <option value="suspected_risk">Suspected Insider Risk</option>
-            <option value="confirmed_exposure">Confirmed Data Exposure</option>
-            <option value="false_positive">Benign</option>
-          </select>
-        </div>
-        {% endif %}
-
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-          {% if perms.can_decide_review_monitor %}
-          <button type="button" onclick="submitCaseDecision('open_review')"
-            class="px-3.5 py-2 text-xs font-semibold bg-[#2563EB] text-white rounded-lg hover:bg-blue-700 shadow-sm">
-            Open review / Confirm suspicious
-          </button>
-          <button type="button" onclick="submitCaseDecision('keep_monitoring')"
-            class="px-3.5 py-2 text-xs font-semibold bg-amber-500 text-white rounded-lg hover:bg-amber-600 shadow-sm">
-            Keep monitoring
-          </button>
-          <button type="button" onclick="submitCaseDecision('mark_false_positive')"
-            class="px-3.5 py-2 text-xs font-semibold bg-slate-200 text-slate-800 rounded-lg hover:bg-slate-300">
-            Mark false positive
-          </button>
-          <button type="button" onclick="submitCaseDecision('escalate')"
-            class="px-3.5 py-2 text-xs font-semibold bg-purple-600 text-white rounded-lg hover:bg-purple-700 shadow-sm">
-            Escalate
-          </button>
-          {% endif %}
-
-          {% if perms.can_close_case %}
-          <button type="button" onclick="submitCaseDecision('close_case')"
-            class="px-3.5 py-2 text-xs font-semibold bg-[#16A34A] text-white rounded-lg hover:bg-emerald-700 shadow-sm">
-            Close investigation
-          </button>
-          {% else %}
-          <button type="button" disabled title="Only Security Manager can formally close an investigation"
-            class="px-3.5 py-2 text-xs font-semibold bg-slate-200 text-slate-400 rounded-lg cursor-not-allowed">
-            Close case (Manager only)
-          </button>
-          {% endif %}
-        </div>
-        {% else %}
-        <div class="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
-          {% if role == 'admin' %}
-          <strong>Separation of Duties Enforced:</strong> System Admin manages infrastructure and cannot alter Analyst/Manager case decisions.
-          {% else %}
-          <strong>Restricted by RBAC (Viewer):</strong> Read-only access to investigation queue.
-          {% endif %}
-        </div>
-        {% endif %}
-      </div>
+      <!-- Vertical MITIGA Timeline Entries with Circular Time Badges -->
+      <div id="cd-related-events" class="mt-5 space-y-3"></div>
     </div>
 
-    <!-- Per-Case Decision History -->
-    <div class="bg-white rounded-xl border border-[#E2E8F0] p-5 shadow-sm">
+    <!-- Synchronized Case Decision History -->
+    <div class="dw-card p-5">
       <div class="flex items-center justify-between mb-3">
         <div>
-          <h3 class="text-base font-bold text-slate-900">Case Decision History</h3>
-          <p class="text-xs text-slate-500">Synchronized across Web &amp; Flutter Mobile</p>
+          <h3 class="text-sm font-bold text-slate-900">Case Decision History</h3>
+          <p class="text-xs text-slate-400">Synchronized across Web &amp; Flutter Mobile</p>
         </div>
         <span id="cd-history-count" class="text-xs font-semibold text-slate-500">0 entries</span>
       </div>
       <div id="cd-history-list" class="space-y-2.5"></div>
+    </div>
+  </section>
+
+  <!-- COLUMN 3 (4 cols): MITIGA TIMELINE ENTRY & CASE DETAILS + DECISION PANEL -->
+  <section class="xl:col-span-4 dw-card p-5 xl:sticky xl:top-28">
+    <div class="flex items-start justify-between gap-2 pb-3.5 border-b border-slate-100">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Timeline Entry Details</p>
+        <div class="flex flex-wrap items-center gap-1.5 mt-1">
+          <h2 id="cd-event-id" class="text-lg font-extrabold font-mono text-slate-900">EV-210</h2>
+          <span id="cd-case-status"></span>
+          <span id="cd-risk-badge"></span>
+        </div>
+        <p id="cd-meta" class="text-[11px] text-slate-500 mt-1">User U-015 &bull; Finance &bull; Run RUN-2026-001</p>
+      </div>
+    </div>
+
+    <!-- Classification & Score Gauge -->
+    <div class="my-4 p-4 rounded-2xl bg-[#F8FAFC] border border-[#E6ECF5]">
+      <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+        <span class="text-[11px] font-bold uppercase text-slate-400 whitespace-nowrap">Anomaly Score</span>
+        <span id="cd-classif-badge"></span>
+      </div>
+      <div id="cd-gauge"></div>
+      <p class="text-[11px] text-slate-500 italic font-medium text-center mt-1">Illustrative score; not a verdict</p>
+      <p id="cd-summary" class="text-xs text-slate-700 mt-3 leading-relaxed"></p>
+    </div>
+
+    <!-- MITIGA Key-Value Metadata + Explainable Signals -->
+    <div class="space-y-2 text-xs mb-4 pb-4 border-b border-slate-100">
+      <div class="flex justify-between"><span class="text-slate-400">Assignee:</span><strong id="cd-assignee" class="text-slate-800">Unassigned</strong></div>
+      <div class="flex justify-between"><span class="text-slate-400">Model:</span><strong id="cd-model" class="font-mono text-slate-800">demo-rule-v1.0</strong></div>
+      <div class="pt-2">
+        <p class="text-[11px] font-bold uppercase text-slate-400 mb-2">Explainable Signals</p>
+        <div id="cd-signals" class="space-y-2.5"></div>
+      </div>
+    </div>
+
+    <!-- Investigation Decision Panel -->
+    <div>
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <h3 class="text-xs font-bold uppercase tracking-wide text-slate-700">Investigation Decision Panel</h3>
+        <span class="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">Audit Trail</span>
+      </div>
+
+      {% if perms.can_decide_review_monitor or perms.can_close_case %}
+      <label for="case-decision-note" class="block text-xs font-semibold text-slate-700 mb-1">
+        Decision note / Investigation findings <span class="text-red-600">* (Mandatory)</span>
+      </label>
+      <textarea id="case-decision-note" rows="3"
+        placeholder="Document verification context, related evidence, and rationale (required before submitting)..."
+        class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      <div class="mt-2 flex flex-wrap items-center gap-1.5">
+        <span class="text-[11px] text-slate-400">Start with:</span>
+        {% for hint in note_hints %}<button type="button" onclick="useNoteHint(this)" class="px-2 py-0.5 text-[11px] font-medium bg-[#F4F7FB] border border-slate-200 rounded-full text-slate-600 hover:border-blue-400 hover:text-blue-700">{{ hint }}</button>
+        {% endfor %}
+      </div>
+      <p id="case-decision-error" class="hidden mt-1.5 text-xs font-semibold text-red-600"></p>
+
+      {% if perms.can_close_case %}
+      <div class="mt-2.5 flex items-center gap-2 text-xs">
+        <label for="case-close-classif" class="font-semibold text-slate-600">Formal Classification:</label>
+        <select id="case-close-classif" class="px-2.5 py-1 border border-slate-300 rounded-lg bg-white text-xs">
+          <option value="suspected_risk">Suspected Insider Risk</option>
+          <option value="confirmed_exposure">Confirmed Data Exposure</option>
+          <option value="false_positive">Benign</option>
+        </select>
+      </div>
+      {% endif %}
+
+      <div class="mt-3 flex flex-wrap items-center gap-1.5">
+        {% if perms.can_decide_review_monitor %}
+        <button type="button" onclick="submitCaseDecision('open_review')"
+          class="px-3 py-2 text-xs font-semibold bg-[#2563EB] text-white rounded-lg hover:bg-blue-700 shadow-sm">
+          Open review / Confirm suspicious
+        </button>
+        <button type="button" onclick="submitCaseDecision('keep_monitoring')"
+          class="px-3 py-2 text-xs font-semibold bg-amber-500 text-white rounded-lg hover:bg-amber-600 shadow-sm">
+          Keep monitoring
+        </button>
+        <button type="button" onclick="submitCaseDecision('mark_false_positive')"
+          class="px-3 py-2 text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-200">
+          Mark false positive
+        </button>
+        <button type="button" onclick="submitCaseDecision('escalate')"
+          class="px-3 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shadow-sm">
+          Escalate
+        </button>
+        {% endif %}
+
+        {% if perms.can_close_case %}
+        <button type="button" onclick="submitCaseDecision('close_case')"
+          class="px-3 py-2 text-xs font-semibold bg-[#16A34A] text-white rounded-lg hover:bg-emerald-700 shadow-sm">
+          Close investigation
+        </button>
+        {% else %}
+        <button type="button" disabled title="Only Security Manager can formally close an investigation"
+          class="px-3 py-2 text-xs font-semibold bg-slate-100 text-slate-400 rounded-lg cursor-not-allowed">
+          Close case (Manager only)
+        </button>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+        {% if role == 'admin' %}
+        <strong>Separation of Duties Enforced:</strong> System Admin manages infrastructure and cannot alter Analyst/Manager case decisions.
+        {% else %}
+        <strong>Restricted by RBAC (Viewer):</strong> Read-only access to investigation queue.
+        {% endif %}
+      </div>
+      {% endif %}
     </div>
   </section>
 </div>
@@ -191,6 +213,96 @@
 <script>
   let casesList = [];
   let activeCaseId = "{{ preselect_event|escapejs }}";
+  let lastRelated = [];
+  let onlyAnomTimeline = false;
+  let activeSubtypeFilter = 'All';
+
+  function toggleAnomOnly() {
+    onlyAnomTimeline = !onlyAnomTimeline;
+    const btn = document.getElementById('mitiga-star-toggle');
+    btn.className = onlyAnomTimeline
+      ? 'inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-full border border-blue-300 bg-blue-50 text-[#2563EB] transition'
+      : 'inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-full border border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-[#2563EB] transition';
+    renderMitigaTimeline();
+  }
+
+  function setSubtypeFilter(st) {
+    activeSubtypeFilter = activeSubtypeFilter === st ? 'All' : st;
+    renderMitigaTimeline();
+  }
+
+  function renderMitigaTimeline() {
+    const items = lastRelated || [];
+    document.getElementById('mitiga-entry-total').textContent = items.length;
+
+    // Build MITIGA category distribution bar & pills
+    const catColors = {
+      Logon: '#6366F1',
+      'File Access': '#0EA5E9',
+      'File Copy': '#2563EB',
+      'Device Connect': '#F59E0B',
+      'Email Activity': '#8B5CF6',
+    };
+    const counts = {};
+    items.forEach((r) => { counts[r.activity_subtype] = (counts[r.activity_subtype] || 0) + 1; });
+    const total = Math.max(1, items.length);
+
+    document.getElementById('mitiga-cat-bar').innerHTML = Object.entries(counts).map(([k, v]) => `
+      <div style="width:${(v / total) * 100}%;background:${catColors[k] || '#94A3B8'}"></div>
+    `).join('');
+
+    document.getElementById('mitiga-cat-pills').innerHTML = Object.entries(counts).map(([k, v]) => `
+      <button type="button" onclick="setSubtypeFilter('${DataWatch.escapeHtml(k)}')"
+        class="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold rounded-full border transition ${activeSubtypeFilter === k ? 'border-blue-500 bg-blue-50 text-[#2563EB]' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}">
+        <span class="w-2 h-2 rounded-full" style="background:${catColors[k] || '#94A3B8'}"></span>
+        <span>${v} ${DataWatch.escapeHtml(DataWatch.term(k))}</span>
+      </button>
+    `).join('');
+
+    const filtered = items.filter((r) => {
+      if (onlyAnomTimeline && r.severity === 'Low') return false;
+      if (activeSubtypeFilter !== 'All' && r.activity_subtype !== activeSubtypeFilter) return false;
+      return true;
+    });
+
+    const isFiltered = activeSubtypeFilter !== 'All' || onlyAnomTimeline;
+    document.getElementById('mitiga-entry-total').textContent = isFiltered ? `${filtered.length}/${items.length}` : String(items.length);
+
+    const container = document.getElementById('cd-related-events');
+    if (!filtered.length) {
+      container.innerHTML = `<p class="text-xs text-slate-400 py-6 text-center">${DataWatch.escapeHtml(DataWatch.phrase('No related indicators in this scenario.'))}</p>`;
+      return;
+    }
+
+    container.innerHTML = filtered.map((r, idx) => {
+      const timeParts = (r.display_time || '00:00 AM').split(' ');
+      const isHigh = r.severity === 'High';
+      const borderCol = isHigh ? '#EF4444' : r.severity === 'Medium' ? '#F59E0B' : '#2563EB';
+      return `
+        <div class="flex items-start gap-3">
+          <div class="dw-mitiga-date-circle ${isHigh ? '!bg-red-50 !border-red-200' : ''}">
+            <span class="text-xs font-extrabold ${isHigh ? 'text-red-700' : 'text-slate-800'} font-mono">${DataWatch.escapeHtml(timeParts[0] || '')}</span>
+            <span class="text-[9px] font-bold uppercase ${isHigh ? 'text-red-500' : 'text-slate-400'}">${DataWatch.escapeHtml(timeParts[1] || '')}</span>
+          </div>
+          <div class="dw-mitiga-entry flex-1 p-3.5 ${idx === 0 ? 'active' : ''}" style="border-left-color:${borderCol}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${DataWatch.logTypeBadgeHtml(r.activity_subtype)}
+                <span class="font-mono text-[11px] text-slate-500">${DataWatch.escapeHtml(r.device_code)} (${DataWatch.escapeHtml(r.source_ip)})</span>
+                ${r.is_outside_geofence ? `<span class="px-1.5 py-0.5 text-[10px] font-bold bg-red-100 text-red-700 rounded">${DataWatch.escapeHtml(DataWatch.phrase('OUTSIDE GEOFENCE'))}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${DataWatch.riskBadgeHtml(r.severity, false)}
+                <span class="text-sm ${isHigh ? 'text-[#2563EB]' : 'text-slate-300'}" title="${isHigh ? 'High' : ''}">★</span>
+              </div>
+            </div>
+            <p class="text-xs font-semibold text-slate-800 mt-1.5 leading-relaxed">${DataWatch.escapeHtml(DataWatch.phrase(r.summary))}</p>
+            <p class="font-mono text-[11px] text-slate-400 mt-1">${DataWatch.escapeHtml(DataWatch.phrase('Resource:'))} ${DataWatch.escapeHtml(DataWatch.phrase(r.resource_target))}</p>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
 
   async function loadCases(showNotice = false) {
     const status = document.getElementById('case-filter-status').value;
@@ -204,10 +316,11 @@
 
     DataWatch.updateHeaderState(res.data.state);
     casesList = res.data.cases || [];
+    document.getElementById('case-queue-count').textContent = casesList.length;
     const listEl = document.getElementById('case-queue-list');
 
     if (!casesList.length) {
-      listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-lg">${DataWatch.escapeHtml(DataWatch.t('common.empty'))}</div>`;
+      listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">${DataWatch.escapeHtml(DataWatch.t('common.empty'))}</div>`;
       return;
     }
 
@@ -217,32 +330,28 @@
 
     listEl.innerHTML = casesList.map((c) => `
       <button type="button" onclick="selectCase('${DataWatch.escapeHtml(c.event_id)}')"
-        class="w-full text-left p-3.5 rounded-xl border transition ${c.event_id === activeCaseId ? 'border-[#2563EB] bg-blue-50/60 shadow-sm' : 'border-slate-200 hover:bg-slate-50'}">
+        class="w-full text-left p-3 rounded-xl border transition ${c.event_id === activeCaseId ? 'border-[#2563EB] bg-blue-50/70 shadow-sm' : 'border-slate-200 bg-white hover:bg-[#F8FAFC]'}">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-xs font-bold text-slate-900">${DataWatch.escapeHtml(c.event_id)} &bull; ${DataWatch.escapeHtml(c.user_id)}</span>
-          ${DataWatch.riskBadgeHtml(c.risk)}
+          <span class="px-1.5 py-0.5 text-[11px] font-mono font-extrabold rounded ${c.risk === 'High' ? 'bg-red-50 text-red-700' : c.risk === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}">${c.score}</span>
         </div>
-        <div class="flex items-center justify-between mt-2 text-xs">
-          <div class="flex items-center gap-1.5">
-            ${DataWatch.caseStatusBadgeHtml(c.case_status)}
-            ${DataWatch.logTypeBadgeHtml(c.primary_log_type)}
-          </div>
-          ${DataWatch.scoreBarHtml(c.score, c.risk)}
+        <div class="flex items-center justify-between mt-1.5 gap-1">
+          ${DataWatch.caseStatusBadgeHtml(c.case_status)}
+          <span class="text-[11px] text-slate-400 truncate">${DataWatch.escapeHtml(DataWatch.phrase(c.department))}</span>
         </div>
-        <p class="text-[11px] text-slate-500 mt-1.5">${DataWatch.escapeHtml(c.department)} &bull; ${DataWatch.escapeHtml(DataWatch.term(c.assigned_to))}</p>
       </button>
     `).join('');
 
     await loadCaseDetail(activeCaseId);
-    if (showNotice) DataWatch.showToast('Synchronized with server.', 'info');
+    if (showNotice) DataWatch.showToast(DataWatch.phrase('Synchronized with server.'), 'info');
   }
 
   async function selectCase(eventId) {
     activeCaseId = eventId;
+    activeSubtypeFilter = 'All';
     await loadCases(false);
   }
 
-  // Redraw only on change, so background syncs do not replay the animation.
   let gaugeKey = '';
   function setGauge(score, risk) {
     const html = DataWatch.gaugeHtml(score, risk);
@@ -260,9 +369,11 @@
     document.getElementById('cd-case-status').innerHTML = DataWatch.caseStatusBadgeHtml(c.case_status);
     document.getElementById('cd-risk-badge').innerHTML = DataWatch.riskBadgeHtml(c.risk);
     document.getElementById('cd-classif-badge').innerHTML = DataWatch.classificationBadgeHtml(c.classification);
-    document.getElementById('cd-meta').textContent = `User ${c.user_id} • ${c.department} (${c.job_role}) • Run ${c.run_id}`;
+    document.getElementById('cd-meta').textContent = DataWatch.getLang() === 'vi'
+      ? `Người dùng ${c.user_id} • ${DataWatch.phrase(c.department)} (${DataWatch.phrase(c.job_role)}) • Phiên ${c.run_id}`
+      : `User ${c.user_id} • ${c.department} (${c.job_role}) • Run ${c.run_id}`;
     setGauge(c.score, c.risk);
-    document.getElementById('cd-summary').textContent = c.context_summary;
+    document.getElementById('cd-summary').textContent = DataWatch.phrase(c.context_summary);
     document.getElementById('cd-assignee').textContent = DataWatch.term(c.assigned_to);
     document.getElementById('cd-model').textContent = c.model_version;
     document.getElementById('cd-timeline-btn').href = `/timeline/${encodeURIComponent(c.user_id)}`;
@@ -275,46 +386,30 @@
           <span class="font-medium text-slate-700">${DataWatch.escapeHtml(DataWatch.term(sig.name))}</span>
           <span class="font-mono text-slate-500">${sig.value}%</span>
         </div>
-        <div class="w-full bg-slate-200 rounded-full h-2">
+        <div class="w-full bg-slate-100 rounded-full h-2">
           <div class="${sig.color} h-2 rounded-full" style="width:${sig.value}%"></div>
         </div>
       </div>
     `).join('');
 
-    const related = res.data.related_events || [];
-    document.getElementById('cd-related-events').innerHTML = related.length
-      ? related.map((r) => `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="font-mono font-bold text-slate-800">${DataWatch.escapeHtml(r.display_time)}</span>
-              ${DataWatch.logTypeBadgeHtml(r.activity_subtype)}
-              <span class="font-mono text-[11px] text-slate-500">${DataWatch.escapeHtml(r.device_code)} (${DataWatch.escapeHtml(r.source_ip)})</span>
-              ${r.is_outside_geofence ? '<span class="px-1.5 py-0.5 text-[10px] font-bold bg-red-100 text-red-700 rounded">OUTSIDE GEOFENCE</span>' : ''}
-            </div>
-            ${DataWatch.riskBadgeHtml(r.severity, false)}
-          </div>
-          <p class="text-slate-800 font-medium mt-1">${DataWatch.escapeHtml(r.summary)}</p>
-          <p class="font-mono text-[11px] text-slate-500 mt-0.5">Resource: ${DataWatch.escapeHtml(r.resource_target)}</p>
-        </div>
-      `).join('')
-      : '<p class="text-xs text-slate-400">No related indicators in this scenario.</p>';
+    lastRelated = res.data.related_events || [];
+    renderMitigaTimeline();
 
     const history = res.data.history || [];
     document.getElementById('cd-history-count').textContent = `${history.length} ${DataWatch.phrase('entries')}`;
     document.getElementById('cd-history-list').innerHTML = history.length
       ? history.map((h) => `
-        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+        <div class="p-3.5 rounded-xl border border-slate-100 bg-[#F8FAFC]">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
             <div class="flex items-center gap-2">
-              <strong class="text-xs text-slate-900">${DataWatch.escapeHtml(h.action)}</strong>
+              <strong class="text-xs text-slate-900">${DataWatch.escapeHtml(DataWatch.phrase(h.action))}</strong>
               ${DataWatch.platformBadgeHtml(h.platform)}
-              <span class="text-xs text-slate-500">by <strong>${DataWatch.escapeHtml(h.reviewer)}</strong> (${DataWatch.escapeHtml(h.reviewer_role)})</span>
+              <span class="text-xs text-slate-500">${DataWatch.escapeHtml(DataWatch.phrase('by'))} <strong>${DataWatch.escapeHtml(h.reviewer)}</strong> (${DataWatch.escapeHtml(DataWatch.term(h.reviewer_role))})</span>
             </div>
             <span class="text-[11px] font-mono text-slate-400">${DataWatch.escapeHtml(h.timestamp)}</span>
           </div>
-          <p class="text-xs text-slate-700 mt-1">${DataWatch.escapeHtml(h.reason_note)}</p>
-          <p class="text-[11px] font-mono text-slate-400 mt-1.5">Run: ${DataWatch.escapeHtml(h.run_id)} &bull; Model: ${DataWatch.escapeHtml(h.model_version)}</p>
+          <p class="text-xs text-slate-700 mt-1">${DataWatch.escapeHtml(DataWatch.phrase(h.reason_note))}</p>
+          <p class="text-[11px] font-mono text-slate-400 mt-1.5">${DataWatch.escapeHtml(DataWatch.phrase('Run:'))} ${DataWatch.escapeHtml(h.run_id)} &bull; ${DataWatch.escapeHtml(DataWatch.phrase('Model:'))} ${DataWatch.escapeHtml(h.model_version)}</p>
         </div>
       `).join('')
       : '<p class="text-xs text-slate-400 py-4 text-center">No verification decisions recorded for this case yet.</p>';
@@ -368,7 +463,7 @@
       return;
     }
     noteEl.value = '';
-    DataWatch.showToast(res.data.message, 'success');
+    DataWatch.showToast(DataWatch.phrase(res.data.message), 'success');
     DataWatch.loadNotifications();
     await loadCases(false);
   }

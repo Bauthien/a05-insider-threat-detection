@@ -336,3 +336,76 @@ class DataWatchRBACAndWorkflowTests(TestCase):
                 self.assertEqual(client.get(url).status_code, 200)
             writes = [q['sql'] for q in ctx if q['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
             self.assertEqual(writes, [], url)
+
+    def test_only_admin_can_rename_own_and_other_accounts(self):
+        from django.contrib.auth.models import User
+
+        admin_client, _ = self._login_api('admin', '123')
+        analyst_client, _ = self._login_api('analyst', 'Analyst@123')
+        manager_client, _ = self._login_api('manager', 'Manager@123')
+        viewer_client, _ = self._login_api('viewer', 'Viewer@123')
+
+        admin_user = User.objects.get(username='admin')
+        analyst_user = User.objects.get(username='analyst')
+
+        # Non-admin roles cannot rename themselves or others (HTTP 403)
+        for non_admin in (analyst_client, manager_client, viewer_client):
+            self.assertEqual(
+                non_admin.patch(
+                    f'/api/admin/users/{analyst_user.id}',
+                    data=json.dumps({'username': 'hacked', 'display_name': 'Hacked'}),
+                    content_type='application/json',
+                ).status_code,
+                403,
+            )
+            self.assertEqual(
+                non_admin.patch(
+                    f'/api/admin/users/{admin_user.id}',
+                    data=json.dumps({'username': 'hacked_admin', 'display_name': 'Hacked Admin'}),
+                    content_type='application/json',
+                ).status_code,
+                403,
+            )
+
+        # Profile page shows rename form ONLY for Admin, and includes both RBAC matrix rows
+        admin_prof_html = admin_client.get('/profile').content.decode('utf-8')
+        self.assertIn('rename-self-form', admin_prof_html)
+        self.assertIn('Account – Rename Own Login Account', admin_prof_html)
+        self.assertIn('Account – Rename Other Portal Accounts', admin_prof_html)
+
+        analyst_prof_html = analyst_client.get('/profile').content.decode('utf-8')
+        self.assertNotIn('rename-self-form', analyst_prof_html)
+
+        # Admin can rename another account
+        r_other = admin_client.patch(
+            f'/api/admin/users/{analyst_user.id}',
+            data=json.dumps({'username': 'soc_lead', 'display_name': 'Jordan Updated'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_other.status_code, 200)
+        self.assertEqual(r_other.json()['user']['username'], 'soc_lead')
+        self.assertEqual(r_other.json()['user']['display_name'], 'Jordan Updated')
+
+        # Duplicate username rejected (400)
+        dup_r = admin_client.patch(
+            f'/api/admin/users/{admin_user.id}',
+            data=json.dumps({'username': 'soc_lead'}),
+            content_type='application/json',
+        )
+        self.assertEqual(dup_r.status_code, 400)
+
+        # Admin can rename own account and gets a refreshed JWT token; ensure_seed_data won't recreate old 'admin'
+        r_self = admin_client.patch(
+            f'/api/admin/users/{admin_user.id}',
+            data=json.dumps({'username': 'root_admin', 'display_name': 'Alex Super'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_self.status_code, 200)
+        self.assertIn('token', r_self.json())
+        self.assertEqual(r_self.json()['user']['username'], 'root_admin')
+        self.assertEqual(r_self.json()['user']['display_name'], 'Alex Super')
+
+        # Next request triggers ensure_seed_data() and must NOT create a duplicate 'admin'
+        self.assertEqual(admin_client.get('/profile').status_code, 200)
+        self.assertFalse(User.objects.filter(username='admin').exists())
+        self.assertTrue(AuditLog.objects.filter(action='Account Renamed').count() >= 2)

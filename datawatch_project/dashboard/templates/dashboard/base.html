@@ -4,31 +4,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ page_title }} — DataWatch A05</title>
+  <title>{{ page_title }} — DataWatch</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}" />
+  <script>if (localStorage.getItem('dw_theme') === 'dark') document.documentElement.classList.add('dw-dark');</script>
+  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=6" />
 </head>
-<body class="bg-[#F8FAFC] text-[#1E293B] font-sans antialiased">
+<body class="bg-[#F4F7FB] text-[#0F172A] font-sans antialiased">
   <div class="flex min-h-screen">
-    <!-- Left Enterprise Navy Sidebar (#172B4D) — 9 Menu Modules -->
-    <aside id="dw-sidebar" class="w-64 shrink-0 dw-sidebar-navy flex flex-col justify-between p-4">
+    <!-- Left Light Enterprise Sidebar (QAX X-WING style: White + #2563EB Active Pill) -->
+    <aside id="dw-sidebar" class="w-64 shrink-0 dw-sidebar-light flex flex-col justify-between p-4">
       <div>
         <!-- Logo & System Name -->
-        <a href="/overview" class="flex items-center gap-3 px-2 py-2 mb-5">
-          <div class="w-9 h-9 rounded-xl bg-[#2563EB] text-white font-extrabold text-base flex items-center justify-center shadow-md">
+        <a href="/overview" class="flex items-center gap-3 px-2 py-2.5 mb-5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white font-extrabold text-base flex items-center justify-center shadow-md shadow-blue-500/25">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/>
             </svg>
           </div>
           <div class="min-w-0">
-            <span class="font-bold text-sm tracking-wide text-white block truncate" data-i18n="brand.title">DataWatch</span>
-            <span class="text-[11px] text-slate-300 block truncate" data-i18n="brand.subtitle">Insider Risk DSS • A05</span>
+            <span class="font-extrabold text-[15px] tracking-tight text-slate-900 block truncate" data-i18n="brand.title">DataWatch</span>
+            <span class="text-[11px] font-medium text-slate-400 block truncate" data-i18n="brand.subtitle">Insider Risk DSS</span>
           </div>
         </a>
 
-        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 px-3" data-i18n="nav.section.main">Security Modules</p>
+        <p class="dw-nav-group !mt-0" data-i18n="nav.section.main">Monitor &amp; analyze</p>
         <nav class="space-y-1">
           <!-- 1. Overview -->
           <a href="/overview" class="dw-nav-link {% if active_nav == 'overview' %}active{% endif %}">
@@ -58,6 +59,7 @@
               <span data-i18n="nav.risk_analysis">Risk Analysis</span>
             </span>
           </a>
+
           <p class="dw-nav-group" data-i18n="nav.section.respond">Respond &amp; investigate</p>
           <!-- 5. Security Alerts -->
           <a href="/alerts" class="dw-nav-link {% if active_nav == 'alerts' %}active{% endif %}">
@@ -65,7 +67,7 @@
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
               <span data-i18n="nav.alerts">Security Alerts</span>
             </span>
-            <span id="nav-alert-badge" class="hidden px-1.5 min-w-[20px] text-center text-[11px] font-bold rounded-full bg-red-600 text-white"></span>
+            <span id="nav-alert-badge" class="hidden px-1.5 min-w-[20px] text-center text-[11px] font-bold rounded-full bg-red-500 text-white"></span>
           </a>
           <!-- 6. Incident Investigation (Cases + Timeline) -->
           <a href="/cases" class="dw-nav-link {% if active_nav == 'cases' or active_nav == 'timeline' %}active{% endif %}">
@@ -74,6 +76,7 @@
               <span data-i18n="nav.cases">Incident Investigation</span>
             </span>
           </a>
+
           <p class="dw-nav-group" data-i18n="nav.section.manage">Administration</p>
           <!-- 7. Monitored User Management -->
           <a href="/monitored-users" class="dw-nav-link {% if active_nav == 'monitored_users' %}active{% endif %}">
@@ -101,26 +104,26 @@
         </nav>
       </div>
 
-      <!-- Sidebar Footer: Avatar, Name, Role & Sign out -->
-      <div class="pt-4 border-t border-slate-700/70 space-y-3">
+      <!-- Sidebar Footer: Light Card with Avatar, Role & Sign out -->
+      <div class="pt-4 border-t border-slate-100 space-y-3">
         {% if request.user.is_authenticated %}
-        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+        <div class="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E6ECF5]">
           <a href="/profile" class="flex items-center gap-2.5 group">
-            <div class="w-9 h-9 rounded-full bg-blue-500 text-white font-bold text-xs flex items-center justify-center shrink-0 ring-2 ring-white/20">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-[#2563EB] to-[#6366F1] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-sm">
               {{ user_initials }}
             </div>
             <div class="min-w-0 flex-1">
-              <p class="text-xs font-bold text-white truncate group-hover:text-blue-300">{{ profile.display_name|default:request.user.username }}</p>
-              <p class="text-[11px] text-slate-300 truncate">{{ role_label }}</p>
+              <p class="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600">{{ profile.display_name|default:request.user.username }}</p>
+              <p class="text-[11px] text-slate-500 truncate">{{ role_label }}</p>
             </div>
           </a>
           <a href="/logout" onclick="localStorage.removeItem('dw_jwt_token');"
-            class="mt-2.5 block w-full text-center py-1.5 text-xs font-semibold text-slate-200 bg-white/10 rounded-lg hover:bg-white/20 transition"
+            class="mt-2.5 block w-full text-center py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 hover:text-slate-900 transition"
             data-i18n="nav.signout">Sign out</a>
         </div>
         {% endif %}
-        <div class="text-[11px] text-slate-400 px-1">
-          <p class="font-semibold text-slate-200">PostgreSQL 17 &bull; PostGIS 3.7</p>
+        <div class="text-[11px] text-slate-400 px-1.5">
+          <p class="font-semibold text-slate-600">PostgreSQL 17 &bull; PostGIS 3.7</p>
           <p>Offline / Sandbox &bull; Synthetic Data</p>
         </div>
       </div>
@@ -130,45 +133,59 @@
 
     <!-- Main Right Column -->
     <div class="flex-1 flex flex-col min-w-0">
-      <!-- Top Enterprise Header (Breadcrumb, Global Search, VN/US Flag Toggle, Notification Bell, Date, Avatar) -->
-      <header class="bg-white border-b border-[#E2E8F0] px-4 sm:px-6 py-3">
+      <!-- Clean White Top Header (QAX / DDR inspired) -->
+      <header class="bg-white/95 backdrop-blur border-b border-[#E6ECF5] px-4 sm:px-6 py-3 sticky top-0 z-30">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <!-- Left: Mobile Toggle + Breadcrumb -->
           <div class="flex items-center gap-3">
-            <button type="button" onclick="DataWatch.toggleSidebar(true)" aria-label="Open menu" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600">
+            <button type="button" onclick="DataWatch.toggleSidebar(true)" aria-label="Open menu" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
             <div>
-              <nav class="flex items-center gap-1.5 text-xs text-[#64748B]">
-                <a href="/overview" class="font-semibold text-[#172B4D] hover:text-[#2563EB]">DataWatch</a>
+              <nav class="flex items-center gap-1.5 text-[11px] text-slate-400">
+                <a href="/overview" class="font-semibold text-slate-600 hover:text-[#2563EB]">DataWatch</a>
                 <span>/</span>
-                <span class="font-medium text-[#2563EB]" data-i18n="{{ i18n_title_key }}">{{ page_title }}</span>
+                <span class="font-semibold text-[#2563EB]" data-i18n="{{ i18n_title_key }}">{{ page_title }}</span>
               </nav>
-              <h1 class="text-lg font-bold text-[#1E293B] leading-snug mt-0.5" data-i18n="{{ i18n_title_key }}">{{ page_title }}</h1>
+              <h1 class="text-[17px] font-bold text-slate-900 leading-snug mt-0.5" data-i18n="{{ i18n_title_key }}">{{ page_title }}</h1>
             </div>
           </div>
 
-          <!-- Right: Global Search + Circular Flag Switcher + Bell + Date + User Avatar -->
-          <div class="flex flex-wrap items-center gap-3">
-            <!-- Global Search -->
-            <form onsubmit="DataWatch.handleGlobalSearch(event)" class="relative hidden md:block w-64">
+          <!-- Right: Global Search + VN/US Flag Toggle + Notification Bell + Date + User Avatar -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Global Search (QAX pill style) -->
+            <form onsubmit="DataWatch.handleGlobalSearch(event)" class="relative hidden md:block w-60 xl:w-64">
               <input id="hdr-global-search" type="text" data-i18n-placeholder="hdr.search"
-                placeholder="Search User ID (U-015), Event (EV-210)..."
-                class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+                placeholder="Search U-015, EV-210, IP..."
+                class="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F4F7FB] border border-[#E6ECF5] rounded-full focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400" />
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
             </form>
+
+            <!-- HORIZONTAL CIRCULAR LIGHT / DARK MODE TOGGLE BUTTON (Right next to Language Toggle) -->
+            <button type="button" onclick="DataWatch.toggleTheme(event)" title="Chế độ Sáng / Tối — Light / Dark Mode"
+              class="dw-theme-toggle" aria-label="Toggle Light / Dark Mode">
+              <span class="dw-theme-circle dw-theme-light active" title="Chế độ Sáng / Light Mode">
+                <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.25"/>
+                  <path stroke-linecap="round" d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+                </svg>
+              </span>
+              <span class="dw-theme-circle dw-theme-dark" title="Chế độ Tối / Dark Mode">
+                <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor">
+                  <path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                </svg>
+              </span>
+            </button>
 
             <!-- HORIZONTAL CIRCULAR VIETNAM & US FLAG TOGGLE BUTTON -->
             <button type="button" onclick="DataWatch.toggleLang()" title="Chuyển đổi Tiếng Việt / Switch English"
               class="dw-flag-toggle" aria-label="Toggle Vietnamese / English">
-              <!-- Circular Vietnam Flag SVG -->
               <span class="dw-flag-circle dw-flag-vn" title="Tiếng Việt">
                 <svg viewBox="0 0 36 36" class="w-full h-full">
                   <circle cx="18" cy="18" r="18" fill="#DA251D"/>
                   <polygon fill="#FFFF00" points="18,7.5 20.6,15.3 28.8,15.3 22.2,20.1 24.7,27.9 18,23.1 11.3,27.9 13.8,20.1 7.2,15.3 15.4,15.3"/>
                 </svg>
               </span>
-              <!-- Circular United States Flag SVG -->
               <span class="dw-flag-circle dw-flag-us" title="English">
                 <svg viewBox="0 0 36 36" class="w-full h-full">
                   <defs>
@@ -200,12 +217,12 @@
             <!-- Notification Bell Dropdown -->
             <div id="hdr-notif" class="relative">
               <button type="button" aria-label="Notifications" onclick="document.getElementById('hdr-notif-dropdown').classList.toggle('hidden')"
-                class="relative p-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 transition">
+                class="relative p-2 rounded-full bg-[#F4F7FB] border border-[#E6ECF5] text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0"/></svg>
-                <span id="hdr-notif-badge" class="hidden absolute -top-1 -right-1 px-1.5 py-0.2 text-[10px] font-bold bg-red-600 text-white rounded-full">0</span>
+                <span id="hdr-notif-badge" class="hidden absolute -top-1 -right-1 px-1.5 py-0.2 text-[10px] font-bold bg-red-500 text-white rounded-full">0</span>
               </button>
-              <div id="hdr-notif-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-xl border border-slate-200 shadow-xl z-40 overflow-hidden">
-                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <div id="hdr-notif-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl border border-[#E6ECF5] shadow-xl z-40 overflow-hidden">
+                <div class="px-4 py-2.5 bg-[#F8FAFC] border-b border-slate-100 flex items-center justify-between">
                   <span class="text-xs font-bold text-slate-800" data-i18n="hdr.notifications">Unread Security Alerts</span>
                   <a href="/alerts" class="text-[11px] font-semibold text-blue-600 hover:underline" data-i18n="hdr.view_all_alerts">View all →</a>
                 </div>
@@ -214,27 +231,27 @@
             </div>
 
             <!-- Current Date -->
-            <span id="hdr-current-date" class="hidden xl:inline-block px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-lg"></span>
+            <span id="hdr-current-date" class="hidden xl:inline-block px-3 py-1.5 text-xs font-medium text-slate-600 bg-[#F4F7FB] border border-[#E6ECF5] rounded-full"></span>
 
             <!-- User Avatar & Account Info on Header -->
-            <a href="/profile" class="flex items-center gap-2 pl-2 border-l border-slate-200">
-              <div class="w-8 h-8 rounded-full bg-[#172B4D] text-white text-xs font-bold flex items-center justify-center">
+            <a href="/profile" class="flex items-center gap-2 pl-2 border-l border-slate-200 group">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#2563EB] to-[#6366F1] text-white text-xs font-bold flex items-center justify-center shadow-sm">
                 {{ user_initials }}
               </div>
               <div class="hidden sm:block text-left">
-                <p class="text-xs font-bold text-slate-800 leading-none">{{ profile.display_name|default:request.user.username }}</p>
-                <p class="text-[11px] text-slate-500 mt-0.5">{{ role_label }}</p>
+                <p class="text-xs font-bold text-slate-800 leading-none group-hover:text-blue-600">{{ profile.display_name|default:request.user.username }}</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">{{ role_label }}</p>
               </div>
             </a>
           </div>
         </div>
 
-        <!-- Compact DSS Simulation & Replay Sub-Toolbar (Preserves 100% File 1 Controls & QA Badges) -->
+        <!-- Compact Light DSS Simulation & Replay Sub-Toolbar (Preserves 100% Web-Mobile & QA Controls) -->
         <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-2 text-slate-500">
-            <span class="px-2 py-0.5 text-[11px] font-bold tracking-wide bg-blue-100 text-blue-800 border border-blue-200 rounded">ILLUSTRATIVE DATA</span>
+            <span class="px-2.5 py-0.5 text-[11px] font-bold tracking-wide bg-blue-50 text-blue-700 border border-blue-200 rounded-full">ILLUSTRATIVE DATA</span>
             <span>Run ID: <strong id="hdr-run-id" class="text-slate-800 font-mono">{{ state.current_run_id }}</strong></span>
-            <span>&bull;</span>
+            <span class="text-slate-300">&bull;</span>
             <span>Model: <strong id="hdr-model-version" class="text-slate-800 font-mono">{{ state.model_version }}</strong></span>
             <span id="hdr-live" class="dw-live text-[11px]" data-state="on"><i></i><span data-live-text>Live</span></span>
           </div>
@@ -242,7 +259,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <label for="hdr-scenario-select" class="text-xs font-medium text-slate-500 hidden sm:inline" data-i18n="hdr.session">Demo session:</label>
             <select id="hdr-scenario-select" aria-label="Demo scenario" {% if not perms.can_run_replay %}disabled{% endif %}
-              class="max-w-full text-xs font-medium bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 disabled:bg-slate-100 disabled:text-slate-400">
+              class="max-w-full text-xs font-medium bg-[#F8FAFC] border border-[#DCE5F2] rounded-lg px-2.5 py-1.5 text-slate-700 disabled:bg-slate-100 disabled:text-slate-400">
               {% for val, label in scenario_choices %}
               <option value="{{ val }}" {% if state.active_scenario == val %}selected{% endif %}>{{ label }}</option>
               {% endfor %}
@@ -250,16 +267,16 @@
 
             {% if perms.can_reset_demo %}
             <button id="hdr-reset-btn" type="button" onclick="DataWatch.runGlobalReset()"
-              class="px-3 py-1.5 text-xs font-semibold bg-white text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 transition"
+              class="px-3 py-1.5 text-xs font-semibold bg-white text-slate-700 border border-[#DCE5F2] rounded-lg hover:bg-slate-50 transition"
               data-i18n="hdr.reset">Reset demo</button>
             {% endif %}
 
             {% if perms.can_run_replay %}
             <button id="hdr-start-btn" type="button" onclick="DataWatch.runGlobalReplay()"
-              class="px-3.5 py-1.5 text-xs font-semibold bg-[#2563EB] text-white rounded-lg hover:bg-blue-700 shadow-sm transition"
+              class="px-3.5 py-1.5 text-xs font-semibold bg-[#2563EB] text-white rounded-lg hover:bg-blue-700 shadow-sm shadow-blue-500/20 transition"
               data-i18n="hdr.start">Start / Analyze</button>
             {% else %}
-            <button type="button" disabled class="px-3.5 py-1.5 text-xs font-semibold bg-slate-200 text-slate-400 rounded-lg cursor-not-allowed">
+            <button type="button" disabled class="px-3.5 py-1.5 text-xs font-semibold bg-slate-100 text-slate-400 rounded-lg cursor-not-allowed">
               Start / Analyze (Restricted)
             </button>
             {% endif %}
@@ -276,7 +293,7 @@
 
   <!-- Global Confirmation Dialog Modal -->
   <div id="dw-confirm-modal" class="dw-modal-backdrop" onclick="if (event.target === this) DataWatch.closeConfirmModal()">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6">
+    <div class="bg-white rounded-2xl border border-[#E6ECF5] shadow-2xl w-full max-w-md p-6">
       <h3 id="dw-modal-title" class="text-base font-bold text-slate-900">Confirm Action</h3>
       <p id="dw-modal-msg" class="text-xs text-slate-600 mt-1.5 leading-relaxed"></p>
       <div id="dw-modal-note-wrap" class="mt-4 hidden">
@@ -299,8 +316,8 @@
   <!-- Global Toast Container -->
   <div id="dw-toast-container"></div>
 
-  <script src="{% static 'dashboard/i18n.js' %}"></script>
-  <script src="{% static 'dashboard/app.js' %}"></script>
+  <script src="{% static 'dashboard/i18n.js' %}?v=6"></script>
+  <script src="{% static 'dashboard/app.js' %}?v=6"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

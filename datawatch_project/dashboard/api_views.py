@@ -1530,13 +1530,49 @@ def api_admin_user_update(request, user_id):
     prof = get_user_profile(target)
     data = _json_body(request)
     changes = []
+    is_self = target.id == request.api_user.id
+    renamed = False
+
+    if 'username' in data or 'display_name' in data:
+        required_perm = 'can_rename_own_account' if is_self else 'can_rename_other_accounts'
+        if not request.api_perms.get(required_perm):
+            return JsonResponse(
+                {'error': 'Restricted by RBAC: Only System Admin is authorized to rename accounts.'},
+                status=403,
+            )
+
+    if 'username' in data:
+        new_username = (data.get('username') or '').strip()
+        if len(new_username) < 2 or len(new_username) > 150:
+            return JsonResponse({'error': 'Username must be between 2 and 150 characters.'}, status=400)
+        if not all(ch.isalnum() or ch in '._@-' for ch in new_username):
+            return JsonResponse(
+                {'error': 'Username may only contain letters, numbers, and . _ @ - characters.'},
+                status=400,
+            )
+        if User.objects.filter(username__iexact=new_username).exclude(pk=target.id).exists():
+            return JsonResponse({'error': f'Username "{new_username}" is already taken.'}, status=400)
+        if target.username != new_username:
+            changes.append(f'Username @{target.username} -> @{new_username}')
+            target.username = new_username
+            renamed = True
+
+    if 'display_name' in data:
+        new_display = (data.get('display_name') or '').strip()
+        if not new_display or len(new_display) > 120:
+            return JsonResponse({'error': 'Display name is required (max 120 characters).'}, status=400)
+        if prof.display_name != new_display:
+            old_display = prof.display_name or target.username
+            changes.append(f'Display Name "{old_display}" -> "{new_display}"')
+            prof.display_name = new_display
+            renamed = True
 
     if 'role' in data:
         new_role = data['role']
         valid_roles = {c[0] for c in UserProfile.ROLE_CHOICES}
         if new_role not in valid_roles:
             return JsonResponse({'error': 'Invalid role specified.'}, status=400)
-        if target.id == request.api_user.id and new_role != UserProfile.ROLE_ADMIN:
+        if is_self and new_role != UserProfile.ROLE_ADMIN:
             return JsonResponse({'error': 'You cannot remove your own Admin role while signed in.'}, status=400)
         if prof.role != new_role:
             changes.append(f'Role {prof.role} -> {new_role}')
@@ -1544,22 +1580,25 @@ def api_admin_user_update(request, user_id):
 
     if 'is_locked' in data:
         locked = bool(data['is_locked'])
-        if target.id == request.api_user.id and locked:
+        if is_self and locked:
             return JsonResponse({'error': 'You cannot lock your own currently active Admin account.'}, status=400)
         if prof.is_locked != locked:
             changes.append('Account Locked' if locked else 'Account Unlocked')
             prof.is_locked = locked
 
+    if renamed:
+        target.save(update_fields=['username'])
     prof.save()
     if changes:
         state = SystemState.get_solo()
+        actor_username = target.username if is_self else request.api_user.username
         AuditLog.objects.create(
             event_id='ADMIN',
             monitored_user_code='-',
             reviewer=request.api_user,
-            reviewer_username=request.api_user.username,
+            reviewer_username=actor_username,
             reviewer_role=request.api_role,
-            action='RBAC Updated',
+            action='Account Renamed' if renamed and 'role' not in data and 'is_locked' not in data else 'RBAC Updated',
             reason_note=f'Updated portal account "{target.username}": {", ".join(changes)}.',
             platform=AuditLog.PLATFORM_WEB,
             run_id=state.current_run_id,
@@ -1567,7 +1606,7 @@ def api_admin_user_update(request, user_id):
             handling_seconds=45,
         )
 
-    return JsonResponse({
+    payload = {
         'ok': True,
         'user': {
             'id': target.id,
@@ -1578,7 +1617,10 @@ def api_admin_user_update(request, user_id):
             'department': prof.department,
             'is_locked': prof.is_locked,
         },
-    })
+    }
+    if is_self and renamed:
+        payload['token'] = create_jwt_token(target)
+    return JsonResponse(payload)
 
 
 @require_GET
