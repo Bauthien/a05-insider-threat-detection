@@ -1,37 +1,67 @@
 {% extends "dashboard/base.html" %}
 {% block content %}
-<!-- Channel Summary Counts (Visible to all roles including Viewer) -->
-<section class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-5">
-  <div class="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <p class="text-[11px] font-bold uppercase text-slate-400">Total Logs</p>
-    <p id="cnt-total" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+<!-- QAX X-WING STYLE 6 CHANNEL SUMMARY CARDS -->
+<section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3.5 mb-5">
+  <div class="dw-card p-4 flex items-center justify-between">
+    <div>
+      <p class="text-[11px] font-bold uppercase text-slate-400">Total Logs</p>
+      <p id="cnt-total" class="text-2xl font-extrabold text-slate-900 mt-1 font-mono">0</p>
+    </div>
+    <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </span>
   </div>
-  <div class="bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <p class="text-[11px] font-bold uppercase text-red-500">Anomalous</p>
-    <p id="cnt-anomalous" class="text-2xl font-bold text-red-600 mt-1">0</p>
+  <div class="dw-card p-4 flex items-center justify-between border-l-4 !border-l-red-500">
+    <div>
+      <p class="text-[11px] font-bold uppercase text-red-500">Anomalous</p>
+      <p id="cnt-anomalous" class="text-2xl font-extrabold text-red-600 mt-1 font-mono">0</p>
+    </div>
+    <span class="w-9 h-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+    </span>
   </div>
-  <div class="bg-white p-4 rounded-xl border border-indigo-100 shadow-sm">
-    <p class="text-[11px] font-bold uppercase text-indigo-500">Logon</p>
-    <p id="cnt-Logon" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+  <div class="dw-card p-4 flex items-center justify-between">
+    <div>
+      <p class="text-[11px] font-bold uppercase text-indigo-500">Logon</p>
+      <p id="cnt-Logon" class="text-2xl font-extrabold text-slate-900 mt-1 font-mono">0</p>
+    </div>
+    <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+    </span>
   </div>
-  <div class="bg-white p-4 rounded-xl border border-sky-100 shadow-sm">
-    <p class="text-[11px] font-bold uppercase text-sky-500">File Access / Copy</p>
-    <p id="cnt-File" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+  <div class="dw-card p-4 flex items-center justify-between">
+    <div>
+      <p class="text-[11px] font-bold uppercase text-sky-500">File Access / Copy</p>
+      <p id="cnt-File" class="text-2xl font-extrabold text-slate-900 mt-1 font-mono">0</p>
+    </div>
+    <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+    </span>
   </div>
-  <div class="bg-white p-4 rounded-xl border border-orange-100 shadow-sm">
-    <p class="text-[11px] font-bold uppercase text-orange-500">Device USB</p>
-    <p id="cnt-Device" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+  <div class="dw-card p-4 flex items-center justify-between">
+    <div>
+      <p class="text-[11px] font-bold uppercase text-orange-500">Device USB</p>
+      <p id="cnt-Device" class="text-2xl font-extrabold text-slate-900 mt-1 font-mono">0</p>
+    </div>
+    <span class="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path stroke-linecap="round" d="M8 10h.01M12 10h.01"/></svg>
+    </span>
   </div>
-  <div class="bg-white p-4 rounded-xl border border-violet-100 shadow-sm">
-    <p class="text-[11px] font-bold uppercase text-violet-500">Email</p>
-    <p id="cnt-Email" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+  <div class="dw-card p-4 flex items-center justify-between">
+    <div>
+      <p class="text-[11px] font-bold uppercase text-violet-500">Email</p>
+      <p id="cnt-Email" class="text-2xl font-extrabold text-slate-900 mt-1 font-mono">0</p>
+    </div>
+    <span class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+    </span>
   </div>
 </section>
 
 {% if perms.can_view_log_counts_only %}
 <!-- Access Restricted Notice for Viewer -->
-<section class="bg-white rounded-2xl border border-red-200 p-8 shadow-sm text-center max-w-2xl mx-auto">
-  <span class="px-3 py-1 text-xs font-bold bg-red-100 text-red-800 rounded-md">RESTRICTED BY RBAC (403)</span>
+<section class="dw-card !border-red-200 p-8 text-center max-w-2xl mx-auto">
+  <span class="px-3 py-1 text-xs font-bold bg-red-100 text-red-800 rounded-full">RESTRICTED BY RBAC (403)</span>
   <h2 class="text-xl font-bold text-slate-900 mt-3">Sensitive Activity Logs Are Restricted for Viewer Role</h2>
   <p class="text-sm text-slate-600 mt-2 leading-relaxed">
     Viewer / Observer accounts can inspect aggregate log counts only. Detailed rows, IP addresses, file paths, and <code
@@ -40,24 +70,23 @@
   </p>
   <div class="mt-5">
     <button type="button" onclick="openRawLogDrawer(1)"
-      class="px-4 py-2 text-xs font-semibold bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+      class="px-4 py-2 text-xs font-semibold bg-red-600 text-white rounded-xl hover:bg-red-700 transition shadow-sm">
       Test Raw Log Detail API (Verify HTTP 403)
     </button>
   </div>
 </section>
 {% else %}
-<!-- 6-Criteria Filter Bar -->
-<section class="bg-white rounded-xl border border-[#E2E8F0] p-4 mb-5 shadow-sm">
+<!-- Clean 6-Criteria Filter Bar -->
+<section class="dw-card p-4 mb-5">
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-3 items-end">
     <div class="xl:col-span-2">
       <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Keyword / IP</label>
       <input id="log-q" type="text" value="{{ preselect_q }}" placeholder="User ID, IP, resource, summary..."
-        class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        class="w-full px-3 py-2 text-xs bg-[#F4F7FB] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
     </div>
     <div>
-      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.user_id">User
-        ID</label>
-      <select id="log-user" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.user_id">User ID</label>
+      <select id="log-user" class="w-full px-2.5 py-2 text-xs border border-[#DCE5F2] rounded-xl bg-white">
         <option value="All">All users</option>
         {% for u in monitored_users %}
         <option value="{{ u }}" {% if u == preselect_user %}selected{% endif %}>{{ u }}</option>
@@ -65,9 +94,8 @@
       </select>
     </div>
     <div>
-      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.activity_type">Activity
-        Type</label>
-      <select id="log-subtype" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.activity_type">Activity Type</label>
+      <select id="log-subtype" class="w-full px-2.5 py-2 text-xs border border-[#DCE5F2] rounded-xl bg-white">
         <option value="All">All 5 types</option>
         <option value="Logon">Logon</option>
         <option value="File Access">File Access</option>
@@ -78,7 +106,7 @@
     </div>
     <div>
       <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.device">Device</label>
-      <select id="log-device" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+      <select id="log-device" class="w-full px-2.5 py-2 text-xs border border-[#DCE5F2] rounded-xl bg-white">
         <option value="All">All devices</option>
         {% for dev in devices %}
         <option value="{{ dev }}">{{ dev }}</option>
@@ -86,9 +114,8 @@
       </select>
     </div>
     <div>
-      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1"
-        data-i18n="common.department">Department</label>
-      <select id="log-dept" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+      <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.department">Department</label>
+      <select id="log-dept" class="w-full px-2.5 py-2 text-xs border border-[#DCE5F2] rounded-xl bg-white">
         <option value="All">All departments</option>
         {% for d in departments %}
         <option value="{{ d }}">{{ d }}</option>
@@ -97,7 +124,7 @@
     </div>
     <div>
       <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1" data-i18n="common.result">Result</label>
-      <select id="log-result" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+      <select id="log-result" class="w-full px-2.5 py-2 text-xs border border-[#DCE5F2] rounded-xl bg-white">
         <option value="All">All statuses</option>
         <option value="Success">Success</option>
         <option value="Flagged">Flagged</option>
@@ -105,73 +132,67 @@
     </div>
     <div>
       <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Date From</label>
-      <input id="log-from" type="date" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg" />
+      <input id="log-from" type="date" class="w-full px-2 py-1.5 text-xs border border-[#DCE5F2] rounded-xl bg-white" />
     </div>
   </div>
 
   <div class="flex flex-wrap items-center justify-between gap-3 mt-3 pt-3 border-t border-slate-100">
-    <div class="flex items-center gap-4">
-      <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-        <input id="log-anom-only" type="checkbox" onchange="loadLogs(1)"
-          class="rounded border-slate-300 text-blue-600" />
-        Anomalous only
+    <div class="flex flex-wrap items-center gap-4">
+      <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F4F7FB] border border-[#DCE5F2] text-xs font-semibold text-slate-700 cursor-pointer hover:bg-blue-50">
+        <input id="log-anom-only" type="checkbox" onchange="loadLogs(1)" class="rounded border-slate-300 text-blue-600" />
+        <span>Anomalous only</span>
       </label>
       <div class="flex items-center gap-1.5 text-xs text-slate-500">
         <span>To:</span>
-        <input id="log-to" type="date" class="px-2 py-1 text-xs border border-slate-300 rounded-lg" />
+        <input id="log-to" type="date" class="px-2.5 py-1 text-xs border border-[#DCE5F2] rounded-xl bg-white" />
       </div>
     </div>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       {% if not perms.can_view_raw_detail %}
-      <span class="px-2.5 py-1 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded-md">
+      <span class="px-3 py-1 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded-full">
         Separation of Duties: raw_detail restricted for Admin
       </span>
       {% endif %}
       <button type="button" onclick="resetLogFilters()"
-        class="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200"
+        class="px-3.5 py-1.5 text-xs font-semibold text-slate-600 bg-[#F4F7FB] border border-slate-200 rounded-xl hover:bg-slate-100"
         data-i18n="common.reset">Reset</button>
       <button type="button" onclick="loadLogs(1)"
-        class="px-4 py-1.5 text-xs font-semibold text-white bg-[#2563EB] rounded-lg hover:bg-blue-700"
+        class="px-4 py-1.5 text-xs font-semibold text-white bg-[#2563EB] rounded-xl hover:bg-blue-700 shadow-sm"
         data-i18n="common.apply">Apply filters</button>
     </div>
   </div>
 </section>
 
 <!-- Paginated & Sortable Activity Logs Table -->
-<section class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
+<section class="dw-card overflow-hidden">
   <div class="overflow-x-auto">
     <table class="w-full text-xs text-left">
-      <thead class="font-semibold uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+      <thead class="font-semibold uppercase text-slate-400 bg-[#F8FAFC] border-b border-slate-100">
         <tr>
-          <th class="py-3 px-3 dw-sortable" onclick="toggleSort('timestamp')"><span
-              data-i18n="common.time">Timestamp</span> &updownarrow;</th>
-          <th class="py-3 px-3 dw-sortable" onclick="toggleSort('user_id')"><span data-i18n="common.user_id">User
-              ID</span> &updownarrow;</th>
-          <th class="py-3 px-3" data-i18n="common.department">Department</th>
-          <th class="py-3 px-3 dw-sortable" onclick="toggleSort('log_type')"><span
-              data-i18n="common.activity_type">Event Type</span> &updownarrow;</th>
-          <th class="py-3 px-3" data-i18n="common.resource">File / Resource</th>
-          <th class="py-3 px-3 dw-sortable" onclick="toggleSort('device')"><span data-i18n="common.device">Device</span>
-            &updownarrow;</th>
-          <th class="py-3 px-3" data-i18n="common.ip">IP Address</th>
-          <th class="py-3 px-3" data-i18n="common.result">Result</th>
-          <th class="py-3 px-3 dw-sortable" onclick="toggleSort('score')"><span data-i18n="common.score">Risk
-              Score</span> &updownarrow;</th>
-          <th class="py-3 px-3 text-right">Raw</th>
+          <th class="py-3 px-3 whitespace-nowrap dw-sortable" onclick="toggleSort('timestamp')"><span data-i18n="common.time">Timestamp</span> &updownarrow;</th>
+          <th class="py-3 px-2.5 whitespace-nowrap dw-sortable" onclick="toggleSort('user_id')"><span data-i18n="common.user_id">User ID</span> &updownarrow;</th>
+          <th class="py-3 px-2.5 whitespace-nowrap" data-i18n="common.department">Department</th>
+          <th class="py-3 px-2.5 whitespace-nowrap dw-sortable" onclick="toggleSort('log_type')"><span data-i18n="common.activity_type">Event Type</span> &updownarrow;</th>
+          <th class="py-3 px-2.5 whitespace-nowrap" data-i18n="common.resource">File / Resource</th>
+          <th class="py-3 px-2.5 whitespace-nowrap dw-sortable" onclick="toggleSort('device')"><span data-i18n="common.device">Device</span> &updownarrow;</th>
+          <th class="py-3 px-2.5 whitespace-nowrap" data-i18n="common.ip">IP Address</th>
+          <th class="py-3 px-2.5 whitespace-nowrap" data-i18n="common.result">Result</th>
+          <th class="py-3 px-2.5 whitespace-nowrap dw-sortable" onclick="toggleSort('score')"><span data-i18n="common.score">Risk Score</span> &updownarrow;</th>
+          <th class="py-3 px-3 text-right whitespace-nowrap">Raw</th>
         </tr>
       </thead>
       <tbody id="logs-tbody" class="divide-y divide-slate-100"></tbody>
     </table>
   </div>
 
-  <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
-    <span id="logs-page-info">Page 1 of 1</span>
+  <div class="px-5 py-3 bg-[#F8FAFC] border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+    <span id="logs-page-info" class="font-medium">Page 1 of 1</span>
     <div class="flex items-center gap-2">
       <button id="logs-prev-btn" type="button" onclick="changeLogPage(-1)"
-        class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold hover:bg-slate-100 disabled:opacity-40"
+        class="px-3.5 py-1.5 rounded-xl border border-[#DCE5F2] bg-white font-semibold hover:bg-slate-50 disabled:opacity-40"
         data-i18n="common.prev">Previous</button>
       <button id="logs-next-btn" type="button" onclick="changeLogPage(1)"
-        class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold hover:bg-slate-100 disabled:opacity-40"
+        class="px-3.5 py-1.5 rounded-xl border border-[#DCE5F2] bg-white font-semibold hover:bg-slate-50 disabled:opacity-40"
         data-i18n="common.next">Next</button>
     </div>
   </div>
@@ -181,13 +202,13 @@
 <!-- Slide-over Raw Log Drawer -->
 <div id="raw-drawer-backdrop" class="dw-drawer-backdrop" onclick="if (event.target === this) closeRawDrawer()">
   <div class="dw-drawer-panel">
-    <div class="flex items-center justify-between pb-4 border-b border-slate-200">
+    <div class="flex items-center justify-between pb-4 border-b border-slate-100">
       <div>
-        <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Evidence Verification</span>
-        <h3 class="text-lg font-bold text-slate-900">Raw Log Drawer</h3>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">Evidence Verification</span>
+        <h3 class="text-lg font-extrabold text-slate-900">Raw Log Drawer</h3>
       </div>
       <button type="button" onclick="closeRawDrawer()"
-        class="px-3 py-1.5 text-xs font-semibold bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">Close</button>
+        class="px-3.5 py-1.5 text-xs font-semibold bg-[#F4F7FB] text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-100">Close</button>
     </div>
     <div id="raw-drawer-body" class="mt-5"></div>
   </div>
@@ -253,29 +274,29 @@
     }
 
     tbody.innerHTML = d.rows.map((r) => `
-      <tr class="hover:bg-slate-50 transition ${r.is_anomalous ? 'bg-red-50/25' : ''}">
-        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+      <tr onclick="openRawLogDrawer(${r.id})" class="hover:bg-[#F8FAFC] cursor-pointer transition ${r.is_anomalous ? 'bg-red-50/20' : ''}">
+        <td class="py-3 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
           <div class="font-semibold text-slate-800">${DataWatch.escapeHtml(r.display_time)}</div>
           <div class="text-[10px] text-slate-400">${DataWatch.escapeHtml(r.timestamp.slice(0, 10))}</div>
         </td>
-        <td class="py-2.5 px-3 font-mono font-bold text-slate-900">${DataWatch.escapeHtml(r.user_id)}</td>
-        <td class="py-2.5 px-3 text-slate-600">${DataWatch.escapeHtml(r.department)}</td>
-        <td class="py-2.5 px-3">${DataWatch.logTypeBadgeHtml(r.activity_subtype)}</td>
-        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-700 max-w-[200px] truncate" title="${DataWatch.escapeHtml(r.resource_target)}">${DataWatch.escapeHtml(r.resource_target)}</td>
-        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-700">${DataWatch.escapeHtml(r.device_code)}</td>
-        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-500">${DataWatch.escapeHtml(r.source_ip)}</td>
-        <td class="py-2.5 px-3">
+        <td class="py-3 px-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">${DataWatch.escapeHtml(r.user_id)}</td>
+        <td class="py-3 px-2.5 text-slate-600 whitespace-nowrap">${DataWatch.escapeHtml(DataWatch.phrase(r.department))}</td>
+        <td class="py-3 px-2.5">${DataWatch.logTypeBadgeHtml(r.activity_subtype)}</td>
+        <td class="py-3 px-2.5 font-mono text-[11px] text-slate-700 max-w-[175px] truncate" title="${DataWatch.escapeHtml(DataWatch.phrase(r.resource_target))}">${DataWatch.escapeHtml(DataWatch.phrase(r.resource_target))}</td>
+        <td class="py-3 px-2.5 font-mono text-[11px] text-slate-700 whitespace-nowrap">${DataWatch.escapeHtml(r.device_code)}</td>
+        <td class="py-3 px-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">${DataWatch.escapeHtml(r.source_ip)}</td>
+        <td class="py-3 px-2.5">
           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full whitespace-nowrap ${r.result_status === 'Flagged' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">
             ${DataWatch.escapeHtml(DataWatch.term(r.result_status))}
           </span>
         </td>
-        <td class="py-2.5 px-3 whitespace-nowrap">
+        <td class="py-3 px-2.5 whitespace-nowrap">
           <span class="font-mono font-bold mr-1">${r.event_risk_score}</span>
           ${DataWatch.riskBadgeHtml(r.risk, false)}
         </td>
-        <td class="py-2.5 px-3 text-right">
-          <button type="button" onclick="openRawLogDrawer(${r.id})"
-            class="px-2.5 py-1 text-[11px] font-semibold rounded-lg border ${d.can_view_raw_detail ? 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100' : 'border-amber-200 bg-amber-50 text-amber-800'}">
+        <td class="py-3 px-3 text-right whitespace-nowrap">
+          <button type="button" onclick="event.stopPropagation(); openRawLogDrawer(${r.id})"
+            class="px-2.5 py-1 text-[11px] font-semibold rounded-lg border ${d.can_view_raw_detail ? 'border-blue-200 bg-blue-50 text-[#2563EB] hover:bg-blue-100' : 'border-amber-200 bg-amber-50 text-amber-800'}">
             ${d.can_view_raw_detail ? DataWatch.phrase('Detail') : '403'}
           </button>
         </td>
@@ -317,17 +338,17 @@
   async function openRawLogDrawer(logId) {
     const backdrop = document.getElementById('raw-drawer-backdrop');
     const body = document.getElementById('raw-drawer-body');
-    body.innerHTML = '<p class="text-xs text-slate-500">Fetching evidence payload...</p>';
+    body.innerHTML = `<p class="text-xs text-slate-500">${DataWatch.escapeHtml(DataWatch.phrase('Fetching evidence payload...'))}</p>`;
     backdrop.classList.add('open');
 
     const res = await DataWatch.apiFetch(`/api/logs/${logId}/detail`);
     if (res.status === 403) {
       body.innerHTML = `
-        <div class="p-6 rounded-xl bg-red-50 border border-red-200 text-center">
-          <div class="w-12 h-12 mx-auto rounded-xl bg-red-100 text-red-700 font-bold text-base flex items-center justify-center mb-3">403</div>
-          <span class="px-2.5 py-1 text-xs font-bold bg-red-100 text-red-800 rounded">RESTRICTED BY RBAC</span>
-          <h4 class="text-base font-bold text-slate-900 mt-3">${DataWatch.escapeHtml(res.data.error || 'Access Restricted')}</h4>
-          <p class="text-xs text-slate-600 mt-2 leading-relaxed">${DataWatch.escapeHtml(res.data.message)}</p>
+        <div class="p-6 rounded-2xl bg-red-50 border border-red-200 text-center">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-red-100 text-red-700 font-bold text-base flex items-center justify-center mb-3">403</div>
+          <span class="px-2.5 py-1 text-xs font-bold bg-red-100 text-red-800 rounded-full">RESTRICTED BY RBAC</span>
+          <h4 class="text-base font-bold text-slate-900 mt-3">${DataWatch.escapeHtml(DataWatch.phrase(res.data.error || 'Access Restricted'))}</h4>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">${DataWatch.escapeHtml(DataWatch.phrase(res.data.message))}</p>
         </div>
       `;
       return;
@@ -339,21 +360,21 @@
 
     const lg = res.data;
     const kvRows = Object.entries(lg.raw_detail || {}).map(([k, v]) => `
-      <div class="flex justify-between gap-4 py-2 border-b border-slate-100 text-xs">
+      <div class="flex justify-between gap-4 py-2 border-b border-slate-100 last:border-0 text-xs">
         <span class="font-semibold text-slate-500 font-mono">${DataWatch.escapeHtml(k)}</span>
         <span class="text-slate-900 font-mono text-right break-all">${DataWatch.escapeHtml(typeof v === 'object' ? JSON.stringify(v) : v)}</span>
       </div>
     `).join('');
 
     body.innerHTML = `
-      <div class="p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-900 mb-4">${DataWatch.escapeHtml(lg.notice)}</div>
+      <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 mb-4">${DataWatch.escapeHtml(DataWatch.phrase(lg.notice))}</div>
       <div class="grid grid-cols-2 gap-3 mb-4 text-xs">
-        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-400 block">User &amp; Dept</span><strong class="font-mono text-slate-900">${DataWatch.escapeHtml(lg.user_id)} (${DataWatch.escapeHtml(lg.department)})</strong></div>
-        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-400 block">Device &amp; IP</span><strong class="font-mono text-slate-900">${DataWatch.escapeHtml(lg.device_code)} &bull; ${DataWatch.escapeHtml(lg.source_ip)}</strong></div>
-        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 col-span-2"><span class="text-slate-400 block">PostGIS Location</span><strong class="text-slate-800">${DataWatch.escapeHtml(lg.location_label)}</strong> ${lg.is_outside_geofence ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-red-100 text-red-700 rounded">OUTSIDE GEOFENCE</span>' : ''}</div>
+        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200"><span class="text-slate-400 block">${DataWatch.escapeHtml(DataWatch.phrase('User & Dept'))}</span><strong class="font-mono text-slate-900">${DataWatch.escapeHtml(lg.user_id)} (${DataWatch.escapeHtml(DataWatch.phrase(lg.department))})</strong></div>
+        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200"><span class="text-slate-400 block">${DataWatch.escapeHtml(DataWatch.phrase('Device & IP'))}</span><strong class="font-mono text-slate-900">${DataWatch.escapeHtml(lg.device_code)} &bull; ${DataWatch.escapeHtml(lg.source_ip)}</strong></div>
+        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200 col-span-2"><span class="text-slate-400 block">${DataWatch.escapeHtml(DataWatch.phrase('PostGIS Location'))}</span><strong class="text-slate-800">${DataWatch.escapeHtml(DataWatch.phrase(lg.location_label))}</strong> ${lg.is_outside_geofence ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-red-100 text-red-700 rounded">${DataWatch.escapeHtml(DataWatch.phrase('OUTSIDE GEOFENCE'))}</span>` : ''}</div>
       </div>
-      <div class="mb-4"><p class="text-xs font-bold uppercase text-slate-400 mb-2">Synthetic Evidence Fields</p><div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-1">${kvRows}</div></div>
-      <div><p class="text-xs font-bold uppercase text-slate-400 mb-1.5">Raw JSONB Payload</p><pre class="p-4 rounded-xl bg-slate-900 text-emerald-300 text-xs overflow-x-auto font-mono">${DataWatch.escapeHtml(JSON.stringify(lg.raw_detail, null, 2))}</pre></div>
+      <div class="mb-4"><p class="text-xs font-bold uppercase text-slate-400 mb-2">${DataWatch.escapeHtml(DataWatch.phrase('Synthetic Evidence Fields'))}</p><div class="bg-[#F8FAFC] border border-slate-200 rounded-2xl px-4 py-1">${kvRows}</div></div>
+      <div><p class="text-xs font-bold uppercase text-slate-400 mb-1.5">${DataWatch.escapeHtml(DataWatch.phrase('Raw JSONB Payload'))}</p><pre class="p-4 rounded-2xl bg-slate-900 text-emerald-300 text-xs overflow-x-auto font-mono">${DataWatch.escapeHtml(JSON.stringify(lg.raw_detail, null, 2))}</pre></div>
     `;
   }
 
@@ -363,7 +384,7 @@
 
   window.onDataWatchStateChanged = () => loadLogs(1);
   window.onLanguageChanged = () => { if (lastLogsData) renderLogsTable(lastLogsData); };
-  window.onDataWatchDataChanged = () => {}; // decisions do not change activity logs
+  window.onDataWatchDataChanged = () => {};
   const anomalousBox = document.getElementById('log-anom-only');
   if (anomalousBox && new URLSearchParams(window.location.search).has('anomalous')) anomalousBox.checked = true;
   loadLogs(1);

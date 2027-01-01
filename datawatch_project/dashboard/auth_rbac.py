@@ -114,6 +114,8 @@ def get_permissions_for_role(role: str, admin_raw_log_restricted: bool = True) -
         'can_view_model_lab': is_admin or is_analyst or is_manager,
         'can_edit_model_lab': is_admin,
         'can_manage_users': is_admin,
+        'can_rename_own_account': is_admin,
+        'can_rename_other_accounts': is_admin,
         'can_control_sandbox': is_admin,
     }
 
@@ -175,19 +177,34 @@ def api_auth_required(view_func):
     return _wrapped
 
 
-def render_403(request, title='Access Restricted by RBAC', message='Your role does not have permission to access this resource.'):
+def render_403(
+    request,
+    title='Access Restricted by RBAC',
+    message='Your role does not have permission to access this resource.',
+    i18n_title_key='page.403.title',
+):
     state = SystemState.get_solo()
-    role = get_user_role(request.user) if request.user.is_authenticated else 'anonymous'
-    perms = get_permissions_for_role(role, state.admin_raw_log_restricted) if request.user.is_authenticated else {}
+    is_auth = bool(request.user and request.user.is_authenticated)
+    profile = get_user_profile(request.user) if is_auth else None
+    role = profile.role if profile else (UserProfile.ROLE_VIEWER if is_auth else 'anonymous')
+    perms = get_permissions_for_role(role, state.admin_raw_log_restricted) if is_auth else {}
+    display = (profile.display_name if profile and profile.display_name else (request.user.username if is_auth else 'Guest'))
+    initials = ''.join([part[0].upper() for part in display.split()[:2]]) or 'DW'
     return render(
         request,
         'dashboard/403.html',
         {
             'page_title': title,
+            'i18n_title_key': i18n_title_key,
             'error_title': title,
             'error_message': message,
             'state': state,
+            'profile': profile,
+            'user_initials': initials,
+            'role': role,
+            'role_label': get_role_label(role) if is_auth else '',
             'perms': perms,
+            'scenario_choices': SystemState.SCENARIO_CHOICES,
             'active_nav': '',
         },
         status=403,

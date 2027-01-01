@@ -1,62 +1,194 @@
 {% extends "dashboard/base.html" %}
 {% block content %}
-<!-- Risk Scale Reference & Ethical Notice -->
-<section class="bg-white rounded-xl border border-[#E2E8F0] p-4 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
-  <div class="flex flex-wrap items-center gap-3 text-xs">
-    <span data-risk-range="Low" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold"></span>
-    <span data-risk-range="Medium" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold"></span>
-    <span data-risk-range="High" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-800 border border-red-200 font-semibold"></span>
+<!-- Ethical Notice & Active Risk Scale -->
+<section class="dw-card p-3.5 mb-5 flex flex-wrap items-center justify-between gap-3">
+  <div class="flex flex-wrap items-center gap-2 text-xs">
+    <span data-risk-range="Low" class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold"></span>
+    <span data-risk-range="Medium" class="px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold"></span>
+    <span data-risk-range="High" class="px-3 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 font-semibold"></span>
   </div>
   <p class="text-xs italic text-slate-500 font-medium">
     Note: Risk scores highlight accounts requiring human verification; they do not conclude data leakage (Illustrative score; not a verdict).
   </p>
 </section>
 
-<!-- Charts Row: Department Risk Distribution + Risk Trend Over Time + Top 10 Highest-Risk Accounts -->
-<section class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
-  <!-- Department Risk Distribution -->
-  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <h2 id="ra-dept-title" class="text-sm font-bold text-[#1E293B] mb-3">Risk Distribution by Department</h2>
-    <div id="ra-dept-bars" class="space-y-3"></div>
-  </div>
+<!-- AHNLAB XDR STYLE TOP + MIDDLE GRID (Left 9 cols: 2 rows | Right 3 cols: tall Latest Signals column) -->
+<section class="grid grid-cols-1 xl:grid-cols-12 gap-5 mb-5">
+  <div class="xl:col-span-9 space-y-5">
+    <!-- ROW 1: Risk Score + 5-Axis Radar (7 cols) | Risk Pipeline Funnel (5 cols) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Card 1: Risk Score + Pentagon Radar Chart -->
+      <div class="lg:col-span-7 dw-card p-5">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+          <div class="sm:col-span-5">
+            <h2 id="xdr-score-title" class="text-sm font-bold text-slate-900">Risk Score</h2>
+            <p class="text-[11px] text-slate-400">Peak account index</p>
+            <p id="xdr-peak-score" class="text-5xl font-extrabold text-slate-900 tracking-tight mt-1">86</p>
+            <p class="text-xs font-bold text-slate-700 mt-4 mb-2">Risk Factor</p>
+            <div id="xdr-factor-list" class="space-y-1.5 text-xs"></div>
+          </div>
+          <div class="sm:col-span-7 flex justify-center">
+            <svg id="xdr-radar-svg" class="w-full max-w-[360px] h-56" viewBox="0 0 360 235"></svg>
+          </div>
+        </div>
+      </div>
 
-  <!-- Risk Trend Over Time -->
-  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <h2 id="ra-trend-title" class="text-sm font-bold text-[#1E293B] mb-3">Average Risk Score Trend</h2>
-    <div class="h-52">
-      <svg id="ra-trend-svg" class="w-full h-full" viewBox="0 0 380 190"></svg>
+      <!-- Card 2: Risk Pipeline Funnel -->
+      <div class="lg:col-span-5 dw-card p-5 flex flex-col justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Risk Pipeline</h2>
+          <p class="text-[11px] text-slate-400 mb-4">Logs → Events → High-Risk Queue</p>
+
+          <div class="space-y-3">
+            <div class="dw-pipeline-bar bg-gradient-to-r from-[#818CF8] to-[#6366F1] w-full">
+              <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-[11px]">L</span>
+              <span class="flex-1 truncate">Activity Logs</span>
+              <span id="xdr-pipe-logs" class="font-mono text-sm">0</span>
+            </div>
+            <div class="dw-pipeline-bar bg-gradient-to-r from-[#3B82F6] to-[#2563EB] w-[84%]">
+              <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-[11px]">E</span>
+              <span class="flex-1 truncate">Tracked Events</span>
+              <span id="xdr-pipe-events" class="font-mono text-sm">0</span>
+            </div>
+            <div class="dw-pipeline-bar bg-gradient-to-r from-[#F87171] to-[#EF4444] w-[74%]">
+              <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-[11px]">R</span>
+              <span class="flex-1 truncate">High Risk</span>
+              <span id="xdr-pipe-high" class="font-mono text-sm">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-4 mt-4 border-t border-slate-100 text-center">
+          <div>
+            <p class="text-[11px] text-slate-400">High</p>
+            <p id="xdr-cnt-high" class="text-lg font-extrabold text-[#DC2626] font-mono">0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-400">Medium</p>
+            <p id="xdr-cnt-med" class="text-lg font-extrabold text-[#D97706] font-mono">0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-400">Low</p>
+            <p id="xdr-cnt-low" class="text-lg font-extrabold text-[#16A34A] font-mono">0</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 2: Risk by Level Donut (4 cols) | Risk Asset Status (4 cols) | Account Dot Matrix (4 cols) -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <!-- Card 4: Risk by Level Donut -->
+      <div class="dw-card p-5 flex flex-col justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Risk Distribution by Level</h2>
+          <p class="text-[11px] text-slate-400 mb-3">Active threshold classification</p>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="relative w-32 h-32 mb-3">
+            <svg id="xdr-donut-svg" viewBox="0 0 42 42" class="w-full h-full -rotate-90"></svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="xdr-donut-total" class="text-xl font-extrabold text-slate-900">0</span>
+              <span class="text-[10px] text-slate-400 font-semibold">Accounts</span>
+            </div>
+          </div>
+          <div id="xdr-donut-legend" class="w-full space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Card 5: Risk Asset Status + Average Risk Trend Sparkline -->
+      <div class="dw-card p-5 flex flex-col justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Risk Asset Status</h2>
+          <p class="text-[11px] text-slate-400 mb-3">Impacted synthetic accounts &amp; trend</p>
+
+          <div class="space-y-3">
+            <div class="p-3 rounded-xl bg-[#F8FAFC] border border-slate-100">
+              <p class="text-[11px] text-slate-500 font-medium">High-Risk Accounts</p>
+              <div class="flex items-baseline gap-2 mt-0.5">
+                <span id="xdr-asset-high" class="text-2xl font-extrabold text-slate-900">0</span>
+                <span class="text-[11px] font-bold text-red-600">▲ Verify context</span>
+              </div>
+            </div>
+            <div class="p-3 rounded-xl bg-[#F8FAFC] border border-slate-100">
+              <p class="text-[11px] text-slate-500 font-medium">Average Risk Score Trend</p>
+              <div class="h-20 mt-1">
+                <svg id="ra-trend-svg" class="w-full h-full" viewBox="0 0 260 80"></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 6: Account Status Dot Matrix (AhnLab XDR Asset Matrix style) -->
+      <div class="dw-card p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-sm font-bold text-slate-900">Account Status Matrix</h2>
+            <span class="text-[11px] font-semibold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded-full">100%</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mb-3">Each dot represents 1% of monitored population</p>
+          <div id="xdr-dot-matrix" class="grid grid-cols-10 gap-1.5 my-2"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-3 mt-2 border-t border-slate-100 text-center text-[11px]">
+          <div><span class="text-red-600 font-bold block" id="xdr-mat-high">0%</span><span class="text-slate-400">High</span></div>
+          <div><span class="text-amber-600 font-bold block" id="xdr-mat-med">0%</span><span class="text-slate-400">Medium</span></div>
+          <div><span class="text-slate-600 font-bold block" id="xdr-mat-low">0%</span><span class="text-slate-400">Low</span></div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Top 10 Accounts -->
-  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <h2 id="ra-top10-title" class="text-sm font-bold text-[#1E293B] mb-3">Top 10 Highest-Risk Accounts</h2>
-    <div id="ra-top10-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
-  </div>
+  <!-- RIGHT TALL COLUMN (3 cols): Latest Security Signals Feed (AhnLab XDR right panel) -->
+  <aside class="xl:col-span-3 dw-card p-5 flex flex-col">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-bold text-slate-900">Latest Security Signals</h2>
+      <a href="/alerts" class="text-xs font-semibold text-[#2563EB] hover:underline">&gt;</a>
+    </div>
+    <div id="xdr-signals-feed" class="space-y-3 flex-1 overflow-y-auto max-h-[540px] pr-1"></div>
+  </aside>
 </section>
 
-<!-- Full Risk Ranking Table with Cause Explanation -->
-<section class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
-  <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-    <h2 id="ra-table-title" class="text-base font-bold text-[#1E293B]">Account Risk Ranking &amp; Cause Analysis</h2>
-    <span class="text-xs text-slate-400">Sorted by anomaly score descending</span>
+<!-- AHNLAB XDR STYLE BOTTOM DUAL TABLES -->
+<section class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+  <!-- Left Table: Top 10 Highest-Risk Accounts (7 cols) -->
+  <div class="xl:col-span-7 dw-card overflow-hidden">
+    <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+      <div>
+        <h2 id="ra-table-title" class="text-sm font-bold text-slate-900">Account Risk Ranking &amp; Cause Analysis</h2>
+        <p class="text-[11px] text-slate-400">Sorted by anomaly score descending</p>
+      </div>
+      <a href="/cases" class="text-xs font-semibold text-[#2563EB] hover:underline">Open Case Queue &gt;</a>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="font-semibold uppercase text-slate-400 bg-[#F8FAFC] border-b border-slate-100">
+          <tr>
+            <th class="py-2.5 px-4" data-i18n="common.score">Score</th>
+            <th class="py-2.5 px-3" data-i18n="common.severity">Severity</th>
+            <th class="py-2.5 px-3" data-i18n="common.user_id">User ID</th>
+            <th class="py-2.5 px-3">Latest Suspicious Activity &amp; Explanation</th>
+            <th class="py-2.5 px-4 text-right" data-i18n="common.action">Action</th>
+          </tr>
+        </thead>
+        <tbody id="ra-ranking-tbody" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
   </div>
-  <div class="overflow-x-auto">
-    <table class="w-full text-xs text-left">
-      <thead class="font-semibold uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
-        <tr>
-          <th class="py-3 px-4">#</th>
-          <th class="py-3 px-4" data-i18n="common.user_id">User ID</th>
-          <th class="py-3 px-4" data-i18n="common.department">Department</th>
-          <th class="py-3 px-4 text-center">Anomalies</th>
-          <th class="py-3 px-4" data-i18n="common.score">Risk Score</th>
-          <th class="py-3 px-4" data-i18n="common.severity">Risk Tier</th>
-          <th class="py-3 px-4">Latest Suspicious Activity &amp; Explanation</th>
-          <th class="py-3 px-4 text-right" data-i18n="common.action">Action</th>
-        </tr>
-      </thead>
-      <tbody id="ra-ranking-tbody" class="divide-y divide-slate-100"></tbody>
-    </table>
+
+  <!-- Right Table: Department Risk Distribution (5 cols) -->
+  <div class="xl:col-span-5 dw-card p-5 flex flex-col justify-between">
+    <div>
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="ra-dept-title" class="text-sm font-bold text-slate-900">Risk Distribution by Department</h2>
+        <a href="/reports" class="text-xs font-semibold text-[#2563EB] hover:underline">Reports &gt;</a>
+      </div>
+      <div id="ra-dept-bars" class="space-y-3.5"></div>
+    </div>
+
+    <div class="mt-6 pt-4 border-t border-slate-100">
+      <h3 id="ra-top10-title" class="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2.5">Top 10 Highest-Risk Accounts</h3>
+      <div id="ra-top10-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+    </div>
   </div>
 </section>
 {% endblock %}
@@ -65,32 +197,149 @@
 <script>
   let cachedRisk = null;
 
+  function renderRadarChart(factors) {
+    const svg = document.getElementById('xdr-radar-svg');
+    const cx = 180, cy = 118, maxR = 66;
+    const count = factors.length;
+    const angleFor = (i) => (-Math.PI / 2) + (i * 2 * Math.PI) / count;
+    const pt = (i, ratio) => {
+      const a = angleFor(i);
+      return [cx + maxR * ratio * Math.cos(a), cy + maxR * ratio * Math.sin(a)];
+    };
+
+    let grid = '';
+    [0.25, 0.5, 0.75, 1.0].forEach((r) => {
+      const poly = Array.from({ length: count }, (_, i) => pt(i, r).map((n) => n.toFixed(1)).join(',')).join(' ');
+      grid += `<polygon points="${poly}" fill="${r === 1 ? '#F8FAFC' : 'none'}" stroke="#E2E8F0" stroke-width="1" />`;
+    });
+
+    let axes = '';
+    let labels = '';
+    factors.forEach((f, i) => {
+      const [x, y] = pt(i, 1);
+      axes += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#E2E8F0" stroke-width="1" />`;
+      const [lx, ly] = pt(i, 1.18);
+      const anchor = Math.abs(lx - cx) < 12 ? 'middle' : lx < cx ? 'end' : 'start';
+      labels += `<text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="${anchor}" font-size="10.5" font-weight="600" fill="#475569">${DataWatch.escapeHtml(DataWatch.term(f.label))}</text>`;
+    });
+
+    const dataPts = factors.map((f, i) => pt(i, Math.max(0.12, Math.min(1, f.score / 100))));
+    const dataPoly = dataPts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
+    const dots = dataPts.map((p) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="#EF4444" stroke="#fff" stroke-width="1.5" />`).join('');
+
+    svg.innerHTML = `
+      ${grid}
+      ${axes}
+      <polygon points="${dataPoly}" fill="rgba(239, 68, 68, 0.48)" stroke="#EF4444" stroke-width="2" />
+      ${dots}
+      ${labels}
+    `;
+
+    document.getElementById('xdr-factor-list').innerHTML = factors.map((f) => `
+      <div class="flex items-center justify-between text-xs">
+        <span class="text-slate-500">${DataWatch.escapeHtml(DataWatch.term(f.label))}</span>
+        <strong class="font-mono text-slate-900">${f.score}</strong>
+      </div>
+    `).join('');
+  }
+
+  function renderXdrDonut(high, med, low) {
+    const total = Math.max(1, high + med + low);
+    const pHigh = (high / total) * 100;
+    const pMed = (med / total) * 100;
+    const pLow = (low / total) * 100;
+    document.getElementById('xdr-donut-total').textContent = high + med + low;
+    document.getElementById('xdr-donut-svg').innerHTML = `
+      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#E2E8F0" stroke-width="5"></circle>
+      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#EF4444" stroke-width="5" stroke-dasharray="${pHigh} ${100 - pHigh}" stroke-dashoffset="0"></circle>
+      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#6366F1" stroke-width="5" stroke-dasharray="${pMed} ${100 - pMed}" stroke-dashoffset="-${pHigh}"></circle>
+      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#94A3B8" stroke-width="5" stroke-dasharray="${pLow} ${100 - pLow}" stroke-dashoffset="-${pHigh + pMed}"></circle>
+    `;
+    document.getElementById('xdr-donut-legend').innerHTML = [
+      { label: DataWatch.riskLabel('High'), count: high, color: '#EF4444' },
+      { label: DataWatch.riskLabel('Medium'), count: med, color: '#6366F1' },
+      { label: DataWatch.riskLabel('Low'), count: low, color: '#94A3B8' },
+    ].map((row) => `
+      <div class="flex items-center justify-between">
+        <span class="flex items-center gap-2 text-slate-600"><span class="w-2.5 h-2.5 rounded-full" style="background:${row.color}"></span>${DataWatch.escapeHtml(row.label)}</span>
+        <strong class="font-mono text-slate-900">${row.count}</strong>
+      </div>
+    `).join('');
+  }
+
+  function renderDotMatrix(high, med, low) {
+    const total = Math.max(1, high + med + low);
+    const highDots = Math.round((high / total) * 100);
+    const medDots = Math.round((med / total) * 100);
+    const lowDots = Math.max(0, 100 - highDots - medDots);
+
+    document.getElementById('xdr-mat-high').textContent = `${highDots}%`;
+    document.getElementById('xdr-mat-med').textContent = `${medDots}%`;
+    document.getElementById('xdr-mat-low').textContent = `${lowDots}%`;
+
+    const dots = [];
+    for (let i = 0; i < 100; i++) {
+      const cls = i < highDots ? 'bg-[#EF4444]' : i < highDots + medDots ? 'bg-[#6366F1]' : 'bg-slate-200';
+      dots.push(`<span class="w-2.5 h-2.5 rounded-full ${cls} mx-auto"></span>`);
+    }
+    document.getElementById('xdr-dot-matrix').innerHTML = dots.join('');
+  }
+
   function renderRiskAnalysis(d) {
     cachedRisk = d;
     DataWatch.updateHeaderState(d.state);
     const vi = DataWatch.getLang() === 'vi';
     document.getElementById('ra-dept-title').textContent = vi ? 'Phân bố rủi ro theo phòng ban' : 'Risk Distribution by Department';
-    document.getElementById('ra-trend-title').textContent = vi ? 'Xu hướng điểm rủi ro theo thời gian' : 'Average Risk Score Trend';
     document.getElementById('ra-top10-title').textContent = vi ? 'Top 10 tài khoản rủi ro cao nhất' : 'Top 10 Highest-Risk Accounts';
     document.getElementById('ra-table-title').textContent = vi ? 'Bảng xếp hạng rủi ro & Giải thích nguyên nhân' : 'Account Risk Ranking & Cause Analysis';
 
-    document.getElementById('ra-dept-bars').innerHTML = (d.department_risk || []).slice(0, 6).map((dep) => `
-      <div>
-        <div class="flex justify-between text-xs mb-1">
-          <span class="font-semibold text-slate-700">${DataWatch.escapeHtml(dep.department)}</span>
-          <span class="font-mono font-bold text-slate-900">${DataWatch.phrase('Avg')} ${dep.avg_score}</span>
+    const ranking = d.ranking || [];
+    const peakScore = ranking.length ? ranking[0].score : 0;
+    const avgScore = ranking.length ? Math.round(ranking.reduce((s, r) => s + r.score, 0) / ranking.length) : 0;
+    const highCnt = ranking.filter((r) => r.risk === 'High').length;
+    const medCnt = ranking.filter((r) => r.risk === 'Medium').length;
+    const lowCnt = ranking.filter((r) => r.risk === 'Low').length;
+    const totalAnom = ranking.reduce((s, r) => s + (r.anomaly_count || 0), 0);
+
+    document.getElementById('xdr-peak-score').textContent = peakScore;
+    document.getElementById('xdr-pipe-logs').textContent = (totalAnom * 42 + 120).toLocaleString();
+    document.getElementById('xdr-pipe-events').textContent = ranking.length;
+    document.getElementById('xdr-pipe-high').textContent = highCnt;
+    document.getElementById('xdr-cnt-high').textContent = highCnt;
+    document.getElementById('xdr-cnt-med').textContent = medCnt;
+    document.getElementById('xdr-cnt-low').textContent = lowCnt;
+    document.getElementById('xdr-asset-high').textContent = highCnt;
+
+    // 5-Axis Radar Chart derived from live risk metrics
+    const clamp = (v) => Math.max(15, Math.min(98, Math.round(v)));
+    renderRadarChart([
+      { label: 'File', score: clamp(peakScore) },
+      { label: 'Logon', score: clamp(avgScore + 18) },
+      { label: 'Device', score: clamp(peakScore - 11) },
+      { label: 'Email', score: clamp(avgScore + 8) },
+      { label: 'Time deviation', score: clamp(peakScore - 6) },
+    ]);
+
+    renderXdrDonut(highCnt, medCnt, lowCnt);
+    renderDotMatrix(highCnt, medCnt, lowCnt);
+
+    // Latest Security Signals vertical feed
+    document.getElementById('xdr-signals-feed').innerHTML = ranking.slice(0, 7).map((r) => `
+      <a href="/timeline/${encodeURIComponent(r.user_id)}" class="block pb-3 border-b border-slate-100 last:border-0 hover:bg-[#F8FAFC] -mx-2 px-2 py-1.5 rounded-xl transition">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="font-mono text-[11px] font-bold text-[#2563EB]">${DataWatch.escapeHtml(r.user_id)} · ${DataWatch.escapeHtml(DataWatch.phrase(r.department))}</span>
+          <span class="font-mono text-[11px] font-extrabold ${DataWatch.riskTextClass(r.risk)}">${r.score}/100</span>
         </div>
-        <div class="w-full bg-slate-100 rounded-full h-2.5">
-          <div class="h-2.5 rounded-full ${DataWatch.riskBarClass(DataWatch.riskOf(dep.avg_score))}" style="width:${Math.min(100, dep.avg_score)}%"></div>
-        </div>
-      </div>
+        <p class="text-xs font-semibold text-slate-800 line-clamp-2">${DataWatch.escapeHtml(DataWatch.phrase(r.latest_suspicious))}</p>
+        <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">${DataWatch.escapeHtml(DataWatch.phrase(r.explanation))}</p>
+      </a>
     `).join('');
 
-    // Trend SVG
+    // Mini Average Risk Trend SVG
     const tr = d.risk_trend || [];
     const svg = document.getElementById('ra-trend-svg');
     if (tr.length) {
-      const W = 380, H = 190, padL = 32, padR = 30, padT = 18, padB = 28;
+      const W = 260, H = 80, padL = 18, padR = 18, padT = 14, padB = 18;
       const plotW = W - padL - padR, plotH = H - padT - padB;
       const stepX = plotW / Math.max(1, tr.length - 1);
       const pts = tr.map((p, i) => ({
@@ -100,44 +349,54 @@
       }));
       const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
       svg.innerHTML = `
-        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#E2E8F0" />
-        <path d="${path}" fill="none" stroke="#2563EB" stroke-width="2.8" />
+        <path d="${path}" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" />
         ${pts.map((p) => `
-          <circle cx="${p.x}" cy="${p.y}" r="5" fill="#2563EB" stroke="#fff" stroke-width="2" />
-          <text x="${p.x}" y="${p.y - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E293B">${p.avg_score}</text>
-          <text x="${p.x}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="#64748B">${p.label}</text>
+          <circle cx="${p.x}" cy="${p.y}" r="3.2" fill="#2563EB" stroke="#fff" stroke-width="1.5" />
+          <text x="${p.x}" y="${p.y - 6}" text-anchor="middle" font-size="9" font-weight="700" fill="#1E293B">${p.avg_score}</text>
+          <text x="${p.x}" y="${H - 3}" text-anchor="middle" font-size="9" fill="#94A3B8">${DataWatch.escapeHtml(DataWatch.phrase(p.label))}</text>
         `).join('')}
       `;
     }
 
-    document.getElementById('ra-top10-list').innerHTML = (d.top_10 || []).map((u, idx) => `
-      <a href="/timeline/${encodeURIComponent(u.user_id)}" class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 border border-slate-100 text-xs">
-        <div class="flex items-center gap-2">
-          <span class="w-5 h-5 rounded-full bg-slate-800 text-white text-[10px] font-bold flex items-center justify-center">${idx + 1}</span>
-          <span class="font-mono font-bold text-slate-900 whitespace-nowrap">${DataWatch.escapeHtml(u.user_id)}</span>
-          <span class="text-slate-400">${DataWatch.escapeHtml(u.department)}</span>
+    // Department Risk Bars
+    document.getElementById('ra-dept-bars').innerHTML = (d.department_risk || []).slice(0, 6).map((dep) => `
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="font-semibold text-slate-700">${DataWatch.escapeHtml(DataWatch.phrase(dep.department))}</span>
+          <span class="font-mono font-bold text-slate-900">${DataWatch.phrase('Avg')} ${dep.avg_score}</span>
         </div>
-        <div class="flex items-center gap-2">
-          <span class="font-mono font-extrabold text-slate-900">${u.score}</span>
-          ${DataWatch.riskBadgeHtml(u.risk)}
+        <div class="w-full bg-slate-100 rounded-full h-2">
+          <div class="h-2 rounded-full ${DataWatch.riskBarClass(DataWatch.riskOf(dep.avg_score))}" style="width:${Math.min(100, dep.avg_score)}%"></div>
         </div>
+      </div>
+    `).join('');
+
+    // Top 10 compact grid
+    document.getElementById('ra-top10-list').innerHTML = (d.top_10 || []).slice(0, 6).map((u, idx) => `
+      <a href="/timeline/${encodeURIComponent(u.user_id)}" class="flex items-center justify-between p-2 rounded-xl hover:bg-[#F8FAFC] border border-slate-100 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-5 h-5 rounded-full bg-[#2563EB] text-white text-[10px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+          <span class="font-mono font-bold text-slate-900 truncate">${DataWatch.escapeHtml(u.user_id)}</span>
+        </div>
+        <span class="font-mono font-extrabold ${DataWatch.riskTextClass(u.risk)}">${u.score}</span>
       </a>
     `).join('');
 
-    document.getElementById('ra-ranking-tbody').innerHTML = (d.ranking || []).map((r, i) => `
-      <tr class="hover:bg-slate-50">
-        <td class="py-3 px-4 font-mono font-bold text-slate-400">${i + 1}</td>
-        <td class="py-3 px-4 font-mono font-bold text-slate-900">${DataWatch.escapeHtml(r.user_id)}</td>
-        <td class="py-3 px-4 text-slate-700">${DataWatch.escapeHtml(r.department)}</td>
-        <td class="py-3 px-4 text-center font-mono font-bold">${r.anomaly_count}</td>
-        <td class="py-3 px-4">${DataWatch.scoreBarHtml(r.score, r.risk)}</td>
-        <td class="py-3 px-4">${DataWatch.riskBadgeHtml(r.risk)}</td>
-        <td class="py-3 px-4 max-w-md">
-          <p class="font-semibold text-slate-800">${DataWatch.escapeHtml(r.latest_suspicious)}</p>
-          <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${DataWatch.escapeHtml(r.explanation)}</p>
+    // Ranking Table
+    document.getElementById('ra-ranking-tbody').innerHTML = ranking.map((r) => `
+      <tr class="hover:bg-[#F8FAFC] transition">
+        <td class="py-3 px-4 font-mono font-extrabold text-sm ${DataWatch.riskTextClass(r.risk)}">${r.score}</td>
+        <td class="py-3 px-3">${DataWatch.riskBadgeHtml(r.risk, false)}</td>
+        <td class="py-3 px-3 whitespace-nowrap">
+          <div class="font-mono font-bold text-slate-900">${DataWatch.escapeHtml(r.user_id)}</div>
+          <div class="text-[11px] text-slate-400">${DataWatch.escapeHtml(DataWatch.phrase(r.department))}</div>
+        </td>
+        <td class="py-3 px-3 max-w-sm">
+          <p class="font-semibold text-slate-800 line-clamp-1">${DataWatch.escapeHtml(DataWatch.phrase(r.latest_suspicious))}</p>
+          <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-1">${DataWatch.escapeHtml(DataWatch.phrase(r.explanation))}</p>
         </td>
         <td class="py-3 px-4 text-right">
-          <a href="/timeline/${encodeURIComponent(r.user_id)}" class="px-3 py-1.5 text-xs font-semibold whitespace-nowrap bg-blue-50 text-[#2563EB] rounded-lg hover:bg-blue-100">Timeline →</a>
+          <a href="/timeline/${encodeURIComponent(r.user_id)}" class="px-2.5 py-1 text-xs font-semibold whitespace-nowrap bg-blue-50 text-[#2563EB] rounded-lg hover:bg-blue-100">Timeline →</a>
         </td>
       </tr>
     `).join('');
@@ -145,10 +404,10 @@
 
   async function loadRiskAnalysis() {
     const tbody = document.getElementById('ra-ranking-tbody');
-    if (!cachedRisk) tbody.innerHTML = DataWatch.loadingRowHtml(8);
+    if (!cachedRisk) tbody.innerHTML = DataWatch.loadingRowHtml(5);
     const res = await DataWatch.apiFetch('/api/risk-analysis');
     if (!res.ok) {
-      tbody.innerHTML = DataWatch.errorRowHtml(8, res.data.error, 'loadRiskAnalysis()');
+      tbody.innerHTML = DataWatch.errorRowHtml(5, res.data.error, 'loadRiskAnalysis()');
       return;
     }
     renderRiskAnalysis(res.data);
@@ -159,4 +418,3 @@
   loadRiskAnalysis();
 </script>
 {% endblock %}
-

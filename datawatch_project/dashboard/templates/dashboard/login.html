@@ -4,133 +4,153 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sign in — DataWatch A05</title>
+  <title>Sign in — DataWatch</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}" />
+  <script>if (localStorage.getItem('dw_theme') === 'dark') document.documentElement.classList.add('dw-dark');</script>
+  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=6" />
 </head>
-<body class="min-h-screen bg-[#F8FAFC] text-[#1E293B] flex items-center justify-center p-4">
-  <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-5 bg-white rounded-2xl border border-[#E2E8F0] shadow-xl overflow-hidden">
-    <!-- Left Enterprise Navy Info Panel -->
-    <div class="lg:col-span-2 bg-[#172B4D] text-white p-8 flex flex-col justify-between">
-      <div>
+<body class="min-h-screen bg-[#F4F7FB] text-[#0F172A] flex items-center justify-center p-4">
+  <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-5 bg-white rounded-3xl border border-[#E2EAF6] shadow-2xl shadow-blue-900/5 overflow-hidden">
+    <!-- Left Bright Enterprise Hero Panel (DDR System geometric gradient) -->
+    <div class="lg:col-span-2 dw-ddr-hero !rounded-none !border-0 !border-r !border-[#DCE7F7] p-8 flex flex-col justify-between">
+      <div class="relative z-10">
         <div class="flex items-center gap-3 mb-6">
-          <div class="w-10 h-10 rounded-xl bg-[#2563EB] text-white font-bold flex items-center justify-center shadow">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white font-bold flex items-center justify-center shadow-md shadow-blue-500/25">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/>
             </svg>
           </div>
           <div>
-            <h1 class="text-lg font-bold tracking-wide">DataWatch</h1>
-            <p class="text-xs text-slate-300">Insider Risk DSS &bull; A05</p>
+            <h1 class="text-lg font-extrabold tracking-tight text-slate-900">DataWatch</h1>
+            <p id="lg-brand-sub" class="text-xs font-medium text-slate-500">Insider Risk DSS</p>
           </div>
         </div>
 
-        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs font-semibold mb-6">
-          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-          Offline / Sandbox Environment – Synthetic Data Only
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 border border-amber-200 text-amber-800 text-[11px] font-semibold mb-6 shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="lg-env-badge">Offline / Sandbox Environment – Synthetic Data Only</span>
         </div>
 
-        <p id="lg-desc" class="text-sm text-slate-200 leading-relaxed mb-6">
-          Hệ hỗ trợ ra quyết định phát hiện hành vi bất thường và nguy cơ rò rỉ dữ liệu nội bộ, đồng bộ PostgreSQL/PostGIS &amp; Audit Trail 2 chiều Web – Mobile.
+        <p id="lg-desc" class="text-sm text-slate-700 leading-relaxed mb-6">
+          Decision Support System for reviewing behavioral anomaly signals across Logon, File, Device, and Email logs with RBAC and immutable Web–Mobile Audit Trail.
         </p>
 
-        <div class="space-y-3 text-xs text-slate-300">
-          <div class="flex items-start gap-2.5">
-            <span class="mt-0.5 text-blue-400 font-bold">01</span>
-            <span id="lg-b1">Xác thực phiên JWT ngắn hạn &amp; phân quyền chặt chẽ 4 vai trò RBAC.</span>
+        <div class="space-y-3 text-xs text-slate-600">
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/75 border border-white">
+            <span class="w-5 h-5 rounded-full bg-blue-100 text-[#2563EB] font-bold text-[10px] flex items-center justify-center shrink-0">01</span>
+            <span id="lg-b1">Short-lived JWT sessions with strict RBAC across four roles.</span>
           </div>
-          <div class="flex items-start gap-2.5">
-            <span class="mt-0.5 text-blue-400 font-bold">02</span>
-            <span id="lg-b2">Hỗ trợ con người xác minh ngữ cảnh; điểm rủi ro minh họa, không kết tội tự động.</span>
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/75 border border-white">
+            <span class="w-5 h-5 rounded-full bg-blue-100 text-[#2563EB] font-bold text-[10px] flex items-center justify-center shrink-0">02</span>
+            <span id="lg-b2">People verify the context. Scores are illustrative, not a verdict.</span>
           </div>
-          <div class="flex items-start gap-2.5">
-            <span class="mt-0.5 text-blue-400 font-bold">03</span>
-            <span id="lg-b3">CSDL PostgreSQL 17 + PostGIS 3.7 dùng chung cho Web &amp; Flutter Mobile.</span>
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/75 border border-white">
+            <span class="w-5 h-5 rounded-full bg-blue-100 text-[#2563EB] font-bold text-[10px] flex items-center justify-center shrink-0">03</span>
+            <span id="lg-b3">One PostgreSQL + PostGIS database shared by Web and Flutter Mobile.</span>
           </div>
         </div>
       </div>
 
-      <p class="text-[11px] text-slate-400 mt-8 pt-4 border-t border-white/10">
-        Project A05 &bull; Decision Support Systems &bull; CERT / Synthetic Sandbox
+      <p id="lg-footer" class="relative z-10 text-[11px] text-slate-500 mt-8 pt-4 border-t border-blue-200/50">
+        Decision Support Systems &bull; CERT / Synthetic Sandbox
       </p>
     </div>
 
     <!-- Right Login Form -->
     <div class="lg:col-span-3 p-8">
       <div class="flex items-center justify-between mb-5">
-        <span class="px-2.5 py-1 text-[11px] font-bold bg-blue-50 text-blue-700 rounded-md border border-blue-100">RBAC ACCESS PORTAL</span>
+        <span id="lg-portal-badge" class="px-3 py-1 text-[11px] font-bold bg-blue-50 text-[#2563EB] rounded-full border border-blue-100">RBAC ACCESS PORTAL</span>
 
-        <!-- Horizontal Circular VN & US Flag Toggle -->
-        <button type="button" onclick="toggleLoginLang()" class="dw-flag-toggle" title="Tiếng Việt / English">
-          <span id="lg-flag-vn" class="dw-flag-circle active">
-            <svg viewBox="0 0 36 36" class="w-full h-full">
-              <circle cx="18" cy="18" r="18" fill="#DA251D"/>
-              <polygon fill="#FFFF00" points="18,7.5 20.6,15.3 28.8,15.3 22.2,20.1 24.7,27.9 18,23.1 11.3,27.9 13.8,20.1 7.2,15.3 15.4,15.3"/>
-            </svg>
-          </span>
-          <span id="lg-flag-us" class="dw-flag-circle">
-            <svg viewBox="0 0 36 36" class="w-full h-full">
-              <defs><clipPath id="usCircleClipLg"><circle cx="18" cy="18" r="18"/></clipPath></defs>
-              <g clip-path="url(#usCircleClipLg)">
-                <rect width="36" height="36" fill="#FFFFFF"/>
-                <rect y="0" width="36" height="2.8" fill="#B22234"/><rect y="5.5" width="36" height="2.8" fill="#B22234"/>
-                <rect y="11.1" width="36" height="2.8" fill="#B22234"/><rect y="16.6" width="36" height="2.8" fill="#B22234"/>
-                <rect y="22.2" width="36" height="2.8" fill="#B22234"/><rect y="27.7" width="36" height="2.8" fill="#B22234"/>
-                <rect y="33.2" width="36" height="2.8" fill="#B22234"/>
-                <rect x="0" y="0" width="19" height="19.4" fill="#3C3B6E"/>
-                <circle cx="4.5" cy="4.5" r="1.1" fill="#FFF"/><circle cx="9.5" cy="4.5" r="1.1" fill="#FFF"/><circle cx="14.5" cy="4.5" r="1.1" fill="#FFF"/>
-                <circle cx="7" cy="9.5" r="1.1" fill="#FFF"/><circle cx="12" cy="9.5" r="1.1" fill="#FFF"/>
-                <circle cx="4.5" cy="14.5" r="1.1" fill="#FFF"/><circle cx="9.5" cy="14.5" r="1.1" fill="#FFF"/><circle cx="14.5" cy="14.5" r="1.1" fill="#FFF"/>
-              </g>
-            </svg>
-          </span>
-        </button>
+        <div class="flex items-center gap-2">
+          <!-- Horizontal Circular Light / Dark Mode Toggle -->
+          <button type="button" onclick="toggleLoginTheme(event)" class="dw-theme-toggle" title="Chế độ Sáng / Tối — Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
+            <span id="lg-theme-light" class="dw-theme-circle dw-theme-light active" title="Chế độ Sáng / Light Mode">
+              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.25"/>
+                <path stroke-linecap="round" d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+              </svg>
+            </span>
+            <span id="lg-theme-dark" class="dw-theme-circle dw-theme-dark" title="Chế độ Tối / Dark Mode">
+              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor">
+                <path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+              </svg>
+            </span>
+          </button>
+
+          <!-- Horizontal Circular VN & US Flag Toggle -->
+          <button type="button" onclick="toggleLoginLang()" class="dw-flag-toggle" title="Tiếng Việt / English">
+            <span id="lg-flag-vn" class="dw-flag-circle active">
+              <svg viewBox="0 0 36 36" class="w-full h-full">
+                <circle cx="18" cy="18" r="18" fill="#DA251D"/>
+                <polygon fill="#FFFF00" points="18,7.5 20.6,15.3 28.8,15.3 22.2,20.1 24.7,27.9 18,23.1 11.3,27.9 13.8,20.1 7.2,15.3 15.4,15.3"/>
+              </svg>
+            </span>
+            <span id="lg-flag-us" class="dw-flag-circle">
+              <svg viewBox="0 0 36 36" class="w-full h-full">
+                <defs><clipPath id="usCircleClipLg"><circle cx="18" cy="18" r="18"/></clipPath></defs>
+                <g clip-path="url(#usCircleClipLg)">
+                  <rect width="36" height="36" fill="#FFFFFF"/>
+                  <rect y="0" width="36" height="2.8" fill="#B22234"/><rect y="5.5" width="36" height="2.8" fill="#B22234"/>
+                  <rect y="11.1" width="36" height="2.8" fill="#B22234"/><rect y="16.6" width="36" height="2.8" fill="#B22234"/>
+                  <rect y="22.2" width="36" height="2.8" fill="#B22234"/><rect y="27.7" width="36" height="2.8" fill="#B22234"/>
+                  <rect y="33.2" width="36" height="2.8" fill="#B22234"/>
+                  <rect x="0" y="0" width="19" height="19.4" fill="#3C3B6E"/>
+                  <circle cx="4.5" cy="4.5" r="1.1" fill="#FFF"/><circle cx="9.5" cy="4.5" r="1.1" fill="#FFF"/><circle cx="14.5" cy="4.5" r="1.1" fill="#FFF"/>
+                  <circle cx="7" cy="9.5" r="1.1" fill="#FFF"/><circle cx="12" cy="9.5" r="1.1" fill="#FFF"/>
+                  <circle cx="4.5" cy="14.5" r="1.1" fill="#FFF"/><circle cx="9.5" cy="14.5" r="1.1" fill="#FFF"/><circle cx="14.5" cy="14.5" r="1.1" fill="#FFF"/>
+                </g>
+              </svg>
+            </span>
+          </button>
+        </div>
       </div>
 
-      <h2 id="lg-heading" class="text-2xl font-bold text-slate-900">Đăng nhập hệ thống</h2>
-      <p id="lg-sub" class="text-sm text-slate-500 mt-1 mb-5">Xác thực tài khoản để truy cập không gian làm việc theo đúng phân quyền RBAC.</p>
+      <h2 id="lg-heading" class="text-2xl font-extrabold text-slate-900">Sign in to DataWatch</h2>
+      <p id="lg-sub" class="text-sm text-slate-500 mt-1 mb-5">Authenticate with your portal credentials to initialize your role-scoped workspace.</p>
 
       {% if locked_notice %}
-      <div class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+      <div id="lg-locked-notice" class="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
         Portal account locked by Administrator.
       </div>
       {% endif %}
 
-      <div id="login-error" class="hidden mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium"></div>
+      <div id="login-error" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium"></div>
 
       <form id="login-form" class="space-y-4">
         <div>
-          <label id="lg-lbl-user" for="username" class="block text-xs font-semibold text-slate-700 mb-1.5">Tên đăng nhập (Username)</label>
+          <label id="lg-lbl-user" for="username" class="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
           <input id="username" name="username" type="text" required autocomplete="username" placeholder="admin / analyst / manager / viewer"
-            class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            class="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <div>
-          <label id="lg-lbl-pass" for="password" class="block text-xs font-semibold text-slate-700 mb-1.5">Mật khẩu (Password)</label>
+          <label id="lg-lbl-pass" for="password" class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
           <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="••••••••"
-            class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            class="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <button id="signin-btn" type="submit"
-          class="w-full py-2.5 px-4 bg-[#2563EB] text-white text-sm font-semibold rounded-lg hover:bg-blue-700 shadow-sm transition">
-          Sign in / Đăng nhập
+          class="w-full py-2.5 px-4 bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white text-sm font-semibold rounded-xl hover:from-blue-700 hover:to-blue-600 shadow-md shadow-blue-500/20 transition">
+          Sign in
         </button>
       </form>
 
       <!-- Quick Demo Account Switcher -->
-      <div class="mt-6 pt-5 border-t border-slate-200">
+      <div class="mt-6 pt-5 border-t border-slate-100">
         <div class="flex items-center justify-between mb-3">
-          <p class="text-xs font-bold text-slate-700 uppercase tracking-wide">Quick Demo Account</p>
-          <span id="lg-quick-hint" class="text-[11px] text-slate-400">Bấm để đăng nhập nhanh theo vai trò</span>
+          <p id="lg-quick-title" class="text-xs font-bold text-slate-700 uppercase tracking-wide">Quick Demo Account</p>
+          <span id="lg-quick-hint" class="text-[11px] text-slate-400">Click to auto-sign in for demo</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {% for acc in quick_accounts %}
           <button type="button"
             onclick="quickDemoSignIn('{{ acc.username }}', '{{ acc.password }}')"
-            class="text-left p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition group">
+            class="text-left p-3 rounded-2xl border border-[#E6ECF5] bg-[#F8FAFC] hover:border-blue-400 hover:bg-blue-50/60 transition group">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-900 group-hover:text-blue-700">{{ acc.role_label }}</span>
-              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{{ acc.username }}</span>
+              <span class="lg-role-label text-xs font-bold text-slate-900 group-hover:text-[#2563EB]" data-role="{{ acc.role }}">{{ acc.role_label }}</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">{{ acc.username }}</span>
             </div>
-            <p class="text-[11px] text-slate-500 mt-1">
+            <p class="lg-role-desc text-[11px] text-slate-500 mt-1" data-role="{{ acc.role }}">
               {% if acc.role == 'analyst' %}Full analysis, raw logs, Open review / Monitor
               {% elif acc.role == 'manager' %}Close cases, full Audit Trail, Export CSV/JSON
               {% elif acc.role == 'admin' %}Users, RBAC, Model Lab, Reset demo (pw: 123)
@@ -145,12 +165,82 @@
 
   <script>
     let lgLang = localStorage.getItem('dw_lang') || 'en';
+    let lgTheme = localStorage.getItem('dw_theme') === 'dark' ? 'dark' : 'light';
+
+    function renderLoginTheme() {
+      const dark = lgTheme === 'dark';
+      document.documentElement.classList.toggle('dw-dark', dark);
+      document.getElementById('lg-theme-light').classList.toggle('active', !dark);
+      document.getElementById('lg-theme-dark').classList.toggle('active', dark);
+    }
+
+    function toggleLoginTheme(ev) {
+      lgTheme = lgTheme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('dw_theme', lgTheme);
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (document.startViewTransition && !reduced) {
+        const btn = (ev && ev.currentTarget) || document.querySelector('.dw-theme-toggle');
+        const rect = btn ? btn.getBoundingClientRect() : null;
+        const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+        const y = rect ? rect.top + rect.height / 2 : 60;
+        const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+        document.documentElement.classList.add('dw-vt-theme');
+        const vt = document.startViewTransition(() => renderLoginTheme());
+        vt.ready.then(() => {
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+            { duration: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+          );
+        }).catch(() => {});
+        vt.finished.finally(() => document.documentElement.classList.remove('dw-vt-theme'));
+        return;
+      }
+      document.documentElement.classList.add('dw-theme-switching');
+      renderLoginTheme();
+      setTimeout(() => document.documentElement.classList.remove('dw-theme-switching'), 360);
+    }
 
     function renderLoginLang() {
       const vi = lgLang === 'vi';
       document.documentElement.lang = lgLang;
+      document.title = vi ? 'Đăng nhập — DataWatch' : 'Sign in — DataWatch';
       document.getElementById('lg-flag-vn').classList.toggle('active', vi);
       document.getElementById('lg-flag-us').classList.toggle('active', !vi);
+      document.getElementById('lg-brand-sub').textContent = vi ? 'Giám sát an ninh' : 'Insider Risk DSS';
+      document.getElementById('lg-env-badge').textContent = vi
+        ? 'Môi trường Ngoại tuyến / Sandbox – Chỉ dùng dữ liệu giả lập'
+        : 'Offline / Sandbox Environment – Synthetic Data Only';
+      document.getElementById('lg-footer').textContent = vi
+        ? 'Hệ Hỗ Trợ Ra Quyết Định • Dữ liệu giả lập / CERT Sandbox'
+        : 'Decision Support Systems • CERT / Synthetic Sandbox';
+      document.getElementById('lg-portal-badge').textContent = vi ? 'CỔNG TRUY CẬP PHÂN QUYỀN RBAC' : 'RBAC ACCESS PORTAL';
+      document.getElementById('lg-quick-title').textContent = vi ? 'Tài khoản Demo nhanh' : 'Quick Demo Account';
+      const lockedEl = document.getElementById('lg-locked-notice');
+      if (lockedEl) lockedEl.textContent = vi ? 'Tài khoản đã bị Quản trị viên khóa.' : 'Portal account locked by Administrator.';
+
+      const roleNames = vi
+        ? { admin: 'Quản trị hệ thống', analyst: 'Nhân viên bảo mật', manager: 'Trưởng nhóm / Kiểm toán', viewer: 'Người quan sát' }
+        : { admin: 'System Admin', analyst: 'Security Analyst', manager: 'Security Manager', viewer: 'Viewer / Observer' };
+      const roleDescs = vi
+        ? {
+            analyst: 'Phân tích đầy đủ, xem log thô, Mở xác minh / Theo dõi',
+            manager: 'Đóng hồ sơ, xem toàn bộ Audit Trail, xuất CSV/JSON',
+            admin: 'Quản lý tài khoản, RBAC, Model Lab, Đặt lại demo (mk: 123)',
+            viewer: 'Chỉ xem KPI ẩn danh; bị chặn log thô & thao tác duyệt',
+          }
+        : {
+            analyst: 'Full analysis, raw logs, Open review / Monitor',
+            manager: 'Close cases, full Audit Trail, Export CSV/JSON',
+            admin: 'Users, RBAC, Model Lab, Reset demo (pw: 123)',
+            viewer: 'Anonymized KPIs only; raw logs & actions blocked',
+          };
+      document.querySelectorAll('.lg-role-label').forEach((el) => {
+        if (roleNames[el.dataset.role]) el.textContent = roleNames[el.dataset.role];
+      });
+      document.querySelectorAll('.lg-role-desc').forEach((el) => {
+        if (roleDescs[el.dataset.role]) el.textContent = roleDescs[el.dataset.role];
+      });
+
       document.getElementById('lg-heading').textContent = vi ? 'Đăng nhập DataWatch' : 'Sign in to DataWatch';
       document.getElementById('lg-sub').textContent = vi
         ? 'Xác thực tài khoản để truy cập không gian làm việc theo đúng phân quyền RBAC.'
@@ -176,7 +266,16 @@
     function toggleLoginLang() {
       lgLang = lgLang === 'vi' ? 'en' : 'vi';
       localStorage.setItem('dw_lang', lgLang);
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (document.startViewTransition && !reduced) {
+        document.documentElement.classList.add('dw-vt-lang');
+        const vt = document.startViewTransition(() => renderLoginLang());
+        vt.finished.finally(() => document.documentElement.classList.remove('dw-vt-lang'));
+        return;
+      }
+      document.documentElement.classList.add('dw-lang-fallback');
       renderLoginLang();
+      setTimeout(() => document.documentElement.classList.remove('dw-lang-fallback'), 260);
     }
 
     async function submitCredentials(username, password) {
@@ -218,6 +317,7 @@
       submitCredentials(username, password);
     }
 
+    renderLoginTheme();
     renderLoginLang();
   </script>
 </body>

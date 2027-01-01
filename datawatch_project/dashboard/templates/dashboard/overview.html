@@ -1,139 +1,364 @@
 {% extends "dashboard/base.html" %}
 {% block content %}
 {% if perms.is_anonymized_overview %}
-<div class="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-4 text-xs text-amber-900">
+<div class="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-4 text-xs text-amber-900">
   <div>
     <strong>Viewer / Observer (Anonymized Read-Only):</strong> Monitored user identities are masked. Interactive What-if threshold controls, Live Replay, and case decisions are restricted by RBAC.
   </div>
-  <span class="shrink-0 px-2 py-0.5 font-bold bg-amber-100 text-amber-800 rounded">READ-ONLY</span>
+  <span class="shrink-0 px-2.5 py-0.5 font-bold bg-amber-100 text-amber-800 rounded-full">READ-ONLY</span>
 </div>
 {% endif %}
 
-<!-- Priority band: what needs attention, plus the shared alert threshold -->
-<section class="rounded-2xl bg-[#172B4D] text-white p-5 mb-5 shadow-sm grid grid-cols-1 xl:grid-cols-12 gap-5">
-  <div class="xl:col-span-7 flex flex-col justify-between gap-4">
-    <div>
-      <p class="text-[11px] font-bold uppercase tracking-wider text-blue-200">What needs attention now</p>
-      <h2 id="hero-headline" class="text-2xl font-extrabold mt-1 leading-tight">&nbsp;</h2>
-      <p id="hero-sub" class="text-sm text-slate-300 mt-1">&nbsp;</p>
+<!-- DDR SYSTEM STYLE HERO BANNER -->
+<section class="dw-ddr-hero p-5 sm:p-6 mb-5">
+  <div class="relative z-10 grid grid-cols-1 xl:grid-cols-12 gap-5 items-center">
+    <!-- Left Greeting + Live Priority Headline -->
+    <div class="xl:col-span-6 space-y-2.5">
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+        <span id="ddr-hello-prefix">Hello,</span> {{ profile.display_name|default:request.user.username }}!
+      </h2>
+      <p id="hero-headline" class="text-sm sm:text-base font-semibold text-slate-700">&nbsp;</p>
+      <p id="hero-sub" class="text-xs text-slate-500">&nbsp;</p>
+      <div id="hero-segments" class="flex flex-wrap gap-2 pt-1" role="group" aria-label="Filter by risk level"></div>
     </div>
-    <div id="hero-segments" class="flex flex-wrap gap-2" role="group" aria-label="Filter by risk level"></div>
+
+    <!-- Right 2 Floating Stat Pills (matching DDR System top-right Data Assets + Endpoints Access) -->
+    <div class="xl:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <!-- Pill 1: Behavioral Health Ring -->
+      <div class="dw-ddr-stat-pill p-4 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-slate-800" data-i18n="ov.chart.donut">Normal vs Anomalous Ratio</p>
+          <p class="text-xs text-slate-500 mt-1.5 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-[#2563EB] inline-block shrink-0"></span>
+            <span id="ddr-pill-normal-text" class="truncate">0 / 0</span>
+          </p>
+          <p id="ddr-pill-anom-text" class="text-[11px] text-slate-400 mt-0.5 truncate">&nbsp;</p>
+        </div>
+        <div class="relative w-16 h-16 shrink-0">
+          <svg id="hero-donut-svg" viewBox="0 0 42 42" class="w-full h-full -rotate-90"></svg>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <span id="donut-center-pct" class="text-xs font-extrabold text-slate-900">73%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pill 2: Monitored Accounts Access -->
+      <div class="dw-ddr-stat-pill p-4 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-slate-800" data-i18n="ov.kpi.users">Monitored Accounts</p>
+          <p class="text-xs text-slate-500 mt-1.5 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-[#0EA5A4] inline-block shrink-0"></span>
+            <span class="font-bold text-[#2563EB] text-sm font-mono" id="ddr-pill-users">120</span>
+            <span id="ddr-pill-window" class="text-slate-400">5d</span>
+          </p>
+          <p id="ddr-pill-high-text" class="text-[11px] text-slate-400 mt-0.5 truncate">&nbsp;</p>
+        </div>
+        <div class="w-14 h-14 rounded-full bg-gradient-to-br from-blue-50 to-sky-100 border border-blue-200/70 flex items-center justify-center shrink-0">
+          <div class="w-10 h-10 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow-md shadow-blue-500/25">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-5 5m5-5l5 5"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DDR SYSTEM STYLE 2 QUICK ACTION GROUPS (6 TILES) -->
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+  <div class="dw-card p-2 grid grid-cols-3 gap-1">
+    <a href="/logs" class="dw-quick-tile">
+      <span class="dw-quick-icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </span>
+      <span data-i18n="nav.logs">Activity Monitoring</span>
+    </a>
+    <button type="button" onclick="{% if perms.can_run_replay %}DataWatch.runGlobalReplay(){% else %}document.getElementById('events-section').scrollIntoView({behavior:'smooth'}){% endif %}" class="dw-quick-tile">
+      <span class="dw-quick-icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-5.197-3.03A1 1 0 008 9v6a1 1 0 001.555.832l5.197-3.03a1 1 0 000-1.664z"/><circle cx="12" cy="12" r="9"/></svg>
+      </span>
+      <span data-i18n="hdr.start">Start / Analyze</span>
+    </button>
+    <button type="button" onclick="document.getElementById('whatif-card').scrollIntoView({behavior:'smooth'})" class="dw-quick-tile">
+      <span class="dw-quick-icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/></svg>
+      </span>
+      <span data-i18n="ov.whatif.title">What-if Threshold Simulation</span>
+    </button>
   </div>
 
-  <div class="xl:col-span-5 bg-white text-[#1E293B] rounded-xl p-4">
-    <div class="flex items-center justify-between gap-3">
-      <span class="text-xs font-bold uppercase tracking-wider text-slate-600" data-i18n="ov.whatif.title">What-if Threshold Simulation</span>
-      <span id="threshold-value-pill" class="px-2.5 py-0.5 text-lg font-extrabold bg-[#2563EB] text-white rounded-md font-mono">{{ state.threshold }}</span>
+  <div class="dw-card p-2 grid grid-cols-3 gap-1">
+    <a href="/risk-analysis" class="dw-quick-tile">
+      <span class="dw-quick-icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3v18M6 13v8M16 8v13M21 16v5"/></svg>
+      </span>
+      <span data-i18n="nav.risk_analysis">Risk Analysis</span>
+    </a>
+    <a href="{% if perms.can_view_audit %}/audit{% else %}/reports{% endif %}" class="dw-quick-tile">
+      <span class="dw-quick-icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+      </span>
+      <span data-i18n="nav.reports">Reports</span>
+    </a>
+    <a href="/anomalies" class="dw-quick-tile">
+      <span class="dw-quick-icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+      </span>
+      <span data-i18n="nav.anomalies">Anomaly Detection</span>
+    </a>
+  </div>
+</section>
+
+<!-- DDR SYSTEM STYLE HORIZONTAL PERFORMANCE / 5 KPI STRIP -->
+<section class="dw-card p-5 mb-5">
+  <div class="flex items-center justify-between mb-4">
+    <h3 class="text-sm font-bold text-slate-900">Security Monitoring Overview</h3>
+    <a href="/risk-analysis" class="text-xs font-semibold text-[#2563EB] hover:underline">Details &gt;</a>
+  </div>
+  <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4 divide-y md:divide-y-0 xl:divide-x divide-slate-100">
+    <!-- 1. Monitored Accounts -->
+    <a href="/monitored-users" class="flex items-start justify-between gap-2.5 pt-2 md:pt-0 xl:pl-0 group">
+      <div class="min-w-0">
+        <p class="text-[11px] font-semibold text-slate-500 leading-snug" data-i18n="ov.kpi.users">Monitored Accounts</p>
+        <p id="kpi-users" class="text-2xl font-extrabold text-slate-900 mt-1 group-hover:text-[#2563EB]">120</p>
+        <p id="kpi-note-users" class="text-[11px] text-slate-400 mt-0.5 leading-snug"></p>
+      </div>
+      <span class="w-9 h-9 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center shrink-0 mt-0.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      </span>
+    </a>
+
+    <!-- 2. Activities Today -->
+    <a href="/logs" class="flex items-start justify-between gap-2.5 pt-2 md:pt-0 xl:pl-4 group">
+      <div class="min-w-0">
+        <p class="text-[11px] font-semibold text-slate-500 leading-snug" data-i18n="ov.kpi.activities">Activities Today</p>
+        <p id="kpi-activities" class="text-2xl font-extrabold text-slate-900 mt-1 group-hover:text-[#2563EB]">1,080</p>
+        <p id="kpi-note-activities" class="text-[11px] text-slate-400 mt-0.5 leading-snug"></p>
+      </div>
+      <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 mt-0.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+      </span>
+    </a>
+
+    <!-- 3. Anomalies Detected -->
+    <a href="/logs?anomalous=1" class="flex items-start justify-between gap-2.5 pt-2 md:pt-0 xl:pl-4 group">
+      <div class="min-w-0">
+        <p class="text-[11px] font-semibold text-slate-500 leading-snug" data-i18n="ov.kpi.anomalies">Anomalies Detected</p>
+        <p id="kpi-anomalies" class="text-2xl font-extrabold text-slate-900 mt-1 group-hover:text-amber-600">17</p>
+        <p id="kpi-note-anomalies" class="text-[11px] text-slate-400 mt-0.5 leading-snug"></p>
+      </div>
+      <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+      </span>
+    </a>
+
+    <!-- 4. High Risk Accounts -->
+    <button type="button" onclick="filterEvents('High')" class="flex items-start justify-between gap-2.5 pt-2 md:pt-0 xl:pl-4 text-left group">
+      <div class="min-w-0">
+        <p class="text-[11px] font-semibold text-slate-500 leading-snug" data-i18n="ov.kpi.high_users">High-Risk Accounts</p>
+        <p id="kpi-high-users" class="text-2xl font-extrabold text-[#DC2626] mt-1">6</p>
+        <p id="kpi-note-high" class="text-[11px] text-slate-400 mt-0.5 leading-snug"></p>
+      </div>
+      <span class="w-9 h-9 rounded-xl bg-red-50 text-[#DC2626] flex items-center justify-center shrink-0 mt-0.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/></svg>
+      </span>
+    </button>
+
+    <!-- 5. Unresolved Alerts -->
+    <a href="/alerts" class="flex items-start justify-between gap-2.5 pt-2 md:pt-0 xl:pl-4 group">
+      <div class="min-w-0">
+        <p class="text-[11px] font-semibold text-slate-500 leading-snug" data-i18n="ov.kpi.open_cases">Unresolved Alerts</p>
+        <p id="kpi-open-cases" class="text-2xl font-extrabold text-slate-900 mt-1 group-hover:text-emerald-600">4</p>
+        <p id="kpi-note-open" class="text-[11px] text-slate-400 mt-0.5 leading-snug"></p>
+      </div>
+      <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </span>
+    </a>
+  </div>
+</section>
+
+<!-- COMPACT WHAT-IF THRESHOLD SIMULATION BAR (Preserves 100% DSS What-if workflow) -->
+<section id="whatif-card" class="dw-card p-4 mb-5 scroll-mt-24">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
+      <span class="text-xs font-bold uppercase tracking-wider text-slate-700" data-i18n="ov.whatif.title">What-if Threshold Simulation</span>
+      <span id="threshold-value-pill" class="px-2.5 py-0.5 text-sm font-extrabold bg-[#2563EB] text-white rounded-lg font-mono">{{ state.threshold }}</span>
+      <div class="flex items-center gap-2.5 flex-1 max-w-sm">
+        <span class="text-xs font-mono text-slate-400">50</span>
+        <input id="threshold-slider" type="range" min="50" max="90" step="1" value="{{ state.threshold }}" aria-label="Alert threshold"
+          {% if not perms.can_drag_threshold %}disabled{% endif %} class="dw-slider flex-1 min-w-[120px]" />
+        <span class="text-xs font-mono text-slate-400">90</span>
+      </div>
     </div>
-    <div class="flex items-center gap-3 mt-3">
-      <span class="text-xs font-mono text-slate-500">50</span>
-      <input id="threshold-slider" type="range" min="50" max="90" step="1" value="{{ state.threshold }}" aria-label="Alert threshold"
-        {% if not perms.can_drag_threshold %}disabled{% endif %} class="dw-slider flex-1 min-w-[120px]" />
-      <span class="text-xs font-mono text-slate-500">90</span>
-    </div>
-    <div class="flex flex-wrap items-center justify-between gap-2 mt-3">
-      <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Observation window">
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <div class="inline-flex rounded-lg border border-slate-200 bg-[#F4F7FB] p-0.5" role="group" aria-label="Observation window">
         {% for days, label in window_choices %}
         <button type="button" data-window="{{ days }}" onclick="setWindowDays({{ days }})" {% if not perms.can_drag_threshold %}disabled{% endif %} class="win-btn">{{ label }}</button>
         {% endfor %}
       </div>
       {% if perms.can_drag_threshold %}
-      <div class="flex items-center gap-2">
-        <button id="whatif-discard" type="button" onclick="discardPreview()" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-100">Discard</button>
-        <button id="whatif-save" type="button" onclick="saveThresholdPolicy()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] text-white hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 transition" data-i18n="ov.whatif.save">Save policy</button>
-      </div>
+      <button id="whatif-discard" type="button" onclick="discardPreview()" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-100">Discard</button>
+      <button id="whatif-save" type="button" onclick="saveThresholdPolicy()" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] text-white hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 transition" data-i18n="ov.whatif.save">Save policy</button>
       {% endif %}
     </div>
-    <p id="whatif-impact" class="text-xs mt-3 min-h-[16px]" aria-live="polite"></p>
+  </div>
+  <p id="whatif-impact" class="text-xs mt-2 min-h-[16px]" aria-live="polite"></p>
+</section>
+
+<!-- DDR SYSTEM STYLE ROW: MULTI-LINE ACTIVITY CHART (8 cols) + OPERATION OVERVIEW (4 cols) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
+  <!-- Chart 1: Multi-line Activity Deviation Over Time (DDR Active Endpoints style) -->
+  <div class="lg:col-span-8 dw-card p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900" data-i18n="ov.chart.trend">Activity deviation over time</h2>
+        <p class="text-xs text-slate-500" data-i18n="ov.chart.trend_sub">Account activity &amp; anomaly signals over time</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#2563EB]"></span><span>Deviations</span></span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#DC2626]"></span><span>High alerts</span></span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0EA5A4]"></span><span>Normal</span></span>
+      </div>
+    </div>
+    <div class="relative w-full h-60" id="trend-chart-wrapper">
+      <svg id="trend-svg" class="w-full h-full"></svg>
+      <div id="trend-tooltip" class="dw-chart-tooltip"></div>
+    </div>
+  </div>
+
+  <!-- Operation Overview Card (DDR System right panel) -->
+  <div class="lg:col-span-4 dw-card p-5 flex flex-col justify-between">
+    <div>
+      <h2 class="text-sm font-bold text-slate-900 mb-3.5">Operation Overview</h2>
+      <div class="space-y-3 text-xs">
+        <div class="flex items-center justify-between py-1 border-b border-slate-100">
+          <span class="flex items-center gap-2.5 text-slate-600">
+            <span class="w-2 h-2 rounded-full bg-red-500"></span>
+            <span data-i18n="ov.kpi.high_users">High-Risk Accounts</span>
+          </span>
+          <strong id="op-high-count" class="font-mono text-sm text-slate-900">0</strong>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-slate-100">
+          <span class="flex items-center gap-2.5 text-slate-600">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span data-i18n="ov.kpi.open_cases">Unresolved Alerts</span>
+          </span>
+          <strong id="op-open-count" class="font-mono text-sm text-slate-900">0</strong>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-slate-100">
+          <span class="flex items-center gap-2.5 text-slate-600">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>System Status</span>
+          </span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-emerald-50 text-emerald-700">Normal</span>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-slate-100">
+          <span class="flex items-center gap-2.5 text-slate-600">
+            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+            <span>Monitored Channels</span>
+          </span>
+          <strong class="font-mono text-sm text-slate-900">4</strong>
+        </div>
+        <div class="flex items-center justify-between py-1">
+          <span class="flex items-center gap-2.5 text-slate-600">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <span>Alert threshold</span>
+          </span>
+          <strong id="op-threshold-val" class="font-mono text-sm text-[#2563EB]">{{ state.threshold }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Web & Mobile Decisions -->
+    <div class="mt-4 pt-3.5 border-t border-slate-100">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold text-slate-800">Recent decisions</span>
+        {% if perms.can_view_audit %}<a href="/audit" class="text-[11px] font-semibold text-[#2563EB] hover:underline">View Audit Trail →</a>{% endif %}
+      </div>
+      <div id="decision-feed" class="max-h-36 overflow-y-auto pr-1"></div>
+    </div>
   </div>
 </section>
 
-<!-- 5 KPI Statistics Cards (each opens the matching list) -->
-<section class="grid grid-cols-2 xl:grid-cols-5 gap-3 sm:gap-4 mb-6">
-  <!-- 1. Monitored Accounts -->
-  <a href="/monitored-users" class="dw-card-link bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <div class="absolute top-3 right-3 flex">
-      <span class="p-2 rounded-lg bg-blue-50 text-[#2563EB]">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-      </span>
-    </div>
-    <p id="kpi-users" class="text-2xl font-extrabold text-[#1E293B] ">120</p>
-    <p class="text-xs font-semibold text-[#64748B] mt-0.5" data-i18n="ov.kpi.users">Monitored Accounts</p>
-    <p id="kpi-note-users" class="text-[11px] text-slate-500 mt-1"></p>
-  </a>
+<!-- DDR SYSTEM STYLE TAB STRIP + REFRESH BAR -->
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+  <div class="dw-tab-strip" role="tablist">
+    <button type="button" data-risk-tab="All" onclick="setRiskTab('All')" class="dw-tab-btn active">All levels</button>
+    <button type="button" data-risk-tab="High" onclick="setRiskTab('High')" class="dw-tab-btn">High</button>
+    <button type="button" data-risk-tab="Medium" onclick="setRiskTab('Medium')" class="dw-tab-btn">Medium</button>
+    <button type="button" data-risk-tab="Low" onclick="setRiskTab('Low')" class="dw-tab-btn">Low</button>
+  </div>
 
-  <!-- 2. Activities Today -->
-  <a href="/logs" class="dw-card-link bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <div class="absolute top-3 right-3 flex">
-      <span class="p-2 rounded-lg bg-indigo-50 text-indigo-600">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>
-      </span>
-    </div>
-    <p id="kpi-activities" class="text-2xl font-extrabold text-[#1E293B] ">1,080</p>
-    <p class="text-xs font-semibold text-[#64748B] mt-0.5" data-i18n="ov.kpi.activities">Activities Today</p>
-    <p id="kpi-note-activities" class="text-[11px] text-slate-500 mt-1"></p>
-  </a>
+  <div class="flex flex-wrap items-center gap-2">
+    <button id="clear-filter" type="button" onclick="filterEvents('All')" class="hidden px-2.5 py-1.5 text-xs font-semibold text-slate-600 rounded-lg hover:bg-white">Clear filter</button>
+    <select id="filter-log-type" onchange="loadOverview()" aria-label="Channel" class="text-xs border border-[#DCE5F2] rounded-lg px-3 py-1.5 bg-white text-slate-700 font-medium">
+      <option value="All">All channels</option>
+      <option value="Logon">Logon</option>
+      <option value="File">File</option>
+      <option value="Device">Device</option>
+      <option value="Email">Email</option>
+    </select>
+    <button type="button" onclick="loadOverview()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-[#DCE5F2] text-slate-700 rounded-lg hover:bg-slate-50 transition">
+      <svg class="w-3.5 h-3.5 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+      <span>Refresh</span>
+    </button>
+  </div>
+</div>
 
-  <!-- 3. Anomalies Detected -->
-  <a href="/logs?anomalous=1" class="dw-card-link bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <div class="absolute top-3 right-3 flex">
-      <span class="p-2 rounded-lg bg-amber-50 text-[#F59E0B]">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-      </span>
+<!-- DDR SYSTEM STYLE CONCENTRIC RING CHARTS PAIR (Risk Distribution + Anomalous Breakdown) -->
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+  <!-- Concentric Ring 1: Risk Level Distribution (DDR Risk Resolution Rate style) -->
+  <div class="dw-card p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-bold text-slate-900" data-i18n="ov.chart.tier4">Risk Level Distribution (click a bar to filter)</h2>
+      <a href="/risk-analysis" class="text-xs font-semibold text-[#2563EB] hover:underline">Details &gt;</a>
     </div>
-    <p id="kpi-anomalies" class="text-2xl font-extrabold text-[#1E293B] ">17</p>
-    <p class="text-xs font-semibold text-[#64748B] mt-0.5" data-i18n="ov.kpi.anomalies">Anomalies Detected</p>
-    <p id="kpi-note-anomalies" class="text-[11px] text-slate-500 mt-1"></p>
-  </a>
+    <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+      <div class="sm:col-span-5 flex justify-center">
+        <svg id="risk-ring-svg" class="w-40 h-40" viewBox="0 0 140 140"></svg>
+      </div>
+      <div id="risk-ring-legend" class="sm:col-span-7 space-y-2.5"></div>
+    </div>
+  </div>
 
-  <!-- 4. High Risk Accounts -->
-  <button type="button" onclick="filterEvents('High')" class="dw-card-link bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <div class="absolute top-3 right-3 flex">
-      <span class="p-2 rounded-lg bg-red-50 text-[#DC2626]">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/></svg>
-      </span>
+  <!-- Concentric Ring 2: Normal vs Anomalous + Behavior Breakdown (DDR Approval Rate style) -->
+  <div class="dw-card p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-bold text-slate-900" data-i18n="ov.chart.categories">Anomalous Behavior Breakdown</h2>
+      <a href="/anomalies" class="text-xs font-semibold text-[#2563EB] hover:underline">Details &gt;</a>
     </div>
-    <p id="kpi-high-users" class="text-2xl font-extrabold text-[#DC2626] ">6</p>
-    <p class="text-xs font-semibold text-[#64748B] mt-0.5" data-i18n="ov.kpi.high_users">High-Risk Accounts</p>
-    <p id="kpi-note-high" class="text-[11px] text-slate-500 mt-1"></p>
-  </button>
-
-  <!-- 5. Unresolved Alerts -->
-  <a href="/alerts" class="dw-card-link bg-white p-4 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <div class="absolute top-3 right-3 flex">
-      <span class="p-2 rounded-lg bg-emerald-50 text-[#16A34A]">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-      </span>
+    <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+      <div class="sm:col-span-5 flex flex-col items-center">
+        <div class="relative w-36 h-36">
+          <svg id="donut-svg" viewBox="0 0 42 42" class="w-full h-full -rotate-90"></svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span id="donut-center-pct-2" class="text-lg font-extrabold text-slate-900">73%</span>
+            <span class="text-[10px] text-slate-400 uppercase font-semibold">Normal</span>
+          </div>
+        </div>
+        <div id="donut-legend" class="flex items-center gap-3 mt-2 text-[11px]"></div>
+      </div>
+      <div id="horiz-categories-chart" class="sm:col-span-7 space-y-2"></div>
     </div>
-    <p id="kpi-open-cases" class="text-2xl font-extrabold text-[#1E293B] ">4</p>
-    <p class="text-xs font-semibold text-[#64748B] mt-0.5" data-i18n="ov.kpi.open_cases">Unresolved Alerts</p>
-    <p id="kpi-note-open" class="text-[11px] text-slate-500 mt-1"></p>
-  </a>
+  </div>
 </section>
 
-<!-- Work queue + selected case -->
-<section id="events-section" class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6 scroll-mt-4">
-  <div class="lg:col-span-8 bg-white rounded-xl border border-[#E2E8F0] shadow-sm">
+<!-- WORK QUEUE + SELECTED CASE PANEL (Preserves 100% DataWatch Decision Workflow) -->
+<section id="events-section" class="grid grid-cols-1 lg:grid-cols-12 gap-5 scroll-mt-24">
+  <div class="lg:col-span-8 dw-card overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-3 p-5 pb-3">
       <div>
-        <h2 class="font-bold text-base text-[#1E293B]" data-i18n="ov.table.title">Cases to work through</h2>
-        <p class="text-xs text-[#64748B]">Highest score first. Pick a row, or use the ↑ ↓ keys.</p>
+        <h2 class="font-bold text-base text-slate-900" data-i18n="ov.table.title">Cases to work through</h2>
+        <p class="text-xs text-slate-500">Highest score first. Pick a row, or use the ↑ ↓ keys.</p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="clear-filter" type="button" onclick="filterEvents('All')" class="hidden px-2.5 py-1.5 text-xs font-semibold text-slate-600 rounded-lg hover:bg-slate-100">Clear filter</button>
-        <select id="filter-log-type" onchange="loadOverview()" aria-label="Channel" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
-          <option value="All">All channels</option>
-          <option value="Logon">Logon</option>
-          <option value="File">File</option>
-          <option value="Device">Device</option>
-          <option value="Email">Email</option>
-        </select>
-        <a href="/alerts" class="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-[#2563EB] border border-blue-200 rounded-lg hover:bg-blue-100" data-i18n="ov.table.view_all">View all events →</a>
-      </div>
+      <a href="/alerts" class="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-[#2563EB] border border-blue-200 rounded-lg hover:bg-blue-100" data-i18n="ov.table.view_all">View all events →</a>
     </div>
     <div class="overflow-x-auto">
       <table class="w-full text-xs text-left">
-        <thead class="font-semibold text-slate-500 border-y border-slate-200 bg-slate-50">
+        <thead class="font-semibold text-slate-500 border-y border-slate-100 bg-[#F8FAFC]">
           <tr>
             <th class="py-2.5 px-5">Account</th>
             <th class="py-2.5 px-2" data-i18n="common.activity_type">Type</th>
@@ -147,7 +372,7 @@
     </div>
   </div>
 
-  <div id="case-panel" class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm flex flex-col justify-between">
+  <div id="case-panel" class="lg:col-span-4 dw-card p-5 flex flex-col justify-between">
     <div>
       <div class="flex items-start justify-between gap-2">
         <div>
@@ -164,13 +389,13 @@
       <div id="sel-signals-list" class="space-y-2.5"></div>
 
       <div class="mt-4 flex items-center gap-2">
-        <a id="sel-timeline-link" href="/timeline/" class="flex-1 text-center py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200">Behavior</a>
-        <a id="sel-case-link" href="/cases" class="flex-1 text-center py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200">Full case</a>
+        <a id="sel-timeline-link" href="/timeline/" class="flex-1 text-center py-1.5 text-xs font-semibold text-slate-700 bg-[#F4F7FB] border border-slate-200 rounded-lg hover:bg-slate-100">Behavior</a>
+        <a id="sel-case-link" href="/cases" class="flex-1 text-center py-1.5 text-xs font-semibold text-slate-700 bg-[#F4F7FB] border border-slate-200 rounded-lg hover:bg-slate-100">Full case</a>
       </div>
     </div>
 
     <!-- Quick Decision Controls -->
-    <div class="mt-5 pt-4 border-t border-slate-200">
+    <div class="mt-5 pt-4 border-t border-slate-100">
       {% if perms.can_decide_review_monitor %}
       <label for="quick-decision-note" class="block text-xs font-semibold text-slate-700 mb-1.5">
         <span data-i18n="ov.sel.note">Decision note / Reason</span> <span class="text-red-600">*</span>
@@ -182,10 +407,10 @@
         <button type="button" onclick="submitQuickDecision('open_review')"
           class="py-2 px-3 bg-[#2563EB] text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition" data-i18n="ov.sel.open_review">Open review</button>
         <button type="button" onclick="submitQuickDecision('keep_monitoring')"
-          class="py-2 px-3 bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold rounded-lg hover:bg-slate-200 transition" data-i18n="ov.sel.monitor">Monitor</button>
+          class="py-2 px-3 bg-slate-100 text-slate-800 border border-slate-200 text-xs font-semibold rounded-lg hover:bg-slate-200 transition" data-i18n="ov.sel.monitor">Monitor</button>
       </div>
       {% else %}
-      <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600">
+      <div class="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200 text-xs text-slate-600">
         {% if role == 'admin' %}
         <strong>Separation of Duties:</strong> System Admin cannot submit analyst case decisions.
         {% else %}
@@ -194,61 +419,6 @@
       </div>
       {% endif %}
     </div>
-  </div>
-</section>
-
-<!-- Context charts -->
-<section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-  <!-- Chart 1: Line Chart - Activity deviation over time (7 cols) -->
-  <div class="lg:col-span-8 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-      <div>
-        <h2 class="text-sm font-bold text-[#1E293B]" data-i18n="ov.chart.trend">Activity deviation over time</h2>
-        <p class="text-xs text-[#64748B]" data-i18n="ov.chart.trend_sub">Account activity &amp; anomaly signals over time</p>
-      </div>
-      <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-500"><span class="w-2 h-2 rounded-full bg-[#DC2626]"></span><span>Day with High alerts</span></span>
-    </div>
-    <div class="relative w-full h-56" id="trend-chart-wrapper">
-      <svg id="trend-svg" class="w-full h-full" ></svg>
-      <div id="trend-tooltip" class="dw-chart-tooltip"></div>
-    </div>
-  </div>
-
-  <!-- Chart 2: Donut Chart - Normal vs Anomalous Activity Ratio (5 cols) -->
-  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm flex flex-col justify-between">
-    <h2 class="text-sm font-bold text-[#1E293B] mb-2" data-i18n="ov.chart.donut">Normal vs Anomalous Ratio</h2>
-    <div class="flex items-center justify-around gap-4 my-auto py-2">
-      <div class="relative w-36 h-36">
-        <svg id="donut-svg" viewBox="0 0 42 42" class="w-full h-full -rotate-90"></svg>
-        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span id="donut-center-pct" class="text-lg font-extrabold text-[#1E293B]">73%</span>
-          <span class="text-[10px] text-slate-400 uppercase font-semibold">Normal</span>
-        </div>
-      </div>
-      <div id="donut-legend" class="space-y-2.5 text-xs"></div>
-    </div>
-  </div>
-
-  <!-- Recent decisions from Web and Mobile -->
-  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm flex flex-col">
-    <h2 class="text-sm font-bold text-[#1E293B]">Recent decisions</h2>
-    <p class="text-xs text-[#64748B] mb-3">From Web and Mobile, newest first</p>
-    <div id="decision-feed" class="flex-1"></div>
-    {% if perms.can_view_audit %}<a href="/audit" class="mt-3 text-xs font-semibold text-[#2563EB] hover:underline">View Audit Trail →</a>{% endif %}
-  </div>
-
-  <!-- Chart 3: Vertical Bar Chart - Risk Level Distribution  -->
-  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <h2 class="text-sm font-bold text-[#1E293B] mb-3" data-i18n="ov.chart.tier4">Risk Level Distribution (click a bar to filter)</h2>
-    <div class="w-full h-72">
-      <svg id="risk-bar-svg" class="w-full h-full" viewBox="0 0 360 290"></svg>
-    </div>
-  </div>
-
-  <!-- Chart 4: Horizontal Bar Chart - Anomaly Categories Breakdown  -->
-  <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-sm">
-    <h2 class="text-sm font-bold text-[#1E293B] mb-3" data-i18n="ov.chart.categories">Anomalous Behavior Breakdown</h2>
-    <div id="horiz-categories-chart" class="space-y-2.5"></div>
   </div>
 </section>
 {% endblock %}
@@ -269,11 +439,12 @@
 
   let savedThreshold = currentThreshold;
   let savedWindow = currentWindow;
-
   const isPreview = () => currentThreshold !== savedThreshold || currentWindow !== savedWindow;
 
   function updateBandLabels(t) {
     document.getElementById('threshold-value-pill').textContent = t;
+    const opT = document.getElementById('op-threshold-val');
+    if (opT) opT.textContent = t;
     const saveBtn = document.getElementById('whatif-save');
     if (saveBtn) saveBtn.disabled = !isPreview();
     document.getElementById('whatif-discard')?.classList.toggle('hidden', !isPreview());
@@ -284,11 +455,11 @@
     const vi = DataWatch.getLang() === 'vi';
     if (!isPreview()) {
       savedHighCount = highCount;
-      el.className = 'text-xs mt-3 min-h-[16px] text-slate-500';
+      el.className = 'text-xs mt-2 min-h-[16px] text-slate-500';
       el.textContent = vi ? 'Đang áp dụng chung cho Web và Mobile. Kéo để xem thử trước khi lưu.' : 'In use on Web and Mobile. Drag to preview before saving.';
       return;
     }
-    el.className = 'text-xs mt-3 min-h-[16px] font-semibold text-amber-700';
+    el.className = 'text-xs mt-2 min-h-[16px] font-semibold text-amber-700';
     el.textContent = vi
       ? `Đang xem thử, chưa lưu: mức Cao ${savedHighCount ?? '–'} → ${highCount} hồ sơ.`
       : `Preview, not saved: High goes from ${savedHighCount ?? '–'} to ${highCount} cases.`;
@@ -303,8 +474,21 @@
     loadOverview();
   }
 
+  function syncRiskTabs() {
+    document.querySelectorAll('[data-risk-tab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.riskTab === riskFilter);
+    });
+  }
+
+  function setRiskTab(risk) {
+    riskFilter = risk;
+    syncRiskTabs();
+    loadOverview();
+  }
+
   function filterEvents(risk) {
     riskFilter = risk === riskFilter ? 'All' : risk;
+    syncRiskTabs();
     loadOverview();
     const box = document.getElementById('events-section').getBoundingClientRect();
     if (box.top > window.innerHeight * 0.7) document.getElementById('events-section').scrollIntoView({ behavior: 'smooth' });
@@ -312,6 +496,7 @@
 
   function renderHero(d) {
     const vi = DataWatch.getLang() === 'vi';
+    document.getElementById('ddr-hello-prefix').textContent = vi ? 'Xin chào,' : 'Hello,';
     const { high_count: high, medium_count: medium, low_count: low, open_cases: open } = d.kpi;
     document.getElementById('hero-headline').textContent = vi
       ? (high ? `${high} hồ sơ mức Cao cần xác minh` : 'Không có hồ sơ nào ở mức Cao')
@@ -319,43 +504,64 @@
     document.getElementById('hero-sub').textContent = vi
       ? `${open} hồ sơ chưa xử lý xong trong ${currentWindow === 1 ? '24 giờ' : `${currentWindow} ngày`} gần nhất, ngưỡng ${currentThreshold}.`
       : `${open} still open in the last ${currentWindow === 1 ? '24 hours' : `${currentWindow} days`}, at threshold ${currentThreshold}.`;
+
     const counts = { High: high, Medium: medium, Low: low };
-    const colors = { High: '#F87171', Medium: '#FBBF24', Low: '#4ADE80' };
+    const colors = { High: '#DC2626', Medium: '#F59E0B', Low: '#16A34A' };
     document.getElementById('hero-segments').innerHTML = ['High', 'Medium', 'Low'].map((level) => `
-      <button type="button" class="dw-segment" data-segment="${level}" aria-pressed="${riskFilter === level}" onclick="filterEvents('${level}')" style="--seg:${colors[level]};flex-grow:${1 + counts[level] / Math.max(1, high + medium + low)}">
-        <span class="block text-2xl font-extrabold leading-none">${counts[level]}</span>
-        <span class="block text-xs font-semibold mt-1.5" data-risk-range="${level}"></span>
+      <button type="button" class="dw-segment" data-segment="${level}" aria-pressed="${riskFilter === level}" onclick="filterEvents('${level}')" style="--seg:${colors[level]}">
+        <span class="block text-lg font-extrabold leading-none">${counts[level]}</span>
+        <span class="block text-[11px] font-semibold mt-1" data-risk-range="${level}"></span>
       </button>`).join('');
     DataWatch.renderRiskRanges(currentThreshold);
     document.getElementById('clear-filter').classList.toggle('hidden', riskFilter === 'All');
+    syncRiskTabs();
+
+    // Update DDR Hero Floating Pills
+    const ratio = d.charts.normal_vs_anomalous;
+    document.getElementById('ddr-pill-normal-text').textContent = vi
+      ? `Bình thường: ${ratio.normal_count} / ${ratio.normal_count + ratio.anomalous_count}`
+      : `Normal: ${ratio.normal_count} / ${ratio.normal_count + ratio.anomalous_count}`;
+    document.getElementById('ddr-pill-anom-text').textContent = vi
+      ? `Bất thường: ${ratio.anomalous_count} (${ratio.anomalous_pct}%)`
+      : `Anomalous: ${ratio.anomalous_count} (${ratio.anomalous_pct}%)`;
+    document.getElementById('ddr-pill-users').textContent = d.kpi.users;
+    document.getElementById('ddr-pill-window').textContent = vi
+      ? (currentWindow === 1 ? '· 24 giờ' : `· ${currentWindow} ngày`)
+      : (currentWindow === 1 ? '· 24h' : `· ${currentWindow}d`);
+    document.getElementById('ddr-pill-high-text').textContent = vi
+      ? `${d.kpi.high_risk_users} tài khoản rủi ro cao`
+      : `${d.kpi.high_risk_users} high-risk accounts`;
+
+    // Operation Overview counts
+    document.getElementById('op-high-count').textContent = d.kpi.high_risk_users;
+    document.getElementById('op-open-count').textContent = d.kpi.open_cases;
   }
 
   async function loadDecisionFeed() {
     const el = document.getElementById('decision-feed');
     if (!canViewAudit) {
-      el.innerHTML = '<p class="text-xs text-slate-500">The Viewer role cannot see decisions.</p>';
+      el.innerHTML = '<p class="text-xs text-slate-400">The Viewer role cannot see decisions.</p>';
       return;
     }
     const res = await DataWatch.apiFetch('/api/audit');
     if (!res.ok) return;
-    const rows = (res.data.entries || []).slice(0, 5);
-    el.innerHTML = rows.length ? `<ol class="space-y-3">${rows.map((r) => `
+    const rows = (res.data.entries || []).slice(0, 4);
+    el.innerHTML = rows.length ? `<ol class="space-y-2.5">${rows.map((r) => `
       <li class="text-xs">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-semibold text-slate-900">${DataWatch.escapeHtml(DataWatch.phrase(r.action))}${/^EV-/.test(r.event_id) ? ` · ${DataWatch.escapeHtml(r.event_id)}` : ''}</span>
+          <span class="font-semibold text-slate-800 truncate">${DataWatch.escapeHtml(DataWatch.phrase(r.action))}${/^EV-/.test(r.event_id) ? ` · ${DataWatch.escapeHtml(r.event_id)}` : ''}</span>
           ${DataWatch.platformBadgeHtml(r.platform)}
         </div>
-        <p class="text-slate-600 line-clamp-1 mt-0.5" title="${DataWatch.escapeHtml(r.reason_note)}">${DataWatch.escapeHtml(r.reason_note)}</p>
-        <p class="text-[11px] text-slate-500 mt-0.5">${DataWatch.escapeHtml(r.reviewer)} · ${DataWatch.escapeHtml(r.timestamp.slice(0, 16))}</p>
-      </li>`).join('')}</ol>` : '<p class="text-xs text-slate-500">No decisions yet.</p>';
+        <p class="text-[11px] text-slate-500 line-clamp-1 mt-0.5" title="${DataWatch.escapeHtml(DataWatch.phrase(r.reason_note))}">${DataWatch.escapeHtml(DataWatch.phrase(r.reason_note))}</p>
+      </li>`).join('')}</ol>` : '<p class="text-xs text-slate-400">No decisions yet.</p>';
   }
 
   function highlightWindowButtons() {
     document.querySelectorAll('.win-btn').forEach((btn) => {
       const w = Number(btn.dataset.window);
       btn.className = w === currentWindow
-        ? 'win-btn px-3 py-1.5 text-xs font-semibold rounded-md bg-[#2563EB] text-white shadow-sm'
-        : 'win-btn px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:bg-white';
+        ? 'win-btn px-3 py-1 text-xs font-semibold rounded-md bg-[#2563EB] text-white shadow-sm'
+        : 'win-btn px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:bg-white';
     });
   }
 
@@ -392,47 +598,56 @@
 
     const W = Math.max(320, wrapper.clientWidth), H = wrapper.clientHeight;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const padL = 38, padR = 20, padT = 18, padB = 30;
+    const padL = 36, padR = 20, padT = 16, padB = 30;
     const plotW = W - padL - padR, plotH = H - padT - padB;
-    const maxVal = Math.max(8, ...series.map((d) => d.deviations + 2));
+    const maxVal = Math.max(8, ...series.map((d) => Math.max(d.deviations, d.high_alerts, Math.round((d.normal_ops || 10) / 8)) + 2));
 
     let gridHtml = '';
     for (let i = 0; i <= 4; i++) {
       const val = Math.round((maxVal / 4) * i);
       const y = padT + plotH - (plotH * i) / 4;
-      gridHtml += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E2E8F0" stroke-dasharray="4 4" />`;
-      gridHtml += `<text x="${padL - 7}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#94a3b8">${val}</text>`;
+      gridHtml += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#EEF2F7" />`;
+      gridHtml += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#94A3B8">${val}</text>`;
     }
 
     const stepX = series.length > 1 ? plotW / (series.length - 1) : plotW;
-    const pts = series.map((d, idx) => ({
-      x: padL + idx * stepX,
-      y: padT + plotH - (d.deviations / maxVal) * plotH,
-      ...d,
-    }));
+    const pts = series.map((d, idx) => {
+      const normScaled = Math.round((d.normal_ops || 24) / 8);
+      return {
+        x: padL + idx * stepX,
+        yDev: padT + plotH - (d.deviations / maxVal) * plotH,
+        yHigh: padT + plotH - (d.high_alerts / maxVal) * plotH,
+        yNorm: padT + plotH - (normScaled / maxVal) * plotH,
+        ...d,
+      };
+    });
 
-    const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-    const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${padT + plotH} L ${pts[0].x.toFixed(1)} ${padT + plotH} Z`;
+    const makePath = (key) => pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p[key].toFixed(1)}`).join(' ');
+    const devPath = makePath('yDev');
+    const highPath = makePath('yHigh');
+    const normPath = makePath('yNorm');
+    const areaPath = `${devPath} L ${pts[pts.length - 1].x.toFixed(1)} ${padT + plotH} L ${pts[0].x.toFixed(1)} ${padT + plotH} Z`;
 
     let dotsHtml = '';
     pts.forEach((p, idx) => {
-      dotsHtml += `<text x="${p.x}" y="${H - 9}" text-anchor="middle" font-size="11" fill="#64748B" font-weight="600">${DataWatch.escapeHtml(p.label)}</text>`;
-      dotsHtml += `<circle cx="${p.x}" cy="${p.y}" r="5.5" fill="#2563EB" stroke="#fff" stroke-width="2" class="cursor-pointer trend-dot" data-idx="${idx}" />`;
-      if (p.high_alerts > 0) {
-        dotsHtml += `<circle cx="${p.x}" cy="${Math.max(padT + 5, p.y - 12)}" r="3.2" fill="#DC2626" />`;
-      }
+      dotsHtml += `<text x="${p.x}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#64748B" font-weight="600">${DataWatch.escapeHtml(DataWatch.phrase(p.label))}</text>`;
+      dotsHtml += `<circle cx="${p.x}" cy="${p.yDev}" r="4.5" fill="#2563EB" stroke="#fff" stroke-width="2" />`;
+      dotsHtml += `<circle cx="${p.x}" cy="${p.yHigh}" r="3.5" fill="#DC2626" stroke="#fff" stroke-width="1.5" />`;
+      dotsHtml += `<circle cx="${p.x}" cy="${p.yNorm}" r="3.2" fill="#0EA5A4" stroke="#fff" stroke-width="1.5" />`;
     });
 
     svg.innerHTML = `
       <defs>
         <linearGradient id="dwAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#2563EB" stop-opacity="0.22" />
+          <stop offset="0%" stop-color="#2563EB" stop-opacity="0.16" />
           <stop offset="100%" stop-color="#2563EB" stop-opacity="0.01" />
         </linearGradient>
       </defs>
       ${gridHtml}
       <path d="${areaPath}" fill="url(#dwAreaGrad)" />
-      <path d="${linePath}" fill="none" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${normPath}" fill="none" stroke="#0EA5A4" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" />
+      <path d="${devPath}" fill="none" stroke="#2563EB" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${highPath}" fill="none" stroke="#DC2626" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
       <line id="trend-cursor" y1="${padT}" y2="${padT + plotH}" stroke="#94A3B8" stroke-dasharray="3 3" visibility="hidden" />
       ${dotsHtml}
     `;
@@ -444,9 +659,13 @@
       cursor.setAttribute('x1', p.x);
       cursor.setAttribute('x2', p.x);
       cursor.setAttribute('visibility', 'visible');
-      tooltip.innerHTML = `<strong>${DataWatch.escapeHtml(DataWatch.phrase(p.label))}</strong><br/>${DataWatch.phrase('Deviations')}: <strong>${p.deviations}</strong><br/>${DataWatch.phrase('High alerts')}: <strong>${p.high_alerts}</strong>`;
-      tooltip.style.left = `${Math.min(W - 70, Math.max(70, p.x))}px`;
-      tooltip.style.top = `${Math.max(74, p.y)}px`;
+      tooltip.innerHTML = `
+        <div class="font-bold text-slate-900 mb-1">${DataWatch.escapeHtml(DataWatch.phrase(p.label))}</div>
+        <div class="flex items-center justify-between gap-4"><span class="text-slate-500">● ${DataWatch.phrase('Deviations')}</span><strong class="text-[#2563EB]">${p.deviations}</strong></div>
+        <div class="flex items-center justify-between gap-4"><span class="text-slate-500">● ${DataWatch.phrase('High alerts')}</span><strong class="text-[#DC2626]">${p.high_alerts}</strong></div>
+      `;
+      tooltip.style.left = `${Math.min(W - 80, Math.max(80, p.x))}px`;
+      tooltip.style.top = `${Math.max(74, p.yDev)}px`;
       tooltip.classList.add('visible');
     };
     wrapper.onpointerleave = () => {
@@ -456,71 +675,66 @@
   }
 
   function renderDonutChart(ratio) {
-    const svg = document.getElementById('donut-svg');
     const normPct = ratio.normal_pct || 0;
     const anomPct = ratio.anomalous_pct || 0;
     document.getElementById('donut-center-pct').textContent = `${Math.round(normPct)}%`;
+    document.getElementById('donut-center-pct-2').textContent = `${Math.round(normPct)}%`;
 
-    svg.innerHTML = `
-      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#E2E8F0" stroke-width="5.5"></circle>
-      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#16A34A" stroke-width="5.5"
+    const donutMarkup = `
+      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#E6ECF5" stroke-width="4.5"></circle>
+      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#2563EB" stroke-width="4.5" stroke-linecap="round"
         stroke-dasharray="${normPct} ${100 - normPct}" stroke-dashoffset="0"></circle>
-      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#DC2626" stroke-width="5.5"
+      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#DC2626" stroke-width="4.5"
         stroke-dasharray="${anomPct} ${100 - anomPct}" stroke-dashoffset="-${normPct}"></circle>
     `;
+    document.getElementById('hero-donut-svg').innerHTML = donutMarkup;
+    document.getElementById('donut-svg').innerHTML = donutMarkup;
 
     const vi = DataWatch.getLang() === 'vi';
     document.getElementById('donut-legend').innerHTML = `
-      <div class="flex items-center gap-2">
-        <span class="w-3 h-3 rounded-full bg-[#16A34A] inline-block"></span>
-        <div>
-          <p class="font-semibold text-slate-800">${vi ? 'Hoạt động bình thường' : 'Normal Activity'}</p>
-          <p class="text-slate-500 font-mono">${ratio.normal_count} (${normPct}%)</p>
-        </div>
-      </div>
-      <div class="flex items-center gap-2">
-        <span class="w-3 h-3 rounded-full bg-[#DC2626] inline-block"></span>
-        <div>
-          <p class="font-semibold text-slate-800">${vi ? 'Hành vi bất thường' : 'Anomalous Activity'}</p>
-          <p class="text-slate-500 font-mono">${ratio.anomalous_count} (${anomPct}%)</p>
-        </div>
-      </div>
+      <span class="inline-flex items-center gap-1 text-slate-600"><span class="w-2 h-2 rounded-full bg-[#2563EB]"></span>${vi ? 'Bình thường' : 'Normal'} <strong>${ratio.normal_count}</strong></span>
+      <span class="inline-flex items-center gap-1 text-slate-600"><span class="w-2 h-2 rounded-full bg-[#DC2626]"></span>${vi ? 'Bất thường' : 'Anomalous'} <strong>${ratio.anomalous_count}</strong></span>
     `;
   }
 
-  function renderRiskBarChart(tiers) {
-    const svg = document.getElementById('risk-bar-svg');
-    const colors = { Low: '#16A34A', Medium: '#F59E0B', High: '#DC2626' };
-    const W = 360, H = 290, padL = 6, padR = 6, padT = 22, padB = 32;
-    const plotW = W - padL - padR, plotH = H - padT - padB;
-    const maxVal = Math.max(4, ...tiers.map((t) => t.count));
+  // Concentric Multi-Ring Chart (DDR Risk Resolution Rate style)
+  function renderRiskRingChart(tiers) {
+    const svg = document.getElementById('risk-ring-svg');
+    const legend = document.getElementById('risk-ring-legend');
+    const ordered = ['High', 'Medium', 'Low'].map((lvl) => tiers.find((t) => t.level === lvl) || { level: lvl, count: 0 });
+    const total = Math.max(1, ordered.reduce((acc, t) => acc + t.count, 0));
+    const specs = {
+      High: { r: 56, color: '#EF4444', bg: '#FEE2E2' },
+      Medium: { r: 42, color: '#F59E0B', bg: '#FEF3C7' },
+      Low: { r: 28, color: '#16A34A', bg: '#DCFCE7' },
+    };
 
-    let html = '';
-    for (let i = 0; i <= 4; i++) {
-      const y = padT + plotH - (plotH * i) / 4;
-      html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E2E8F0" stroke-dasharray="3 3" />`;
-    }
+    svg.innerHTML = ordered.map((item) => {
+      const sp = specs[item.level];
+      const circ = 2 * Math.PI * sp.r;
+      const pct = item.count / total;
+      const dash = (circ * pct).toFixed(1);
+      return `
+        <circle cx="70" cy="70" r="${sp.r}" fill="none" stroke="${sp.bg}" stroke-width="9" />
+        <circle cx="70" cy="70" r="${sp.r}" fill="none" stroke="${sp.color}" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="${dash} ${circ.toFixed(1)}" transform="rotate(-90 70 70)"
+          class="dw-chart-hit" onclick="filterEvents('${item.level}')" />
+      `;
+    }).join('');
 
-    const colW = plotW / tiers.length;
-    tiers.forEach((item, idx) => {
-      const barW = 54;
-      const cx = padL + idx * colW + colW / 2;
-      const h = (item.count / maxVal) * plotH;
-      const x = cx - barW / 2;
-      const y = padT + plotH - h;
-      const label = DataWatch.escapeHtml(DataWatch.riskLabel(item.level));
-      html += `<g class="dw-chart-hit" role="button" tabindex="0" data-level="${item.level}" aria-label="${label}: ${item.count}">`;
-      html += `<rect x="${padL + idx * colW}" y="${padT}" width="${colW}" height="${H - padT}" fill="transparent" />`;
-      html += `<rect x="${x}" y="${y}" width="${barW}" height="${Math.max(3, h)}" rx="6" fill="${colors[item.level]}" />`;
-      html += `<text x="${cx}" y="${y - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="#1E293B">${item.count}</text>`;
-      html += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#475569">${DataWatch.escapeHtml(DataWatch.term(item.level))}</text></g>`;
-    });
-    svg.innerHTML = html;
-    svg.querySelectorAll('.dw-chart-hit').forEach((bar) => {
-      const pick = () => filterEvents(bar.dataset.level);
-      bar.addEventListener('click', pick);
-      bar.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
-    });
+    legend.innerHTML = ordered.map((item) => {
+      const sp = specs[item.level];
+      const pct = Math.round((item.count / total) * 100);
+      return `
+        <button type="button" onclick="filterEvents('${item.level}')" class="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-[#F4F7FB] transition text-xs text-left">
+          <span class="flex items-center gap-2 font-semibold text-slate-700">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:${sp.color}"></span>
+            <span>${DataWatch.escapeHtml(DataWatch.riskLabel(item.level))}</span>
+          </span>
+          <span class="font-mono font-bold text-slate-900">${item.count} / ${total} <span class="text-slate-400 font-normal">(${pct}%)</span></span>
+        </button>
+      `;
+    }).join('');
   }
 
   function renderHorizontalCategories(cats) {
@@ -531,11 +745,11 @@
       return `
         <a href="/anomalies?pattern=${encodeURIComponent(c.key)}" class="dw-chart-hit block">
           <div class="flex justify-between text-xs mb-1">
-            <span class="font-medium text-slate-700">${DataWatch.escapeHtml(DataWatch.term(c.label))}</span>
-            <span class="font-mono font-bold text-slate-800">${c.count}</span>
+            <span class="font-medium text-slate-700 truncate pr-2">${DataWatch.escapeHtml(DataWatch.term(c.label))}</span>
+            <span class="font-mono font-bold text-slate-900">${c.count}</span>
           </div>
-          <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-            <div class="bg-[#2563EB] h-2.5 rounded-full transition-all duration-300" style="width:${c.count ? Math.max(4, pct) : 0}%"></div>
+          <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div class="bg-[#2563EB] h-2 rounded-full transition-all duration-300" style="width:${c.count ? Math.max(6, pct) : 0}%"></div>
           </div>
         </a>
       `;
@@ -552,7 +766,7 @@
     });
 
     document.getElementById('sel-user-title').textContent = ev.user_id;
-    document.getElementById('sel-event-meta').textContent = `${ev.event_id} · ${ev.department}`;
+    document.getElementById('sel-event-meta').textContent = `${ev.event_id} · ${DataWatch.phrase(ev.department)}`;
     document.getElementById('sel-case-status').innerHTML = DataWatch.caseStatusBadgeHtml(ev.case_status);
     const gauge = DataWatch.gaugeHtml(ev.score, ev.risk, currentThreshold);
     if (gauge !== lastGauge) {
@@ -567,13 +781,12 @@
           <span class="font-medium text-slate-700">${DataWatch.escapeHtml(DataWatch.term(sig.name))}</span>
           <span class="font-mono text-slate-500">${sig.value}%</span>
         </div>
-        <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
           <div class="${sig.color} h-2 rounded-full" style="width:${sig.value}%"></div>
         </div>
       </div>
     `).join('');
 
-    // On narrow screens the panel sits below the list, so bring it into view after a tap.
     if (picked && window.innerWidth < 1024) document.getElementById('case-panel').scrollIntoView({ behavior: 'smooth' });
 
     document.getElementById('sel-timeline-link').href = `/timeline/${encodeURIComponent(ev.user_id)}`;
@@ -612,7 +825,7 @@
     renderTrendChart(d.trend);
     if (d.charts) {
       renderDonutChart(d.charts.normal_vs_anomalous);
-      renderRiskBarChart(d.charts.risk_distribution);
+      renderRiskRingChart(d.charts.risk_distribution);
       renderHorizontalCategories(d.charts.anomaly_categories);
     }
 
@@ -625,10 +838,10 @@
 
     const hadFocus = tbody.contains(document.activeElement);
     tbody.innerHTML = currentEvents.map((ev) => `
-      <tr tabindex="0" data-event-id="${DataWatch.escapeHtml(ev.event_id)}" onclick="selectEvent('${DataWatch.escapeHtml(ev.event_id)}', true)" class="hover:bg-slate-50 cursor-pointer transition">
+      <tr tabindex="0" data-event-id="${DataWatch.escapeHtml(ev.event_id)}" onclick="selectEvent('${DataWatch.escapeHtml(ev.event_id)}', true)" class="hover:bg-[#F8FAFC] cursor-pointer transition">
         <td class="py-3 pl-5 pr-2 whitespace-nowrap">
-          <p class="font-bold text-slate-900">${DataWatch.escapeHtml(ev.user_id)} <span class="font-medium text-slate-500">${DataWatch.escapeHtml(ev.event_id)}</span></p>
-          <p class="text-[11px] text-slate-500 mt-0.5">${DataWatch.escapeHtml(ev.department)} · ${DataWatch.escapeHtml(ev.occurred_at.slice(5, 16))}</p>
+          <p class="font-bold text-slate-900">${DataWatch.escapeHtml(ev.user_id)} <span class="font-medium text-slate-400">${DataWatch.escapeHtml(ev.event_id)}</span></p>
+          <p class="text-[11px] text-slate-500 mt-0.5">${DataWatch.escapeHtml(DataWatch.phrase(ev.department))} · ${DataWatch.escapeHtml(ev.occurred_at.slice(5, 16))}</p>
         </td>
         <td class="py-3 px-2">${DataWatch.logTypeBadgeHtml(ev.primary_log_type)}</td>
         <td class="py-3 px-2">${DataWatch.scoreBarHtml(ev.score, ev.risk, currentThreshold)}</td>
@@ -649,7 +862,7 @@
     const url = `/api/overview?threshold=${currentThreshold}&window=${currentWindow}&log_type=${encodeURIComponent(logType)}&risk=${encodeURIComponent(riskFilter)}`;
     const seq = ++requestSeq;
     const res = await DataWatch.apiFetch(url);
-    if (seq !== requestSeq) return; // a newer request is on its way
+    if (seq !== requestSeq) return;
     if (!res.ok) {
       tbody.innerHTML = DataWatch.errorRowHtml(5, res.data.error, 'loadOverview()');
       return;
@@ -683,8 +896,7 @@
       return;
     }
     noteEl.value = '';
-    DataWatch.showToast(res.data.message, 'success');
-    // Move on to the next case that is still waiting.
+    DataWatch.showToast(DataWatch.phrase(res.data.message), 'success');
     const next = currentEvents.find((e) => e.case_status === 'Pending' && e.event_id !== selectedEventId);
     if (next) selectedEventId = next.event_id;
     DataWatch.loadNotifications();

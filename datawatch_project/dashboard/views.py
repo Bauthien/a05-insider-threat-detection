@@ -43,17 +43,19 @@ def login_page(request):
         if not (profile and profile.is_locked):
             return redirect('/overview')
     locked_notice = request.GET.get('locked') == '1'
-    quick_accounts = [
-        {
-            'username': u,
+    quick_accounts = []
+    for u, p, r, name, dept in DEMO_ACCOUNTS:
+        prof = UserProfile.objects.select_related('user').filter(role=r).order_by('id').first()
+        actual_username = prof.user.username if prof else u
+        actual_name = (prof.display_name or actual_username) if prof else name
+        quick_accounts.append({
+            'username': actual_username,
             'password': p,
             'role': r,
             'role_label': get_role_label(r),
-            'display_name': name,
-            'department': dept,
-        }
-        for u, p, r, name, dept in DEMO_ACCOUNTS
-    ]
+            'display_name': actual_name,
+            'department': prof.department if prof else dept,
+        })
     return render(
         request,
         'dashboard/login.html',
@@ -175,6 +177,7 @@ def audit_page(request):
             request,
             title='Audit Trail Restricted by RBAC',
             message='The Viewer / Observer role is not authorized to access Audit Trail records or export audit reports.',
+            i18n_title_key='page.403.audit',
         )
     reviewers = list(AuditLog.objects.values_list('reviewer_username', flat=True).distinct().order_by('reviewer_username'))
     actions = list(AuditLog.objects.values_list('action', flat=True).distinct().order_by('action'))
@@ -193,6 +196,7 @@ def admin_panel_page(request):
             request,
             title='Model Lab & Settings Restricted by RBAC',
             message='The Viewer / Observer role is not authorized to access Model Lab or System Administration.',
+            i18n_title_key='page.403.admin',
         )
     default_tab = 'users' if ctx['perms']['can_edit_admin_panel'] else 'models'
     ctx.update({
@@ -212,6 +216,8 @@ def profile_page(request):
     jwt_token = create_jwt_token(request.user)
     matrix_rows = [
         ('Personal Profile & Password', ctx['perms']['can_profile']),
+        ('Account – Rename Own Login Account', ctx['perms']['can_rename_own_account']),
+        ('Account – Rename Other Portal Accounts', ctx['perms']['can_rename_other_accounts']),
         ('Overview Dashboard (KPIs, Trend, Events)', ctx['perms']['can_view_overview']),
         ('Run Live Replay & What-if Threshold', ctx['perms']['can_run_replay']),
         ('Reset Demo Sandbox', ctx['perms']['can_reset_demo']),

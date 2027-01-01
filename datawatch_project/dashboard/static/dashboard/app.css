@@ -1,18 +1,22 @@
-/* DataWatch A05 — Enterprise Security Dashboard Stylesheet */
+/* DataWatch — Enterprise Light Security Dashboard Stylesheet (QAX / DDR / AhnLab / MITIGA inspired) */
 :root {
-  --dw-navy: #172B4D;
-  --dw-navy-hover: #1f3a68;
+  --dw-sidebar-bg: #FFFFFF;
   --dw-primary: #2563EB;
-  --dw-primary-dark: #1d4ed8;
-  --dw-bg: #F8FAFC;
+  --dw-primary-dark: #1D4ED8;
+  --dw-primary-soft: #EFF6FF;
+  --dw-accent-indigo: #6366F1;
+  --dw-accent-teal: #0EA5A4;
+  --dw-bg: #F4F7FB;
   --dw-surface: #FFFFFF;
-  --dw-border: #E2E8F0;
-  --dw-text: #1E293B;
+  --dw-border: #E6ECF5;
+  --dw-text: #0F172A;
   --dw-muted: #64748B;
   --dw-low: #16A34A;
   --dw-med: #F59E0B;
   --dw-high: #EA580C;
   --dw-crit: #DC2626;
+  --dw-shadow-card: 0 2px 12px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --dw-shadow-hover: 0 8px 24px rgba(37, 99, 235, 0.10), 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
 * {
@@ -27,9 +31,86 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.dw-sidebar-navy {
-  background-color: var(--dw-navy);
-  color: #e2e8f0;
+body.font-sans {
+  font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Crisp aligned numbers across KPIs, tables, scores & gauges */
+.font-mono,
+table td,
+[id^="kpi-"],
+[id^="cnt-"],
+[id^="al-kpi-"],
+[id^="an-kpi-"],
+[id^="rep-"],
+[id^="aud-"],
+[id^="xdr-"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Silky theme & language transition animations (View Transitions API + CSS fallback) */
+html.dw-theme-switching,
+html.dw-theme-switching *,
+html.dw-theme-switching *::before,
+html.dw-theme-switching *::after {
+  transition:
+    background-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    fill 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 320ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Native GPU circular reveal from the Sun/Moon toggle button */
+html.dw-vt-theme::view-transition-old(root),
+html.dw-vt-theme::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.dw-vt-theme::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.dw-vt-theme::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Native GPU silky cross-dissolve for VI <-> EN language switch */
+html.dw-vt-lang::view-transition-old(root) {
+  animation: dwFadeOut 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+html.dw-vt-lang::view-transition-new(root) {
+  animation: dwFadeIn 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes dwFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes dwFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dwLangSoftSwap {
+  0% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+
+html.dw-lang-fallback body {
+  animation: dwLangSoftSwap 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Light Enterprise Sidebar (QAX X-WING style: crisp white + bold #2563EB active pill) */
+.dw-sidebar-light {
+  background-color: var(--dw-sidebar-bg);
+  color: #334155;
+  border-right: 1px solid var(--dw-border);
+  box-shadow: 2px 0 16px rgba(15, 23, 42, 0.03);
 }
 
 .dw-nav-link {
@@ -37,65 +118,314 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 12px;
-  border-radius: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
   font-size: 13px;
   font-weight: 500;
-  color: #cbd5e1;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  color: #475569;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   text-decoration: none;
 }
 
 .dw-nav-link:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  background-color: #F1F5F9;
+  color: #0F172A;
 }
 
 .dw-nav-link.active {
-  background-color: var(--dw-primary);
-  color: #ffffff;
+  background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
+  color: #FFFFFF;
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.30);
+}
+
+.dw-nav-group {
+  margin: 18px 0 6px !important;
+  padding: 0 14px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94A3B8;
+}
+
+/* Unified Enterprise Cards (QAX / DDR / AhnLab aesthetic) */
+.dw-card {
+  background: var(--dw-surface);
+  border: 1px solid var(--dw-border);
+  border-radius: 16px;
+  box-shadow: var(--dw-shadow-card);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.dw-card:hover {
+  border-color: #D6E1F2;
+}
+
+/* DDR Hero Banner with subtle geometric light gradient */
+.dw-ddr-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  background:
+    radial-gradient(620px circle at 92% 10%, rgba(37, 99, 235, 0.12), transparent 60%),
+    radial-gradient(480px circle at 72% 85%, rgba(14, 165, 164, 0.11), transparent 60%),
+    linear-gradient(135deg, #F8FBFF 0%, #EEF5FF 52%, #EFFAF8 100%);
+  border: 1px solid #DCE7F7;
+  box-shadow: var(--dw-shadow-card);
+}
+
+.dw-ddr-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.72) 0%, transparent 45%),
+    linear-gradient(35deg, transparent 58%, rgba(37, 99, 235, 0.05) 58.2%, transparent 74%);
+  pointer-events: none;
+}
+
+/* DDR Floating Metric Pill Card */
+.dw-ddr-stat-pill {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid #E2EAF6;
+  border-radius: 16px;
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.08);
+}
+
+/* DDR Quick Action Tile */
+.dw-quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 10px;
+  border-radius: 12px;
+  text-align: center;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dw-quick-tile:hover {
+  background-color: #F1F6FF;
+  color: #2563EB;
+  transform: translateY(-1px);
+}
+
+.dw-quick-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #DBEAFE 0%, #E0F2FE 100%);
+  color: #2563EB;
+}
+
+/* DDR Tab Strip */
+.dw-tab-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  background: #FFFFFF;
+  border: 1px solid var(--dw-border);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.dw-tab-btn {
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748B;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.dw-tab-btn:hover {
+  color: #0F172A;
+  background: #F8FAFC;
+}
+
+.dw-tab-btn.active {
+  background: #EFF6FF;
+  color: #2563EB;
+  box-shadow: inset 0 0 0 1px #BFDBFE;
+}
+
+/* AhnLab XDR Pipeline Funnel Bars */
+.dw-pipeline-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 9999px;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.10);
+}
+
+/* MITIGA Incident Timeline Elements */
+.dw-mitiga-subtab {
+  position: relative;
+  padding: 10px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748B;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.dw-mitiga-subtab:hover {
+  color: #0F172A;
+}
+
+.dw-mitiga-subtab.active {
+  color: #2563EB;
+  border-bottom-color: #2563EB;
+}
+
+.dw-mitiga-date-circle {
+  width: 58px;
+  height: 58px;
+  border-radius: 9999px;
+  background: #EEF2FF;
+  border: 2px solid #DBEAFE;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.dw-mitiga-entry {
+  border: 1px solid #E2E8F0;
+  border-left: 3px solid #94A3B8;
+  border-radius: 12px;
+  background: #FFFFFF;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.dw-mitiga-entry:hover {
+  border-color: #93C5FD;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
+}
+
+.dw-mitiga-entry.active {
+  border-color: #2563EB;
+  border-left-color: #2563EB;
+  background: #F8FBFF;
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.14);
 }
 
 /* Horizontal Circular Flag Toggle Button */
 .dw-flag-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 3px 5px;
   border-radius: 9999px;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .dw-flag-toggle:hover {
-  background: #e2e8f0;
-  border-color: #94a3b8;
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+}
+
+.dw-flag-toggle:active,
+.dw-theme-toggle:active {
+  transform: scale(0.96);
 }
 
 .dw-flag-circle {
-  width: 26px;
-  height: 26px;
+  pointer-events: none;
+  width: 24px;
+  height: 24px;
   border-radius: 9999px;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   opacity: 0.42;
-  transform: scale(0.92);
-  transition: all 0.18s ease;
+  transform: scale(0.90);
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
   border: 2px solid transparent;
 }
 
 .dw-flag-circle.active {
   opacity: 1;
-  transform: scale(1.04);
+  transform: scale(1.06);
   border-color: #2563EB;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.32);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+
+/* Horizontal Circular Light / Dark Theme Toggle (matches .dw-flag-toggle) */
+.dw-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 5px;
+  border-radius: 9999px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 140ms ease;
+}
+
+.dw-theme-toggle:hover {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+}
+
+.dw-theme-circle {
+  pointer-events: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.42;
+  transform: scale(0.90);
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+  border: 2px solid transparent;
+}
+
+.dw-theme-circle.dw-theme-light {
+  background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%);
+  color: #D97706;
+}
+
+.dw-theme-circle.dw-theme-dark {
+  background: linear-gradient(135deg, #1E293B 0%, #312E81 100%);
+  color: #E0E7FF;
+}
+
+.dw-theme-circle.active {
+  opacity: 1;
+  transform: scale(1.06);
+  border-color: #2563EB;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
 }
 
 /* Custom Range Slider for What-if Threshold */
@@ -114,7 +444,7 @@ input[type="range"].dw-slider::-webkit-slider-thumb {
   width: 19px;
   height: 19px;
   border-radius: 50%;
-  background: #ffffff;
+  background: #FFFFFF;
   border: 3px solid #2563EB;
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
@@ -125,17 +455,18 @@ input[type="range"].dw-slider:disabled {
   cursor: not-allowed;
 }
 
-/* Interactive Chart Tooltip */
+/* Interactive Chart Tooltip (Clean floating white card like DDR System) */
 .dw-chart-tooltip {
   position: absolute;
   pointer-events: none;
-  background: #172B4D;
-  color: #f8fafc;
-  padding: 8px 12px;
-  border-radius: 8px;
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #DCE7F7;
+  padding: 9px 13px;
+  border-radius: 10px;
   font-size: 12px;
-  line-height: 1.45;
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+  line-height: 1.5;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
   opacity: 0;
   transform: translate(-50%, -115%);
   transition: opacity 0.15s ease;
@@ -147,44 +478,109 @@ input[type="range"].dw-slider:disabled {
   opacity: 1;
 }
 
-/* Slide-over Drawer */
+/* Subtle Page Entrance Motion (smooth 260ms fade-up stagger) */
+@keyframes dwFadeRise {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+main > section,
+main > div {
+  animation: dwFadeRise 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+main > section:nth-of-type(2),
+main > div:nth-of-type(2) {
+  animation-delay: 35ms;
+}
+
+main > section:nth-of-type(3),
+main > div:nth-of-type(3) {
+  animation-delay: 70ms;
+}
+
+main > section:nth-of-type(4),
+main > div:nth-of-type(4) {
+  animation-delay: 105ms;
+}
+
+/* Smooth Slide-over Drawer */
 .dw-drawer-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.48);
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   z-index: 50;
-  display: none;
+  display: flex;
   justify-content: flex-end;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), visibility 240ms ease;
 }
 
 .dw-drawer-backdrop.open {
-  display: flex;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .dw-drawer-panel {
   width: 100%;
   max-width: 560px;
-  background: #ffffff;
+  background: #FFFFFF;
   height: 100%;
   overflow-y: auto;
-  box-shadow: -8px 0 30px rgba(15, 23, 42, 0.18);
+  box-shadow: -8px 0 30px rgba(15, 23, 42, 0.16);
   padding: 24px;
+  transform: translateX(100%);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Confirmation Modal */
+.dw-drawer-backdrop.open .dw-drawer-panel {
+  transform: translateX(0);
+}
+
+/* Smooth Spring-Scale Confirmation Modal */
 .dw-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.52);
+  background: rgba(15, 23, 42, 0.46);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   z-index: 55;
-  display: none;
+  display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 200ms ease, visibility 200ms ease;
 }
 
 .dw-modal-backdrop.open {
-  display: flex;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.dw-modal-backdrop > div {
+  transform: scale(0.95) translateY(8px);
+  opacity: 0;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+.dw-modal-backdrop.open > div {
+  transform: scale(1) translateY(0);
+  opacity: 1;
 }
 
 /* Toast notifications */
@@ -201,10 +597,10 @@ input[type="range"].dw-slider:disabled {
 
 .dw-toast {
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: 12px;
   font-size: 13px;
   font-weight: 500;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
   border: 1px solid transparent;
   animation: dwSlideUp 0.2s ease-out;
 }
@@ -214,7 +610,6 @@ input[type="range"].dw-slider:disabled {
     opacity: 0;
     transform: translateY(10px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);
@@ -222,7 +617,7 @@ input[type="range"].dw-slider:disabled {
 }
 
 .dw-row-active {
-  background-color: #eff6ff !important;
+  background-color: #EFF6FF !important;
   box-shadow: inset 3px 0 0 #2563EB;
 }
 
@@ -232,48 +627,21 @@ input[type="range"].dw-slider:disabled {
 }
 
 .dw-sortable:hover {
-  color: #1E293B;
+  color: #0F172A;
 }
 
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
-}
-
-body.font-sans {
-  font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
-}
-
-.dw-nav-group {
-  margin: 18px 0 8px !important; /* beats Tailwind's space-y */
-  padding: 0 12px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #94a3b8;
-}
-
+/* Live Status Badge (DDR System top-right healthy pill) */
 .dw-live {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 9999px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #166534;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  color: #15803D;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
 }
 
 .dw-live i {
@@ -285,9 +653,9 @@ body.font-sans {
 }
 
 .dw-live[data-state='off'] {
-  color: #991b1b;
-  background: #fef2f2;
-  border-color: #fecaca;
+  color: #991B1B;
+  background: #FEF2F2;
+  border-color: #FECACA;
 }
 
 .dw-live[data-state='off'] i {
@@ -308,40 +676,39 @@ body.font-sans {
   from { stroke-dasharray: 0 100; }
 }
 
-/* Overview hero: one segment per risk level, sized by its number of cases */
+/* Light-mode risk filter pills */
 .dw-segment {
   flex: 1 1 0;
-  min-width: 84px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  min-width: 90px;
+  padding: 8px 12px;
+  border-radius: 12px;
   text-align: left;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-top: 4px solid var(--seg);
-  transition: background-color 0.15s ease, flex-grow 0.3s ease;
+  color: #0F172A;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-left: 4px solid var(--seg);
+  transition: all 0.15s ease;
 }
 
 .dw-segment:hover {
-  background: rgba(255, 255, 255, 0.16);
+  border-color: #BFDBFE;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
 }
 
 .dw-segment[aria-pressed='true'] {
-  background: #fff;
-  color: #172B4D;
+  background: #EFF6FF;
+  border-color: #2563EB;
+  color: #1E3A8A;
 }
 
-.dw-segment:focus-visible {
-  outline: 2px solid #93c5fd;
+.dw-segment:focus-visible,
+#risk-events-tbody tr:focus-visible,
+.dw-card-link:focus-visible,
+.dw-chart-hit:focus-visible {
+  outline: 2px solid #2563EB;
   outline-offset: 2px;
 }
 
-#risk-events-tbody tr:focus-visible {
-  outline: 2px solid #2563EB;
-  outline-offset: -2px;
-}
-
-/* Clickable KPI cards and chart rows */
 .dw-card-link {
   position: relative;
   display: flex;
@@ -349,18 +716,13 @@ body.font-sans {
   justify-content: flex-start;
   align-items: flex-start;
   text-align: left;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .dw-card-link:hover {
-  border-color: #93c5fd;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.14);
-}
-
-.dw-card-link:focus-visible,
-.dw-chart-hit:focus-visible {
-  outline: 2px solid #2563EB;
-  outline-offset: 2px;
+  border-color: #BFDBFE;
+  box-shadow: var(--dw-shadow-hover);
+  transform: translateY(-1px);
 }
 
 .dw-chart-hit {
@@ -368,16 +730,37 @@ body.font-sans {
 }
 
 .dw-chart-hit:hover {
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
-/* Grid children may shrink below their content, so wide tables scroll inside their own card */
+/* Globally polish existing white cards on other pages to match QAX X-WING soft radius + shadow */
+main section.bg-white,
+main div.bg-white.rounded-xl {
+  border-radius: 16px;
+  border-color: var(--dw-border);
+  box-shadow: var(--dw-shadow-card);
+}
+
 main .grid > * {
   min-width: 0;
 }
 
 .dw-sidebar-backdrop {
   display: none;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
 }
 
 @media (min-width: 1024px) {
@@ -410,7 +793,7 @@ main .grid > * {
     position: fixed;
     inset: 0;
     z-index: 46;
-    background: rgba(15, 23, 42, 0.48);
+    background: rgba(15, 23, 42, 0.40);
   }
 }
 
@@ -428,4 +811,544 @@ main .grid > * {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ==========================================================================
+   ENTERPRISE DARK MODE — GRAPHITE / CARBON (Linear & GitHub Dark style)
+   4-layer elevation: #0D1117 -> #12161E -> #161B22 -> #1F2530
+   ========================================================================== */
+html.dw-dark {
+  color-scheme: dark;
+  --dw-sidebar-bg: #12161E;
+  --dw-bg: #0D1117;
+  --dw-surface: #161B22;
+  --dw-elevated: #1D232D;
+  --dw-border: rgba(240, 246, 252, 0.085);
+  --dw-border-strong: rgba(240, 246, 252, 0.14);
+  --dw-text: #E6EDF3;
+  --dw-muted: #8B949E;
+  --dw-shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.055),
+    0 4px 16px rgba(0, 0, 0, 0.34),
+    0 1px 2px rgba(0, 0, 0, 0.28);
+  --dw-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 10px 28px rgba(0, 0, 0, 0.44);
+}
+
+html.dw-dark body {
+  background-color: #0D1117 !important;
+  color: #E6EDF3 !important;
+}
+
+/* Layer 1: Sidebar & Frosted Glass Header */
+html.dw-dark .dw-sidebar-light {
+  background-color: #12161E !important;
+  border-right: 1px solid rgba(240, 246, 252, 0.075) !important;
+  color: #C9D1D9 !important;
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.02), 4px 0 24px rgba(0, 0, 0, 0.30);
+}
+
+html.dw-dark .dw-nav-link {
+  color: #8B949E;
+}
+
+html.dw-dark .dw-nav-link:hover {
+  background-color: rgba(240, 246, 252, 0.055);
+  color: #F0F6FC;
+}
+
+html.dw-dark .dw-nav-link.active {
+  background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
+  color: #FFFFFF !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 4px 16px rgba(37, 99, 235, 0.38);
+}
+
+html.dw-dark .dw-nav-group {
+  color: #6E7681;
+}
+
+html.dw-dark header {
+  background-color: rgba(18, 22, 30, 0.86) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(240, 246, 252, 0.08) !important;
+}
+
+/* Layer 2: Primary Cards with Top Hairline Highlight */
+html.dw-dark .dw-card,
+html.dw-dark main section.bg-white,
+html.dw-dark main div.bg-white.rounded-xl {
+  background-color: #161B22 !important;
+  border: 1px solid rgba(240, 246, 252, 0.085) !important;
+  box-shadow: var(--dw-shadow-card) !important;
+}
+
+html.dw-dark .dw-card:hover {
+  border-color: rgba(240, 246, 252, 0.14) !important;
+}
+
+html.dw-dark .bg-white,
+html.dw-dark .bg-white\/95,
+html.dw-dark .bg-white\/90,
+html.dw-dark .bg-white\/75 {
+  background-color: #161B22 !important;
+  border-color: rgba(240, 246, 252, 0.085) !important;
+}
+
+/* Layer 3: Nested Elevated Containers & Table Headers */
+html.dw-dark .bg-\[\#F4F7FB\],
+html.dw-dark .bg-\[\#F8FAFC\],
+html.dw-dark .bg-slate-50,
+html.dw-dark .bg-slate-50\/70,
+html.dw-dark .bg-slate-50\/60,
+html.dw-dark .bg-slate-100 {
+  background-color: #1D232D !important;
+}
+
+html.dw-dark .bg-slate-200 {
+  background-color: #262E3B !important;
+}
+
+html.dw-dark .hover\:bg-slate-50:hover,
+html.dw-dark .hover\:bg-slate-100:hover,
+html.dw-dark .hover\:bg-\[\#F8FAFC\]:hover,
+html.dw-dark .hover\:bg-\[\#F4F7FB\]:hover {
+  background-color: #222936 !important;
+}
+
+html.dw-dark .hover\:bg-blue-50:hover,
+html.dw-dark .hover\:bg-blue-50\/40:hover,
+html.dw-dark .hover\:bg-blue-50\/60:hover,
+html.dw-dark .hover\:bg-blue-100:hover {
+  background-color: rgba(59, 130, 246, 0.15) !important;
+}
+
+/* DDR Hero & Frosted Floating Pills in Graphite Carbon */
+html.dw-dark .dw-ddr-hero {
+  background:
+    radial-gradient(560px circle at 92% 8%, rgba(59, 130, 246, 0.16), transparent 60%),
+    radial-gradient(460px circle at 68% 92%, rgba(20, 184, 166, 0.11), transparent 62%),
+    linear-gradient(135deg, #141923 0%, #171D28 56%, #141E24 100%) !important;
+  border: 1px solid rgba(240, 246, 252, 0.09) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 8px 28px rgba(0, 0, 0, 0.36) !important;
+}
+
+html.dw-dark .dw-ddr-hero::before {
+  background-image:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.03) 0%, transparent 45%),
+    linear-gradient(35deg, transparent 58%, rgba(59, 130, 246, 0.06) 58.2%, transparent 74%);
+}
+
+html.dw-dark .dw-ddr-stat-pill {
+  background: rgba(22, 27, 34, 0.78) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(240, 246, 252, 0.10) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 6px 20px rgba(0, 0, 0, 0.30);
+}
+
+html.dw-dark .dw-quick-tile {
+  color: #C9D1D9;
+}
+
+html.dw-dark .dw-quick-tile:hover {
+  background-color: #1F2632;
+  color: #60A5FA;
+}
+
+html.dw-dark .dw-quick-icon {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.18) 0%, rgba(14, 165, 233, 0.14) 100%);
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  color: #60A5FA;
+}
+
+/* Tab Strip & Circular Toggles */
+html.dw-dark .dw-tab-strip,
+html.dw-dark .dw-flag-toggle,
+html.dw-dark .dw-theme-toggle {
+  background-color: #1D232D !important;
+  border: 1px solid rgba(240, 246, 252, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html.dw-dark .dw-flag-toggle:hover,
+html.dw-dark .dw-theme-toggle:hover {
+  background-color: #242C38 !important;
+  border-color: rgba(59, 130, 246, 0.5) !important;
+}
+
+html.dw-dark .dw-tab-btn {
+  color: #8B949E;
+}
+
+html.dw-dark .dw-tab-btn:hover {
+  color: #F0F6FC;
+  background-color: rgba(240, 246, 252, 0.05);
+}
+
+html.dw-dark .dw-tab-btn.active {
+  background-color: rgba(59, 130, 246, 0.18);
+  color: #93C5FD;
+  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.36);
+}
+
+/* MITIGA Elements in Graphite Dark */
+html.dw-dark .dw-mitiga-subtab {
+  color: #8B949E;
+}
+
+html.dw-dark .dw-mitiga-subtab:hover {
+  color: #F0F6FC;
+}
+
+html.dw-dark .dw-mitiga-subtab.active {
+  color: #60A5FA;
+  border-bottom-color: #3B82F6;
+}
+
+html.dw-dark .dw-mitiga-date-circle {
+  background-color: #1D232D !important;
+  border-color: rgba(240, 246, 252, 0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html.dw-dark .dw-mitiga-entry {
+  background-color: #191F28;
+  border-color: rgba(240, 246, 252, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html.dw-dark .dw-mitiga-entry.active {
+  background-color: #1D2636;
+  border-color: rgba(59, 130, 246, 0.50);
+}
+
+/* Balanced Anti-Halation Typography */
+html.dw-dark .text-slate-900,
+html.dw-dark .text-\[\#1E293B\],
+html.dw-dark .text-\[\#0F172A\] {
+  color: #F0F6FC !important;
+}
+
+html.dw-dark .text-slate-800 {
+  color: #E6EDF3 !important;
+}
+
+html.dw-dark .text-slate-700 {
+  color: #C9D1D9 !important;
+}
+
+html.dw-dark .text-slate-600 {
+  color: #9BA5B4 !important;
+}
+
+html.dw-dark .text-slate-500,
+html.dw-dark .text-\[\#64748B\] {
+  color: #8B949E !important;
+}
+
+html.dw-dark .text-slate-400 {
+  color: #6E7681 !important;
+}
+
+/* Hairline Borders & Subtle Dividers */
+html.dw-dark .border-slate-100,
+html.dw-dark .border-slate-200,
+html.dw-dark .border-slate-300,
+html.dw-dark .border-\[\#E6ECF5\],
+html.dw-dark .border-\[\#E2E8F0\],
+html.dw-dark .border-\[\#DCE5F2\],
+html.dw-dark .border-\[\#DCE7F7\],
+html.dw-dark .border-\[\#E2EAF6\],
+html.dw-dark .border-white {
+  border-color: rgba(240, 246, 252, 0.085) !important;
+}
+
+html.dw-dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(240, 246, 252, 0.065) !important;
+}
+
+/* Eye-Friendly Desaturated Status Badges & Tinted Surfaces (Zero Glare) */
+html.dw-dark .bg-blue-50,
+html.dw-dark .bg-blue-50\/60,
+html.dw-dark .bg-blue-50\/70,
+html.dw-dark .bg-blue-50\/40,
+html.dw-dark .bg-blue-100 {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+}
+
+html.dw-dark .border-blue-100,
+html.dw-dark .border-blue-200 {
+  border-color: rgba(59, 130, 246, 0.28) !important;
+}
+
+html.dw-dark .text-blue-700,
+html.dw-dark .text-blue-800,
+html.dw-dark .text-blue-900 {
+  color: #79B8FF !important;
+}
+
+html.dw-dark .bg-emerald-50,
+html.dw-dark .bg-emerald-50\/70,
+html.dw-dark .bg-emerald-100 {
+  background-color: rgba(52, 211, 153, 0.12) !important;
+}
+
+html.dw-dark .border-emerald-100,
+html.dw-dark .border-emerald-200 {
+  border-color: rgba(52, 211, 153, 0.26) !important;
+}
+
+html.dw-dark .text-emerald-600,
+html.dw-dark .text-emerald-700,
+html.dw-dark .text-emerald-800,
+html.dw-dark .text-emerald-900,
+html.dw-dark .text-\[\#16A34A\],
+html.dw-dark .text-\[\#15803D\] {
+  color: #3FB950 !important;
+}
+
+html.dw-dark .bg-amber-50,
+html.dw-dark .bg-amber-50\/70,
+html.dw-dark .bg-amber-100 {
+  background-color: rgba(251, 191, 36, 0.12) !important;
+}
+
+html.dw-dark .border-amber-100,
+html.dw-dark .border-amber-200 {
+  border-color: rgba(251, 191, 36, 0.26) !important;
+}
+
+html.dw-dark .text-amber-600,
+html.dw-dark .text-amber-700,
+html.dw-dark .text-amber-800,
+html.dw-dark .text-amber-900,
+html.dw-dark .text-\[\#B45309\],
+html.dw-dark .text-\[\#D97706\] {
+  color: #E3B341 !important;
+}
+
+html.dw-dark .bg-red-50,
+html.dw-dark .bg-red-50\/20,
+html.dw-dark .bg-red-50\/40,
+html.dw-dark .bg-red-100 {
+  background-color: rgba(248, 81, 73, 0.13) !important;
+}
+
+html.dw-dark .border-red-100,
+html.dw-dark .border-red-200 {
+  border-color: rgba(248, 81, 73, 0.28) !important;
+}
+
+html.dw-dark .text-red-600,
+html.dw-dark .text-red-700,
+html.dw-dark .text-red-800,
+html.dw-dark .text-\[\#DC2626\] {
+  color: #F87171 !important;
+}
+
+html.dw-dark .bg-indigo-50,
+html.dw-dark .bg-sky-50,
+html.dw-dark .bg-orange-50,
+html.dw-dark .bg-violet-50,
+html.dw-dark .bg-purple-50,
+html.dw-dark .bg-purple-100 {
+  background-color: rgba(139, 92, 246, 0.14) !important;
+}
+
+html.dw-dark .border-indigo-200,
+html.dw-dark .border-sky-200,
+html.dw-dark .border-orange-200,
+html.dw-dark .border-violet-200,
+html.dw-dark .border-purple-200 {
+  border-color: rgba(139, 92, 246, 0.28) !important;
+}
+
+html.dw-dark .text-indigo-600,
+html.dw-dark .text-indigo-700,
+html.dw-dark .text-sky-700,
+html.dw-dark .text-orange-700,
+html.dw-dark .text-violet-700,
+html.dw-dark .text-purple-600,
+html.dw-dark .text-purple-700,
+html.dw-dark .text-purple-800 {
+  color: #C4B5FD !important;
+}
+
+html.dw-dark .from-\[\#EFF6FF\] {
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.12) 0%, rgba(52, 211, 153, 0.10) 100%) !important;
+}
+
+/* Form Controls & Disabled Buttons */
+html.dw-dark input:not([type="range"]):not([type="checkbox"]),
+html.dw-dark select,
+html.dw-dark textarea {
+  background-color: #0D1117 !important;
+  color: #E6EDF3 !important;
+  border-color: rgba(240, 246, 252, 0.14) !important;
+}
+
+html.dw-dark input:not([type="range"]):not([type="checkbox"]):focus,
+html.dw-dark select:focus,
+html.dw-dark textarea:focus {
+  border-color: #3B82F6 !important;
+}
+
+html.dw-dark #jwt-token-box {
+  background-color: #090D12 !important;
+  color: #56D364 !important;
+}
+
+html.dw-dark input::placeholder,
+html.dw-dark textarea::placeholder {
+  color: #6E7681 !important;
+}
+
+html.dw-dark button:disabled {
+  background-color: #1D232D !important;
+  color: #6E7681 !important;
+  border-color: rgba(240, 246, 252, 0.08) !important;
+}
+
+/* Interactive Rows, Segments, Frosted Glass Tooltips, Modals & Drawers */
+html.dw-dark .dw-row-active {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+  box-shadow: inset 3px 0 0 #3B82F6;
+}
+
+html.dw-dark .dw-segment {
+  background-color: #1D232D;
+  border-color: rgba(240, 246, 252, 0.09);
+  color: #E6EDF3;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html.dw-dark .dw-segment[aria-pressed='true'] {
+  background-color: rgba(59, 130, 246, 0.20);
+  border-color: rgba(59, 130, 246, 0.55);
+  color: #F0F6FC;
+}
+
+html.dw-dark .dw-chart-tooltip {
+  background-color: rgba(18, 22, 30, 0.90);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #F0F6FC;
+  border: 1px solid rgba(240, 246, 252, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+html.dw-dark .dw-drawer-panel {
+  background-color: #12161E;
+  border-left: 1px solid rgba(240, 246, 252, 0.09);
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.5);
+}
+
+html.dw-dark .dw-live {
+  background-color: rgba(63, 185, 80, 0.12);
+  border-color: rgba(63, 185, 80, 0.28);
+  color: #56D364;
+}
+
+html.dw-dark .dw-live[data-state='off'] {
+  background-color: rgba(248, 81, 73, 0.13);
+  border-color: rgba(248, 81, 73, 0.30);
+  color: #F87171;
+}
+
+/* Charts, Radar, Donuts & Gauges: Ultra-Thin Gridlines + Subtle Luminous Glow */
+html.dw-dark svg line[stroke="#EEF2F7"],
+html.dw-dark svg line[stroke="#E2E8F0"] {
+  stroke: rgba(240, 246, 252, 0.07) !important;
+}
+
+html.dw-dark svg circle[stroke="#E6ECF5"],
+html.dw-dark svg circle[stroke="#E2E8F0"],
+html.dw-dark svg path[stroke="#E2E8F0"] {
+  stroke: rgba(240, 246, 252, 0.09) !important;
+}
+
+html.dw-dark svg circle[stroke="#FEE2E2"] {
+  stroke: rgba(248, 113, 113, 0.16) !important;
+}
+
+html.dw-dark svg circle[stroke="#FEF3C7"] {
+  stroke: rgba(251, 191, 36, 0.16) !important;
+}
+
+html.dw-dark svg circle[stroke="#DCFCE7"] {
+  stroke: rgba(63, 185, 80, 0.16) !important;
+}
+
+html.dw-dark svg path[stroke="#2563EB"] {
+  stroke: #58A6FF;
+  filter: drop-shadow(0 0 6px rgba(88, 166, 255, 0.38));
+}
+
+html.dw-dark svg path[stroke="#DC2626"] {
+  stroke: #F87171;
+  filter: drop-shadow(0 0 5px rgba(248, 113, 113, 0.35));
+}
+
+html.dw-dark svg path[stroke="#0EA5A4"] {
+  stroke: #2DD4BF;
+  filter: drop-shadow(0 0 5px rgba(45, 212, 191, 0.30));
+}
+
+html.dw-dark svg path.dw-gauge-value {
+  filter: drop-shadow(0 0 7px rgba(59, 130, 246, 0.30));
+}
+
+html.dw-dark svg polygon[fill="#F8FAFC"] {
+  fill: #1A2029 !important;
+}
+
+html.dw-dark svg polygon[stroke="#E2E8F0"] {
+  stroke: rgba(240, 246, 252, 0.09) !important;
+}
+
+html.dw-dark svg polygon[stroke="#EF4444"] {
+  fill: rgba(248, 113, 113, 0.34) !important;
+  stroke: #F87171 !important;
+  filter: drop-shadow(0 0 8px rgba(248, 113, 113, 0.32));
+}
+
+html.dw-dark svg text[fill="#0F172A"],
+html.dw-dark svg text[fill="#1E293B"],
+html.dw-dark svg text[fill="#334155"] {
+  fill: #E6EDF3 !important;
+}
+
+html.dw-dark svg text[fill="#475569"],
+html.dw-dark svg text[fill="#64748B"] {
+  fill: #8B949E !important;
+}
+
+html.dw-dark svg line[stroke="#172B4D"] {
+  stroke: #F0F6FC !important;
+}
+
+html.dw-dark .bg-\[\#172B4D\] {
+  background-color: #E6EDF3 !important;
+}
+
+html.dw-dark ::-webkit-scrollbar-track {
+  background: #0D1117;
+}
+
+html.dw-dark ::-webkit-scrollbar-thumb {
+  background: #30363D;
+}
+
+html.dw-dark ::-webkit-scrollbar-thumb:hover {
+  background: #484F58;
 }
