@@ -22,7 +22,6 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  late final _server = TextEditingController(text: widget.initialServer);
   final _identifier = TextEditingController();
   final _code = TextEditingController();
   final _newPassword = TextEditingController();
@@ -35,7 +34,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   void dispose() {
-    _server.dispose();
     _identifier.dispose();
     _code.dispose();
     _newPassword.dispose();
@@ -58,7 +56,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
     try {
       final res = await widget.state.requestPasswordReset(
-        _server.text,
+        widget.initialServer,
         _identifier.text,
       );
       if (!mounted) return;
@@ -91,7 +89,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
     try {
       await widget.state.verifyPasswordReset(
-        _server.text,
+        widget.initialServer,
         _identifier.text,
         digits,
       );
@@ -125,7 +123,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
     try {
       await widget.state.resetPassword(
-        baseUrl: _server.text,
+        baseUrl: widget.initialServer,
         identifier: _identifier.text,
         code: _code.text.replaceAll(RegExp(r'\s+'), ''),
         newPassword: _newPassword.text,
@@ -200,21 +198,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 controller: _identifier,
                 autocorrect: false,
                 keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(
-                  labelText: tr(context, 'Email or username'),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                key: const Key('fp-server'),
-                controller: _server,
-                autocorrect: false,
-                keyboardType: TextInputType.url,
                 onSubmitted: (_) => _requestCode(),
                 decoration: InputDecoration(
-                  labelText: tr(context, 'Server address'),
-                  helperText: tr(context, 'Example: 192.168.1.5:8000'),
+                  labelText: tr(context, 'Email or username'),
                 ),
               ),
               const SizedBox(height: 20),

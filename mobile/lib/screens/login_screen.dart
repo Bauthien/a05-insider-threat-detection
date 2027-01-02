@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../api_client.dart';
@@ -29,7 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
   late final _server = TextEditingController(text: widget.state.api.baseUrl);
   final _username = TextEditingController();
   final _password = TextEditingController();
-  bool _busy = false, _showPassword = false;
+  bool _busy = false, _showPassword = false, _showServerConfig = false;
   late String? _error = widget.state.signedOutReason;
   String? _successMessage;
 
@@ -323,25 +321,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                      tr(context, 'Server address'),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      key: const Key('server'),
-                      controller: _server,
-                      autocorrect: false,
-                      keyboardType: TextInputType.url,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        helperText: tr(context, 'Example: 192.168.1.5:8000'),
-                      ),
-                    ),
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _busy ? null : _submit,
@@ -369,53 +348,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    LayoutBuilder(
-                      builder: (context, box) {
-                        final stacked = box.maxWidth < 250;
-                        final buttons = [
-                          _SocialButton(
-                            key: const Key('social-google'),
-                            label: 'Google',
-                            icon: const _GoogleLogo(),
-                            enabled: !_busy,
-                            onTap: () => _socialLogin('google'),
-                          ),
-                          _SocialButton(
-                            key: const Key('social-facebook'),
-                            label: 'Facebook',
-                            icon: const _FacebookLogo(),
-                            enabled: !_busy,
-                            onTap: () => _socialLogin('facebook'),
-                          ),
-                          _SocialButton(
-                            key: const Key('social-zalo'),
-                            label: 'Zalo',
-                            icon: const _ZaloLogo(),
-                            enabled: !_busy,
-                            onTap: () => _socialLogin('zalo'),
-                          ),
-                        ];
-                        if (stacked) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (final (i, btn) in buttons.indexed) ...[
-                                if (i > 0) const SizedBox(height: 8),
-                                btn,
-                              ],
-                            ],
-                          );
-                        }
-                        return Row(
-                          children: [
-                            for (final (i, btn) in buttons.indexed) ...[
-                              if (i > 0) const SizedBox(width: 8),
-                              Expanded(child: btn),
-                            ],
-                          ],
-                        );
-                      },
-                    ),
+                    SocialLoginRow(enabled: !_busy, onSelect: _socialLogin),
                     const SizedBox(height: 8),
                     Text(
                       tr(
@@ -509,6 +442,56 @@ class _LoginScreenState extends State<LoginScreen> {
                         );
                       },
                     ),
+                    const SizedBox(height: 14),
+                    // Compact collapsible server address (hidden by default so Login matches Web)
+                    InkWell(
+                      key: const Key('toggle-server-config'),
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => setState(
+                        () => _showServerConfig = !_showServerConfig,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 6,
+                          horizontal: 4,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.dns_outlined, size: 15, color: c.muted),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${tr(context, 'Server address')}: ${_server.text}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: c.muted, fontSize: 11.5),
+                              ),
+                            ),
+                            Icon(
+                              _showServerConfig
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
+                              size: 18,
+                              color: c.muted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_showServerConfig) ...[
+                      const SizedBox(height: 6),
+                      TextField(
+                        key: const Key('server'),
+                        controller: _server,
+                        autocorrect: false,
+                        keyboardType: TextInputType.url,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          helperText: tr(context, 'Example: 192.168.1.5:8000'),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -518,164 +501,6 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-}
-
-class _SocialButton extends StatelessWidget {
-  const _SocialButton({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final String label;
-  final Widget icon;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = DwColors.of(context);
-    return Material(
-      color: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                icon,
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GoogleLogo extends StatelessWidget {
-  const _GoogleLogo();
-
-  @override
-  Widget build(BuildContext context) =>
-      SizedBox(width: 18, height: 18, child: CustomPaint(painter: _GPainter()));
-}
-
-class _GPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(1, 1, size.width - 2, size.height - 2);
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.2
-      ..strokeCap = StrokeCap.butt;
-    canvas.drawArc(
-      rect,
-      -math.pi * 0.25,
-      math.pi * 0.55,
-      false,
-      stroke..color = const Color(0xFF4285F4),
-    );
-    canvas.drawArc(
-      rect,
-      math.pi * 0.3,
-      math.pi * 0.55,
-      false,
-      stroke..color = const Color(0xFF34A853),
-    );
-    canvas.drawArc(
-      rect,
-      math.pi * 0.85,
-      math.pi * 0.4,
-      false,
-      stroke..color = const Color(0xFFFBBC05),
-    );
-    canvas.drawArc(
-      rect,
-      math.pi * 1.25,
-      math.pi * 0.5,
-      false,
-      stroke..color = const Color(0xFFEA4335),
-    );
-    canvas.drawLine(
-      Offset(size.width * 0.52, size.height * 0.5),
-      Offset(size.width - 1, size.height * 0.5),
-      Paint()
-        ..color = const Color(0xFF4285F4)
-        ..strokeWidth = 3.0,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _FacebookLogo extends StatelessWidget {
-  const _FacebookLogo();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 18,
-    height: 18,
-    alignment: Alignment.center,
-    decoration: const BoxDecoration(
-      color: Color(0xFF1877F2),
-      shape: BoxShape.circle,
-    ),
-    child: const Text(
-      'f',
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: 13,
-        fontWeight: FontWeight.w900,
-        height: 1,
-      ),
-    ),
-  );
-}
-
-class _ZaloLogo extends StatelessWidget {
-  const _ZaloLogo();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 20,
-    height: 18,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: const Color(0xFF0068FF),
-      borderRadius: BorderRadius.circular(5),
-    ),
-    child: const Text(
-      'Zalo',
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: 7.5,
-        fontWeight: FontWeight.w800,
-        height: 1,
-      ),
-    ),
-  );
 }
 
 class _DemoCard extends StatelessWidget {

@@ -144,13 +144,24 @@ const Map<String, String> _vi = {
       'Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.',
 
   // Register
+  'NEW ACCOUNT REGISTRATION': 'ĐĂNG KÝ TÀI KHOẢN MỚI',
+  'Least-Privilege RBAC · Viewer Default': 'RBAC Quyền tối thiểu · Mặc định Viewer',
+  'Create your DataWatch account': 'Tạo tài khoản DataWatch',
   'Create a DataWatch account': 'Tạo tài khoản DataWatch',
+  'Set up your credentials to access the security monitoring workspace.':
+      'Thiết lập thông tin đăng nhập để truy cập không gian giám sát an ninh.',
   'New self-registered accounts start with Viewer (read-only) access.':
       'Tài khoản tự đăng ký mặc định có quyền Viewer (chỉ xem).',
+  'Full Name': 'Họ và tên',
   'Display name': 'Tên hiển thị',
+  'Email (optional)': 'Email (tùy chọn)',
   'Email (optional, for password reset)': 'Email (tùy chọn, để khôi phục mật khẩu)',
   'Confirm password': 'Xác nhận mật khẩu',
+  'Re-enter password': 'Nhập lại mật khẩu',
+  'Min. 6 characters': 'Tối thiểu 6 ký tự',
   'Minimum 6 characters': 'Tối thiểu 6 ký tự',
+  'Or continue quickly with': 'Hoặc tiếp tục nhanh bằng',
+  'Already have an account?': 'Đã có tài khoản?',
   '3–32 chars: letters, numbers, . _ -': '3–32 ký tự: chữ, số và . _ -',
   'Creating account…': 'Đang tạo tài khoản…',
   'Already have an account? Sign in': 'Đã có tài khoản? Đăng nhập',

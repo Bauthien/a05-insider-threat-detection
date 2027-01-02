@@ -355,6 +355,225 @@ class _UsFlagPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+/// Shared 3-button Google / Facebook / Zalo social login row matching Web Login & Register.
+class SocialLoginRow extends StatelessWidget {
+  const SocialLoginRow({
+    super.key,
+    required this.enabled,
+    required this.onSelect,
+  });
+
+  final bool enabled;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final stacked = box.maxWidth < 250;
+      final buttons = [
+        _SocialButton(
+          key: const Key('social-google'),
+          label: 'Google',
+          icon: const _GoogleLogo(),
+          enabled: enabled,
+          onTap: () => onSelect('google'),
+        ),
+        _SocialButton(
+          key: const Key('social-facebook'),
+          label: 'Facebook',
+          icon: const _FacebookLogo(),
+          enabled: enabled,
+          onTap: () => onSelect('facebook'),
+        ),
+        _SocialButton(
+          key: const Key('social-zalo'),
+          label: 'Zalo',
+          icon: const _ZaloLogo(),
+          enabled: enabled,
+          onTap: () => onSelect('zalo'),
+        ),
+      ];
+      if (stacked) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, btn) in buttons.indexed) ...[
+              if (i > 0) const SizedBox(height: 8),
+              btn,
+            ],
+          ],
+        );
+      }
+      return Row(
+        children: [
+          for (final (i, btn) in buttons.indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(child: btn),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+class _SocialButton extends StatelessWidget {
+  const _SocialButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String label;
+  final Widget icon;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = DwColors.of(context);
+    return Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: c.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                icon,
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoogleLogo extends StatelessWidget {
+  const _GoogleLogo();
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(width: 18, height: 18, child: CustomPaint(painter: _GPainter()));
+}
+
+class _GPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(1, 1, size.width - 2, size.height - 2);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.butt;
+    canvas.drawArc(
+      rect,
+      -math.pi * 0.25,
+      math.pi * 0.55,
+      false,
+      stroke..color = const Color(0xFF4285F4),
+    );
+    canvas.drawArc(
+      rect,
+      math.pi * 0.3,
+      math.pi * 0.55,
+      false,
+      stroke..color = const Color(0xFF34A853),
+    );
+    canvas.drawArc(
+      rect,
+      math.pi * 0.85,
+      math.pi * 0.4,
+      false,
+      stroke..color = const Color(0xFFFBBC05),
+    );
+    canvas.drawArc(
+      rect,
+      math.pi * 1.25,
+      math.pi * 0.5,
+      false,
+      stroke..color = const Color(0xFFEA4335),
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.52, size.height * 0.5),
+      Offset(size.width - 1, size.height * 0.5),
+      Paint()
+        ..color = const Color(0xFF4285F4)
+        ..strokeWidth = 3.0,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _FacebookLogo extends StatelessWidget {
+  const _FacebookLogo();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 18,
+    height: 18,
+    alignment: Alignment.center,
+    decoration: const BoxDecoration(
+      color: Color(0xFF1877F2),
+      shape: BoxShape.circle,
+    ),
+    child: const Text(
+      'f',
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: 13,
+        fontWeight: FontWeight.w900,
+        height: 1,
+      ),
+    ),
+  );
+}
+
+class _ZaloLogo extends StatelessWidget {
+  const _ZaloLogo();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 20,
+    height: 18,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: const Color(0xFF0068FF),
+      borderRadius: BorderRadius.circular(5),
+    ),
+    child: const Text(
+      'Zalo',
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: 7.5,
+        fontWeight: FontWeight.w800,
+        height: 1,
+      ),
+    ),
+  );
+}
+
 class Section extends StatelessWidget {
   const Section({super.key, this.title, this.trailing, required this.child});
   final String? title;
