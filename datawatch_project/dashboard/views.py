@@ -1,3 +1,6 @@
+import json
+
+from django.conf import settings
 from django.contrib.auth import logout
 from django.contrib.auth.models import User
 from django.shortcuts import redirect, render
@@ -12,6 +15,7 @@ from .auth_rbac import (
 )
 from .models import AuditLog, ModelMetric, MonitoredUser, RiskEvent, SystemState, UserProfile, Workstation
 from .services import DEMO_ACCOUNTS, ensure_seed_data
+from .social_auth import get_firebase_web_config, is_firebase_web_configured, is_zalo_configured
 
 
 def _base_context(request, active_nav: str, page_title: str, i18n_title_key: str = '') -> dict:
@@ -56,12 +60,18 @@ def login_page(request):
             'display_name': actual_name,
             'department': prof.department if prof else dept,
         })
+    firebase_cfg = get_firebase_web_config()
     return render(
         request,
         'dashboard/login.html',
         {
             'locked_notice': locked_notice,
             'quick_accounts': quick_accounts,
+            'firebase_web_config_json': json.dumps(firebase_cfg),
+            'firebase_enabled': is_firebase_web_configured(),
+            'zalo_enabled': is_zalo_configured(),
+            'zalo_verify_token': getattr(settings, 'ZALO_VERIFY_TOKEN', ''),
+            'social_error': (request.GET.get('social_error') or '').strip(),
         },
     )
 
@@ -120,7 +130,7 @@ def alerts_page(request):
         .order_by('username')
         .values_list('username', flat=True)
     )
-    ctx.update({'handlers': handlers})
+    ctx.update({'handlers': handlers, 'handlers_json': json.dumps(handlers)})
     return render(request, 'dashboard/alerts.html', ctx)
 
 

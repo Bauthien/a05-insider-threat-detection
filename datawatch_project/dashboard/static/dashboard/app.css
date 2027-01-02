@@ -1352,3 +1352,50 @@ html.dw-dark ::-webkit-scrollbar-thumb {
 html.dw-dark ::-webkit-scrollbar-thumb:hover {
   background: #484F58;
 }
+
+/* Social Login Buttons (Google / Facebook / Zalo) — Light & Graphite Carbon Dark */
+.dw-social-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1E293B;
+  background: #FFFFFF;
+  border: 1px solid #DCE5F2;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  cursor: pointer;
+}
+
+.dw-social-btn:hover {
+  transform: translateY(-1px);
+  border-color: #93C5FD;
+  background: #F8FBFF;
+  box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.18);
+}
+
+.dw-social-btn:active {
+  transform: translateY(0);
+}
+
+.dw-social-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+html.dw-dark .dw-social-btn {
+  color: #E6EDF3;
+  background: #1B212A;
+  border-color: #30363D;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+html.dw-dark .dw-social-btn:hover {
+  background: #232A35;
+  border-color: #58A6FF;
+  box-shadow: 0 6px 16px -6px rgba(88, 166, 255, 0.25);
+}

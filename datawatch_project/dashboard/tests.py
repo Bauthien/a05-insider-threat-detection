@@ -409,3 +409,105 @@ class DataWatchRBACAndWorkflowTests(TestCase):
         self.assertEqual(admin_client.get('/profile').status_code, 200)
         self.assertFalse(User.objects.filter(username='admin').exists())
         self.assertTrue(AuditLog.objects.filter(action='Account Renamed').count() >= 2)
+
+    def test_firebase_social_login_google_facebook_and_lock(self):
+        from unittest.mock import patch
+        from django.contrib.auth.models import User
+
+        client = Client()
+
+        # Login page renders Google, Facebook, and Zalo buttons
+        login_html = client.get('/login').content.decode('utf-8')
+        self.assertIn('btn-social-google', login_html)
+        self.assertIn('btn-social-facebook', login_html)
+        self.assertIn('btn-social-zalo', login_html)
+
+        # Missing id_token returns 400
+        self.assertEqual(
+            client.post('/api/auth/firebase', data=json.dumps({}), content_type='application/json').status_code,
+            400,
+        )
+
+        # Unconfigured Firebase Admin returns 503
+        with patch('dashboard.social_auth.verify_firebase_id_token', side_effect=RuntimeError('Not configured')):
+            resp_503 = client.post(
+                '/api/auth/firebase',
+                data=json.dumps({'id_token': 'dummy', 'provider': 'google'}),
+                content_type='application/json',
+            )
+            self.assertEqual(resp_503.status_code, 503)
+
+        # Valid Google Firebase ID token creates user, sets session + JWT, and writes AuditLog
+        mock_google_claims = {
+            'uid': 'fb_google_uid_001',
+            'email': 'tuong.demo@gmail.com',
+            'name': 'Tuong Demo',
+            'firebase': {'sign_in_provider': 'google.com'},
+        }
+        with patch('dashboard.social_auth.verify_firebase_id_token', return_value=mock_google_claims):
+            resp_ok = client.post(
+                '/api/auth/firebase',
+                data=json.dumps({'id_token': 'valid-google-token', 'provider': 'google'}),
+                content_type='application/json',
+            )
+            self.assertEqual(resp_ok.status_code, 200)
+            body = resp_ok.json()
+            self.assertTrue(body['ok'])
+            self.assertEqual(body['provider'], 'google')
+            self.assertTrue(body['token'])
+            self.assertEqual(body['user']['email'], 'tuong.demo@gmail.com')
+            self.assertEqual(client.get('/overview').status_code, 200)
+
+        self.assertTrue(AuditLog.objects.filter(action='Social Login', reviewer_username=body['user']['username']).exists())
+
+        # Locking the social user blocks subsequent Firebase sign-in (403)
+        u = User.objects.get(username=body['user']['username'])
+        u.profile.is_locked = True
+        u.profile.save(update_fields=['is_locked'])
+        with patch('dashboard.social_auth.verify_firebase_id_token', return_value=mock_google_claims):
+            resp_locked = client.post(
+                '/api/auth/firebase',
+                data=json.dumps({'id_token': 'valid-google-token', 'provider': 'google'}),
+                content_type='application/json',
+            )
+            self.assertEqual(resp_locked.status_code, 403)
+
+    def test_zalo_oauth_pkce_login_and_callback(self):
+        from unittest.mock import MagicMock, patch
+        from django.test import override_settings
+
+        client = Client()
+
+        # When unconfigured, /api/auth/zalo/login redirects with social_error=zalo_not_configured
+        with override_settings(ZALO_APP_ID='', ZALO_APP_SECRET=''):
+            r_unconf = client.get('/api/auth/zalo/login')
+            self.assertEqual(r_unconf.status_code, 302)
+            self.assertIn('zalo_not_configured', r_unconf['Location'])
+
+        # When configured, /api/auth/zalo/login redirects to Zalo OAuth v4 with PKCE challenge & state
+        with override_settings(ZALO_APP_ID='123456789', ZALO_APP_SECRET='secret_zalo_key', ZALO_CALLBACK_URL=''):
+            r_start = client.get('/api/auth/zalo/login')
+            self.assertEqual(r_start.status_code, 302)
+            self.assertIn('oauth.zaloapp.com/v4/permission', r_start['Location'])
+            self.assertIn('code_challenge=', r_start['Location'])
+
+            state_val = client.session['zalo_oauth_state']
+
+            mock_token_resp = MagicMock()
+            mock_token_resp.json.return_value = {'access_token': 'zalo_access_tok_123'}
+            mock_profile_resp = MagicMock()
+            mock_profile_resp.json.return_value = {
+                'id': '9988776655',
+                'name': 'Nguyen Tuong Zalo',
+                'picture': {'data': {'url': 'https://example.com/avatar.jpg'}},
+            }
+
+            with patch('dashboard.social_auth.requests.post', return_value=mock_token_resp), \
+                 patch('dashboard.social_auth.requests.get', return_value=mock_profile_resp), \
+                 patch('dashboard.social_auth.sync_zalo_user_to_firebase', return_value='mock-fb-custom-tok'):
+                r_cb = client.get(f'/api/auth/zalo/callback?code=zalo_code_abc&state={state_val}')
+                self.assertEqual(r_cb.status_code, 302)
+                self.assertEqual(r_cb['Location'], '/overview')
+
+            self.assertEqual(client.get('/overview').status_code, 200)
+            self.assertTrue(AuditLog.objects.filter(action='Social Login', reason_note__icontains='Zalo').exists())

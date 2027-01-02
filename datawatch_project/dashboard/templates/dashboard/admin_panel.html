@@ -256,7 +256,7 @@
 {% block scripts %}
 <script>
   const canEditAdmin = "{{ perms.can_edit_admin_panel }}" === "True";
-  const currentUserId = {{ request.user.id }};
+  const currentUserId = Number("{{ request.user.id }}");
   let currentTab = "{{ default_tab }}";
   let cachedAdminUsers = [];
 

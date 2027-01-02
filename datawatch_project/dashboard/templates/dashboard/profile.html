@@ -152,7 +152,32 @@
     });
   }
 
-  {% if perms.can_rename_own_account %}
+  document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('pwd-msg');
+    msg.classList.add('hidden');
+    const res = await DataWatch.apiFetch('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        current_password: document.getElementById('cp-current').value,
+        new_password: document.getElementById('cp-new').value,
+        confirm_password: document.getElementById('cp-confirm').value,
+      }),
+    });
+    msg.classList.remove('hidden');
+    if (!res.ok) {
+      msg.className = 'mb-3 p-3 rounded-xl text-xs font-medium bg-red-50 border border-red-200 text-red-700';
+      msg.textContent = res.data.error || DataWatch.phrase('Could not change password.');
+      return;
+    }
+    msg.className = 'mb-3 p-3 rounded-xl text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-800';
+    msg.textContent = DataWatch.phrase(res.data.message || 'Password updated successfully.');
+    e.target.reset();
+    DataWatch.showToast(DataWatch.phrase('Password updated.'), 'success');
+  });
+</script>
+{% if perms.can_rename_own_account %}
+<script>
   const renameSelfForm = document.getElementById('rename-self-form');
   if (renameSelfForm) {
     renameSelfForm.addEventListener('submit', async (e) => {
@@ -191,30 +216,6 @@
       setTimeout(() => window.location.reload(), 650);
     });
   }
-  {% endif %}
-
-  document.getElementById('change-password-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const msg = document.getElementById('pwd-msg');
-    msg.classList.add('hidden');
-    const res = await DataWatch.apiFetch('/api/auth/change-password', {
-      method: 'POST',
-      body: JSON.stringify({
-        current_password: document.getElementById('cp-current').value,
-        new_password: document.getElementById('cp-new').value,
-        confirm_password: document.getElementById('cp-confirm').value,
-      }),
-    });
-    msg.classList.remove('hidden');
-    if (!res.ok) {
-      msg.className = 'mb-3 p-3 rounded-xl text-xs font-medium bg-red-50 border border-red-200 text-red-700';
-      msg.textContent = res.data.error || DataWatch.phrase('Could not change password.');
-      return;
-    }
-    msg.className = 'mb-3 p-3 rounded-xl text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-800';
-    msg.textContent = DataWatch.phrase(res.data.message || 'Password updated successfully.');
-    e.target.reset();
-    DataWatch.showToast(DataWatch.phrase('Password updated.'), 'success');
-  });
 </script>
+{% endif %}
 {% endblock %}

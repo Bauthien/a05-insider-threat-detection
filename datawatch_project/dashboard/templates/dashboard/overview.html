@@ -74,7 +74,7 @@
       </span>
       <span data-i18n="nav.logs">Activity Monitoring</span>
     </a>
-    <button type="button" onclick="{% if perms.can_run_replay %}DataWatch.runGlobalReplay(){% else %}document.getElementById('events-section').scrollIntoView({behavior:'smooth'}){% endif %}" class="dw-quick-tile">
+    <button type="button" data-can-replay="{{ perms.can_run_replay|yesno:'true,false' }}" onclick="handleQuickStartClick(this)" class="dw-quick-tile">
       <span class="dw-quick-icon">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-5.197-3.03A1 1 0 008 9v6a1 1 0 001.555.832l5.197-3.03a1 1 0 000-1.664z"/><circle cx="12" cy="12" r="9"/></svg>
       </span>
@@ -196,7 +196,7 @@
     <div class="flex flex-wrap items-center gap-2.5">
       <div class="inline-flex rounded-lg border border-slate-200 bg-[#F4F7FB] p-0.5" role="group" aria-label="Observation window">
         {% for days, label in window_choices %}
-        <button type="button" data-window="{{ days }}" onclick="setWindowDays({{ days }})" {% if not perms.can_drag_threshold %}disabled{% endif %} class="win-btn">{{ label }}</button>
+        <button type="button" data-window="{{ days }}" onclick="setWindowDays(Number(this.dataset.window))" {% if not perms.can_drag_threshold %}disabled{% endif %} class="win-btn">{{ label }}</button>
         {% endfor %}
       </div>
       {% if perms.can_drag_threshold %}
@@ -425,8 +425,8 @@
 
 {% block scripts %}
 <script>
-  let currentThreshold = {{ state.threshold }};
-  let currentWindow = {{ state.window_days }};
+  let currentThreshold = Number("{{ state.threshold }}");
+  let currentWindow = Number("{{ state.window_days }}");
   let lastOverviewPayload = null;
   let currentEvents = [];
   let selectedEventId = null;
@@ -435,7 +435,15 @@
   let lastGauge = '';
   let requestSeq = 0;
   let sliderTimer = null;
-  const canViewAudit = {{ perms.can_view_audit|yesno:'true,false' }};
+  const canViewAudit = "{{ perms.can_view_audit|yesno:'true,false' }}" === "true";
+
+  function handleQuickStartClick(btn) {
+    if (btn && btn.dataset.canReplay === 'true') {
+      DataWatch.runGlobalReplay();
+    } else {
+      document.getElementById('events-section')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
 
   let savedThreshold = currentThreshold;
   let savedWindow = currentWindow;

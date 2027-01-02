@@ -95,11 +95,10 @@
 {% endblock %}
 
 {% block scripts %}
-<script id="alerts-handlers-json" type="application/json">[{% for h in handlers %}"{{ h }}"{% if not forloop.last %},{% endif %}{% endfor %}]</script>
 <script>
   const canDecide = "{{ perms.can_decide_review_monitor }}" === "True";
   const canClose = "{{ perms.can_close_case }}" === "True";
-  const availableHandlers = JSON.parse(document.getElementById('alerts-handlers-json').textContent || '[]');
+  const availableHandlers = JSON.parse('{{ handlers_json|escapejs }}' || '[]');
   const query = new URLSearchParams(window.location.search);
   let activeAlertTab = query.get('status') || 'All';
   let cachedAlerts = null;

@@ -1,13 +1,14 @@
 from django.contrib import admin
 from django.urls import path
 
-from dashboard import api_views, views
+from dashboard import api_views, social_auth, views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
 
     # Web Portal Routes (9 Unified INSIGHT SECURITY + DataWatch Modules + Profile)
     path('', views.root_redirect, name='root'),
+    path('zalo_verifier<str:token>.html', social_auth.zalo_site_verification_file, name='zalo_verify_file'),
     path('login', views.login_page, name='login'),
     path('login/', views.login_page),
     path('logout', views.logout_page, name='logout'),
@@ -64,6 +65,12 @@ urlpatterns = [
     # Shared REST API (Web + Flutter Mobile Sync)
     path('api/auth/login', api_views.api_login, name='api_login'),
     path('api/auth/login/', api_views.api_login),
+    path('api/auth/firebase', social_auth.api_firebase_login, name='api_firebase_login'),
+    path('api/auth/firebase/', social_auth.api_firebase_login),
+    path('api/auth/zalo/login', social_auth.api_zalo_login, name='api_zalo_login'),
+    path('api/auth/zalo/login/', social_auth.api_zalo_login),
+    path('api/auth/zalo/callback', social_auth.api_zalo_callback, name='api_zalo_callback'),
+    path('api/auth/zalo/callback/', social_auth.api_zalo_callback),
     path('api/auth/logout', api_views.api_logout, name='api_logout'),
     path('api/auth/logout/', api_views.api_logout),
     path('api/auth/change-password', api_views.api_change_password, name='api_change_password'),

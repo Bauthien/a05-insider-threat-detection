@@ -12,6 +12,11 @@ datawatch_project/venv/
 *.sqlite3-journal
 .env
 .env.local
+datawatch_project/.env
+datawatch_project/.env.local
+*firebase-adminsdk*.json
+firebase-service-account*.json
+datawatch_project/*firebase-adminsdk*.json
 
 # Nested accidental clone directory
 a05-insider-threat-detection/
