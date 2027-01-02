@@ -511,3 +511,165 @@ class DataWatchRBACAndWorkflowTests(TestCase):
 
             self.assertEqual(client.get('/overview').status_code, 200)
             self.assertTrue(AuditLog.objects.filter(action='Social Login', reason_note__icontains='Zalo').exists())
+
+    def test_self_registration_defaults_to_viewer_and_logs_audit(self):
+        client = Client()
+
+        # Login links to /register, and /register renders cleanly
+        self.assertIn('/register', client.get('/login').content.decode('utf-8'))
+        reg_html = client.get('/register').content.decode('utf-8')
+        self.assertIn('register-form', reg_html)
+        self.assertIn('/login', reg_html)
+
+        # Short password rejected (400)
+        self.assertEqual(
+            client.post('/api/auth/register', json.dumps({
+                'display_name': 'New User', 'username': 'newuser1', 'password': '123', 'confirm_password': '123',
+            }), content_type='application/json').status_code,
+            400,
+        )
+
+        # Mismatched password confirmation rejected (400)
+        self.assertEqual(
+            client.post('/api/auth/register', json.dumps({
+                'display_name': 'New User', 'username': 'newuser1', 'password': 'Password@1', 'confirm_password': 'Password@2',
+            }), content_type='application/json').status_code,
+            400,
+        )
+
+        # Duplicate username rejected (400)
+        self.assertEqual(
+            client.post('/api/auth/register', json.dumps({
+                'display_name': 'Dup Analyst', 'username': 'analyst', 'password': 'Password@1', 'confirm_password': 'Password@1',
+            }), content_type='application/json').status_code,
+            400,
+        )
+
+        # Valid registration succeeds (201), assigns Viewer role, writes AuditLog, and enforces Viewer RBAC
+        r_ok = client.post('/api/auth/register', json.dumps({
+            'display_name': 'Minh Khoa',
+            'username': 'minhkhoa_01',
+            'email': 'minhkhoa@example.com',
+            'password': 'Password@123',
+            'confirm_password': 'Password@123',
+        }), content_type='application/json')
+        self.assertEqual(r_ok.status_code, 201)
+        body = r_ok.json()
+        self.assertTrue(body['ok'])
+        self.assertTrue(body['token'])
+        self.assertEqual(body['user']['role'], 'viewer')
+        self.assertEqual(client.get('/overview').status_code, 200)
+        self.assertEqual(client.get('/audit').status_code, 403)
+        self.assertTrue(AuditLog.objects.filter(action='Account Registered', reviewer_username='minhkhoa_01').exists())
+
+    def test_friendly_404_page_for_unknown_routes(self):
+        # Unauthenticated visitor gets friendly 404 with Sign In / Create Account links
+        guest = Client()
+        r_guest = guest.get('/duong-dan-khong-ton-tai-123')
+        self.assertEqual(r_guest.status_code, 404)
+        guest_html = r_guest.content.decode('utf-8')
+        self.assertIn('/duong-dan-khong-ton-tai-123', guest_html)
+        self.assertIn('dw-404-sweep', guest_html)
+        self.assertIn('/login', guest_html)
+        self.assertIn('/register', guest_html)
+
+        # Authenticated user gets friendly 404 with Overview / Alerts / Logs / Profile links
+        auth_client, _ = self._login_api('analyst', 'Analyst@123')
+        r_auth = auth_client.get('/missing-soc-page')
+        self.assertEqual(r_auth.status_code, 404)
+        auth_html = r_auth.content.decode('utf-8')
+        self.assertIn('/missing-soc-page', auth_html)
+        self.assertIn('/overview', auth_html)
+        self.assertIn('/alerts', auth_html)
+
+    def test_forgot_password_email_otp_flow(self):
+        import re
+        from django.core import mail
+
+        client = Client()
+
+        # Login page links to /forgot-password, and /forgot-password renders cleanly
+        self.assertIn('/forgot-password', client.get('/login').content.decode('utf-8'))
+        fp_html = client.get('/forgot-password').content.decode('utf-8')
+        self.assertIn('fp-form-step1', fp_html)
+        self.assertIn('dw-otp-input', fp_html)
+
+        # Register an account with an email
+        r_reg = client.post('/api/auth/register', json.dumps({
+            'display_name': 'Reset Tester',
+            'username': 'reset_tester',
+            'email': 'reset.tester@example.com',
+            'password': 'OldPassword@1',
+            'confirm_password': 'OldPassword@1',
+        }), content_type='application/json')
+        self.assertEqual(r_reg.status_code, 201)
+        client.get('/logout')
+
+        # Unknown email returns 404
+        self.assertEqual(
+            client.post('/api/auth/forgot-password/request', json.dumps({'email': 'nobody@example.com'}), content_type='application/json').status_code,
+            404,
+        )
+
+        # Valid email sends a 6-digit OTP email and logs AuditLog
+        mail.outbox.clear()
+        r_req = client.post(
+            '/api/auth/forgot-password/request',
+            json.dumps({'email': 'reset.tester@example.com'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_req.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('reset.tester@example.com', mail.outbox[0].to)
+        m = re.search(r'\b(\d{6})\b', mail.outbox[0].body)
+        self.assertIsNotNone(m)
+        otp_code = m.group(1)
+        self.assertTrue(AuditLog.objects.filter(action='Password Reset Requested', reviewer_username='reset_tester').exists())
+
+        # Wrong OTP rejected (400)
+        wrong_code = '000000' if otp_code != '000000' else '111111'
+        self.assertEqual(
+            client.post('/api/auth/forgot-password/verify', json.dumps({
+                'email': 'reset.tester@example.com', 'code': wrong_code,
+            }), content_type='application/json').status_code,
+            400,
+        )
+
+        # Correct OTP verifies (200)
+        self.assertEqual(
+            client.post('/api/auth/forgot-password/verify', json.dumps({
+                'email': 'reset.tester@example.com', 'code': otp_code,
+            }), content_type='application/json').status_code,
+            200,
+        )
+
+        # Reset password succeeds (200)
+        r_rst = client.post('/api/auth/forgot-password/reset', json.dumps({
+            'email': 'reset.tester@example.com',
+            'code': otp_code,
+            'new_password': 'NewPassword@99',
+            'confirm_password': 'NewPassword@99',
+        }), content_type='application/json')
+        self.assertEqual(r_rst.status_code, 200)
+        self.assertTrue(AuditLog.objects.filter(action='Password Reset Completed', reviewer_username='reset_tester').exists())
+
+        # Reusing the same OTP fails (400)
+        self.assertEqual(
+            client.post('/api/auth/forgot-password/reset', json.dumps({
+                'email': 'reset.tester@example.com',
+                'code': otp_code,
+                'new_password': 'AnotherPassword@1',
+                'confirm_password': 'AnotherPassword@1',
+            }), content_type='application/json').status_code,
+            400,
+        )
+
+        # Logging in with the NEW password succeeds (200), old password fails (401)
+        self.assertEqual(
+            client.post('/api/auth/login', json.dumps({'username': 'reset_tester', 'password': 'OldPassword@1'}), content_type='application/json').status_code,
+            401,
+        )
+        self.assertEqual(
+            client.post('/api/auth/login', json.dumps({'username': 'reset_tester', 'password': 'NewPassword@99'}), content_type='application/json').status_code,
+            200,
+        )

@@ -17,6 +17,8 @@
   --dw-crit: #DC2626;
   --dw-shadow-card: 0 2px 12px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.03);
   --dw-shadow-hover: 0 8px 24px rgba(37, 99, 235, 0.10), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --dw-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dw-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
 }
 
 * {
@@ -1138,6 +1140,7 @@ html.dw-dark .text-\[\#D97706\] {
 html.dw-dark .bg-red-50,
 html.dw-dark .bg-red-50\/20,
 html.dw-dark .bg-red-50\/40,
+html.dw-dark .bg-red-50\/70,
 html.dw-dark .bg-red-100 {
   background-color: rgba(248, 81, 73, 0.13) !important;
 }
@@ -1398,4 +1401,1075 @@ html.dw-dark .dw-social-btn:hover {
   background: #232A35;
   border-color: #58A6FF;
   box-shadow: 0 6px 16px -6px rgba(88, 166, 255, 0.25);
+}
+
+/* =========================================================================
+   LUCIAN UX/UI INTERACTION SYSTEM (adapted from lucianlabs.dev/en/uxui-prompt)
+   MIT License (c) 2026 Seokwoooo — customized for DataWatch Light & Dark
+   ========================================================================= */
+
+/* 1. #417 Collapsible Sidebar Rail (Sticky on Desktop — Zero Empty Column on Scroll) */
+#dw-sidebar {
+  position: relative;
+  transition: width 460ms cubic-bezier(0.3, 1.3, 0.45, 1), padding 320ms var(--dw-ease);
+}
+
+@media (min-width: 1024px) {
+  #dw-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    overflow-x: visible;
+    z-index: 35;
+  }
+}
+
+.dw-rail-toggle {
+  position: absolute;
+  right: 8px;
+  top: 18px;
+  z-index: 40;
+  display: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--dw-border);
+  border-radius: 50%;
+  background: var(--dw-surface);
+  color: #64748B;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  cursor: pointer;
+  transition: transform 420ms var(--dw-spring), color 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+
+html.dw-sidebar-rail .dw-rail-toggle {
+  right: 50%;
+  transform: translateX(50%);
+  top: 10px;
+}
+
+html.dw-sidebar-rail .dw-rail-toggle:hover {
+  transform: translateX(50%) scale(1.1);
+}
+
+html.dw-sidebar-rail #dw-sidebar > div:first-of-type {
+  padding-top: 26px;
+}
+
+@media (min-width: 1024px) {
+  .dw-rail-toggle {
+    display: grid;
+  }
+}
+
+.dw-rail-toggle:hover {
+  color: var(--dw-primary);
+  border-color: #93C5FD;
+  transform: scale(1.12);
+}
+
+.dw-rail-toggle svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 460ms var(--dw-spring);
+}
+
+html.dw-sidebar-rail #dw-sidebar {
+  width: 76px !important;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+
+html.dw-sidebar-rail .dw-rail-toggle svg {
+  transform: rotate(180deg);
+}
+
+html.dw-sidebar-rail #dw-sidebar .dw-rail-label,
+html.dw-sidebar-rail #dw-sidebar .dw-nav-group,
+html.dw-sidebar-rail #dw-sidebar .dw-rail-footer-meta {
+  opacity: 0;
+  max-width: 0;
+  height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+html.dw-sidebar-rail #dw-sidebar .dw-nav-link {
+  justify-content: center;
+  padding: 10px 0;
+  position: relative;
+}
+
+html.dw-sidebar-rail #dw-sidebar .dw-nav-link > span:first-child {
+  gap: 0;
+}
+
+html.dw-sidebar-rail #dw-sidebar #nav-alert-badge {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0 4px;
+  font-size: 9.5px;
+}
+
+html.dw-sidebar-rail #dw-sidebar .dw-rail-profile-card {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+html.dw-sidebar-rail #dw-sidebar .dw-rail-signout-txt {
+  display: none;
+}
+
+html.dw-dark .dw-rail-toggle {
+  background: #1B212A;
+  border-color: rgba(240, 246, 252, 0.14);
+  color: #9BA5B4;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+html.dw-dark .dw-rail-toggle:hover {
+  color: #60A5FA;
+  border-color: rgba(59, 130, 246, 0.55);
+}
+
+/* 2. #471 Command K 3D Keycap Trigger Button */
+.dw-cmdk-btn {
+  --k: 1;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  min-width: 215px;
+  padding: 0 7px 0 11px;
+  border: 1px solid #DCE5F2;
+  border-radius: 11px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #F4F7FB;
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transform: scale(var(--k));
+  transition: transform 420ms var(--dw-spring), box-shadow 260ms var(--dw-ease), border-color 200ms ease, background-color 200ms ease, color 200ms ease;
+}
+
+.dw-cmdk-btn:hover {
+  background: #FFFFFF;
+  color: #0F172A;
+  border-color: #93C5FD;
+  box-shadow: 0 4px 14px -6px rgba(37, 99, 235, 0.22);
+}
+
+.dw-cmdk-btn.is-down {
+  --k: 0.97;
+  transition: transform 110ms var(--dw-ease);
+}
+
+.dw-cmdk-btn.is-hit {
+  border-color: #2563EB;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.dw-cmdk-ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transition: transform 420ms var(--dw-spring);
+}
+
+.dw-cmdk-btn.is-hit .dw-cmdk-ic {
+  transform: rotate(-14deg) scale(1.12);
+  color: #2563EB;
+}
+
+.dw-cmdk-label {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dw-cmdk-keys {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  gap: 3px;
+}
+
+.dw-keycap {
+  position: relative;
+  display: block;
+  min-width: 22px;
+  height: 22px;
+  font-family: inherit;
+}
+
+.dw-keycap.is-wide {
+  min-width: 30px;
+}
+
+.dw-keycap::before {
+  content: "";
+  position: absolute;
+  inset: 2px 0 0 0;
+  border-radius: 6px;
+  background: #CBD5E1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+.dw-keycap > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: #475569;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  transform: translateY(0);
+  transition: transform 340ms cubic-bezier(0.3, 1.9, 0.5, 1), color 180ms ease, box-shadow 180ms ease;
+}
+
+.dw-keycap.is-down > span {
+  transform: translateY(2px);
+  color: #2563EB;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.5);
+  transition: transform 70ms var(--dw-ease);
+}
+
+.dw-keycap.is-ask > span {
+  animation: dwKeyAsk 1.05s ease-in-out infinite;
+}
+
+@keyframes dwKeyAsk {
+  50% {
+    transform: translateY(1px);
+    box-shadow: inset 0 0 0 1px #2563EB, 0 0 0 2.5px rgba(37, 99, 235, 0.22);
+    color: #2563EB;
+  }
+}
+
+.dw-cmdk-ripple {
+  position: absolute;
+  z-index: 0;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: #2563EB;
+  opacity: 0;
+  pointer-events: none;
+  animation: dwCmdRipple 650ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes dwCmdRipple {
+  0% { opacity: 0.24; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(22); }
+}
+
+html.dw-dark .dw-cmdk-btn {
+  background: #1B212A;
+  border-color: rgba(240, 246, 252, 0.12);
+  color: #8B949E;
+}
+
+html.dw-dark .dw-cmdk-btn:hover {
+  background: #222936;
+  color: #F0F6FC;
+  border-color: rgba(88, 166, 255, 0.5);
+}
+
+html.dw-dark .dw-keycap::before {
+  background: #090C11;
+}
+
+html.dw-dark .dw-keycap > span {
+  background: linear-gradient(180deg, #2B3340 0%, #1F2631 100%);
+  box-shadow: inset 0 0 0 1px rgba(240, 246, 252, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #C9D1D9;
+}
+
+/* 3. #046/#429 Command Palette Modal */
+.dw-cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh 16px 16px;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 200ms var(--dw-ease), visibility 200ms ease;
+}
+
+.dw-cmd-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.dw-cmd-dialog {
+  width: 100%;
+  max-width: 560px;
+  border-radius: 20px;
+  background: #FFFFFF;
+  border: 1px solid #DCE5F2;
+  box-shadow: 0 28px 64px -20px rgba(15, 23, 42, 0.34);
+  overflow: hidden;
+  transform: translateY(-10px) scale(0.96);
+  opacity: 0;
+  transition: transform 320ms var(--dw-spring), opacity 200ms var(--dw-ease);
+}
+
+.dw-cmd-backdrop.open .dw-cmd-dialog {
+  transform: none;
+  opacity: 1;
+}
+
+.dw-cmd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #334155;
+  text-align: left;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.dw-cmd-item.active,
+.dw-cmd-item:hover {
+  background: #EFF6FF;
+  color: #1D4ED8;
+}
+
+.dw-cmd-item mark {
+  background: rgba(37, 99, 235, 0.16);
+  color: #1D4ED8;
+  border-radius: 4px;
+  padding: 0 2px;
+  font-weight: 700;
+}
+
+html.dw-dark .dw-cmd-dialog {
+  background: #141923;
+  border-color: rgba(240, 246, 252, 0.12);
+  box-shadow: 0 28px 70px -16px rgba(0, 0, 0, 0.72);
+}
+
+html.dw-dark .dw-cmd-item {
+  color: #C9D1D9;
+}
+
+html.dw-dark .dw-cmd-item.active,
+html.dw-dark .dw-cmd-item:hover {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93C5FD;
+}
+
+html.dw-dark .dw-cmd-item mark {
+  background: rgba(88, 166, 255, 0.25);
+  color: #93C5FD;
+}
+
+/* 4. #435 Stacking Spring Toasts (Top-Right Below Header — Zero Overlap with Bottom Bars or Drawer CTAs) */
+#dw-toast-container {
+  position: fixed;
+  top: 76px;
+  right: 20px;
+  bottom: auto;
+  z-index: 75;
+  width: min(360px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.dw-toast {
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 14px 13px;
+  border-radius: 15px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #DCE5F2;
+  box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+  animation: dwToastSpringIn 440ms cubic-bezier(0.3, 1.42, 0.52, 1) both;
+  transition: transform 280ms var(--dw-spring), opacity 220ms ease;
+}
+
+.dw-toast.is-dragging {
+  cursor: grabbing;
+  transition: none;
+}
+
+@keyframes dwToastSpringIn {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.dw-toast-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  animation: dwToastIconPop 460ms cubic-bezier(0.34, 1.7, 0.5, 1) 70ms both;
+}
+
+@keyframes dwToastIconPop {
+  from { transform: scale(0.35); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.dw-toast-icon svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dw-toast[data-type="success"] .dw-toast-icon { background: #10B981; color: #FFFFFF; }
+.dw-toast[data-type="error"] .dw-toast-icon { background: #EF4444; color: #FFFFFF; }
+.dw-toast[data-type="warning"] .dw-toast-icon { background: #F59E0B; color: #FFFFFF; }
+.dw-toast[data-type="info"] .dw-toast-icon { background: #2563EB; color: #FFFFFF; }
+
+.dw-toast-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #94A3B8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.dw-toast-close:hover {
+  background: #F1F5F9;
+  color: #0F172A;
+}
+
+.dw-toast-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.18);
+}
+
+.dw-toast-bar > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  animation: dwToastBar linear forwards;
+}
+
+.dw-toast[data-type="success"] .dw-toast-bar > i { background: #10B981; }
+.dw-toast[data-type="error"] .dw-toast-bar > i { background: #EF4444; }
+.dw-toast[data-type="warning"] .dw-toast-bar > i { background: #F59E0B; }
+.dw-toast[data-type="info"] .dw-toast-bar > i { background: #2563EB; }
+
+#dw-toast-container:hover .dw-toast-bar > i {
+  animation-play-state: paused;
+}
+
+@keyframes dwToastBar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+html.dw-dark .dw-toast {
+  background: #1B212A;
+  color: #F0F6FC;
+  border-color: rgba(240, 246, 252, 0.14);
+  box-shadow: 0 18px 38px -12px rgba(0, 0, 0, 0.65);
+}
+
+html.dw-dark .dw-toast-close:hover {
+  background: rgba(240, 246, 252, 0.08);
+  color: #F0F6FC;
+}
+
+/* 5. #074 Notification Bell Shake & Dropdown Spring */
+@keyframes dwBellShake {
+  0%, 100% { transform: rotate(0deg); }
+  18% { transform: rotate(-16deg); }
+  36% { transform: rotate(14deg); }
+  54% { transform: rotate(-10deg); }
+  72% { transform: rotate(7deg); }
+}
+
+.dw-bell-shake {
+  animation: dwBellShake 620ms var(--dw-ease);
+}
+
+@keyframes dwBadgePop {
+  0% { transform: scale(0.4); }
+  55% { transform: scale(1.24); }
+  100% { transform: scale(1); }
+}
+
+.dw-badge-pop {
+  animation: dwBadgePop 420ms var(--dw-spring);
+}
+
+#hdr-notif-dropdown {
+  transform-origin: top right;
+  animation: dwDropSpring 240ms var(--dw-spring);
+}
+
+@keyframes dwDropSpring {
+  from { opacity: 0; transform: translateY(-6px) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 6. #439 Shimmer Skeleton Loading Rows */
+.dw-skel {
+  display: inline-block;
+  border-radius: 7px;
+  background-color: #E2E8F0;
+  background-image: linear-gradient(100deg, transparent 28%, rgba(255, 255, 255, 0.78) 50%, transparent 72%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: dwSkelShimmer 1.25s ease-in-out infinite;
+}
+
+html.dw-dark .dw-skel {
+  background-color: #212834;
+  background-image: linear-gradient(100deg, transparent 28%, rgba(255, 255, 255, 0.08) 50%, transparent 72%);
+}
+
+@keyframes dwSkelShimmer {
+  from { background-position: 130% 0; }
+  to { background-position: -30% 0; }
+}
+
+/* 7. #450 Floating Back-to-Top Progress Ring Button (Compact & Auto-Hides Over Drawers/Bars) */
+.dw-btt {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 42;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 0 0 1px #DCE5F2, 0 10px 20px -8px rgba(15, 23, 42, 0.22);
+  cursor: pointer;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14px) scale(0.75);
+  transition: transform 420ms var(--dw-spring), opacity 240ms ease, visibility 0s 240ms;
+}
+
+.dw-btt.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: transform 420ms var(--dw-spring), opacity 240ms ease, visibility 0s;
+}
+
+.dw-btt.is-suppressed {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.dw-btt:hover {
+  transform: translateY(-2px);
+  color: #2563EB;
+}
+
+.dw-btt:active {
+  transform: scale(0.92);
+}
+
+.dw-btt > * {
+  grid-area: 1 / 1;
+}
+
+.dw-btt svg.dw-btt-ring {
+  width: 38px;
+  height: 38px;
+  transform: rotate(-90deg);
+}
+
+.dw-btt svg.dw-btt-ring circle {
+  fill: none;
+  stroke-width: 2.6;
+}
+
+.dw-btt svg.dw-btt-ring .tr {
+  stroke: rgba(148, 163, 184, 0.22);
+}
+
+.dw-btt svg.dw-btt-ring .pr {
+  stroke: #2563EB;
+  stroke-linecap: round;
+  stroke-dasharray: 122.5;
+  stroke-dashoffset: calc(122.5 * (1 - var(--p, 0)));
+  transition: stroke-dashoffset 140ms linear;
+}
+
+.dw-btt svg.dw-btt-arrow {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dw-btt.is-fly svg.dw-btt-arrow {
+  animation: dwBttFly 620ms cubic-bezier(0.5, 0, 0.3, 1);
+}
+
+@keyframes dwBttFly {
+  45% { transform: translateY(-28px); opacity: 0; }
+  46% { transform: translateY(24px); opacity: 0; }
+}
+
+html.dw-dark .dw-btt {
+  background: #1B212A;
+  color: #F0F6FC;
+  box-shadow: 0 0 0 1px rgba(240, 246, 252, 0.14), 0 14px 28px -10px rgba(0, 0, 0, 0.6);
+}
+
+/* 8. #197 Guided Spotlight Onboarding Tour */
+.dw-tour-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 280ms ease, visibility 0s 280ms;
+}
+
+.dw-tour-root.open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 280ms ease, visibility 0s;
+}
+
+.dw-tour-svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dw-tour-svg path {
+  fill: rgba(10, 14, 24, 0.62);
+  pointer-events: auto;
+}
+
+.dw-tour-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px #60A5FA;
+  pointer-events: none;
+}
+
+.dw-tour-ring::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px #60A5FA;
+  animation: dwTourPulse 1.5s ease-out infinite;
+}
+
+@keyframes dwTourPulse {
+  0% { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.14); }
+}
+
+.dw-tour-tip {
+  position: fixed;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  padding: 16px;
+  border-radius: 16px;
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #DCE5F2;
+  box-shadow: 0 22px 48px -12px rgba(15, 23, 42, 0.36);
+  pointer-events: auto;
+  transition: left 420ms cubic-bezier(0.3, 1.15, 0.4, 1), top 420ms cubic-bezier(0.3, 1.15, 0.4, 1);
+}
+
+.dw-tour-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.dw-tour-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: #CBD5E1;
+  transition: width 280ms var(--dw-spring), background-color 220ms ease;
+}
+
+.dw-tour-dots i.on {
+  width: 18px;
+  background: #2563EB;
+}
+
+html.dw-dark .dw-tour-tip {
+  background: #161C26;
+  color: #F0F6FC;
+  border-color: rgba(240, 246, 252, 0.14);
+  box-shadow: 0 24px 54px -10px rgba(0, 0, 0, 0.72);
+}
+
+/* 9. #228 Subtle Cursor-Lit Card Spotlight */
+.dw-card {
+  position: relative;
+}
+
+.dw-card.dw-glow-ready::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.25px;
+  background: radial-gradient(240px circle at var(--gx, -500px) var(--gy, -500px), rgba(37, 99, 235, 0.34), rgba(14, 165, 164, 0.16) 45%, transparent 72%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: var(--go, 0);
+  transition: opacity 260ms ease;
+}
+
+html.dw-dark .dw-card.dw-glow-ready::after {
+  background: radial-gradient(260px circle at var(--gx, -500px) var(--gy, -500px), rgba(96, 165, 250, 0.55), rgba(45, 212, 191, 0.25) 45%, transparent 72%);
+}
+
+/* 10. #008 One-Click Copy Button with Check Morph */
+.dw-copy-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #94A3B8;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 240ms var(--dw-spring);
+}
+
+.dw-copy-btn:hover {
+  background: #EFF6FF;
+  color: #2563EB;
+}
+
+.dw-copy-btn.copied {
+  color: #10B981;
+  background: #ECFDF5;
+  transform: scale(1.1);
+}
+
+html.dw-dark .dw-copy-btn:hover {
+  background: rgba(59, 130, 246, 0.18);
+  color: #60A5FA;
+}
+
+html.dw-dark .dw-copy-btn.copied {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34D399;
+}
+
+/* 11. #017 Tilting Value Bubble for What-if Slider */
+.dw-slider-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 140px;
+}
+
+.dw-slider-bubble {
+  position: absolute;
+  left: calc(var(--sv, 0.5) * 100%);
+  bottom: 24px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) translateY(6px) scale(0.85) rotate(var(--tilt, 0deg));
+  box-shadow: 0 10px 22px -8px rgba(15, 23, 42, 0.45);
+  transition: transform 280ms var(--dw-spring), opacity 180ms ease, background-color 200ms ease;
+  z-index: 20;
+}
+
+.dw-slider-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.dw-slider-wrap.is-drag .dw-slider-bubble,
+.dw-slider-wrap:focus-within .dw-slider-bubble {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1.06) rotate(var(--tilt, 0deg));
+}
+
+.dw-slider-wrap.is-drag .dw-slider-bubble {
+  transition: transform 90ms linear, opacity 140ms ease, background-color 180ms ease;
+}
+
+/* 12. #250 Floating Unsaved Changes Bar (What-if Policy) */
+.dw-unsaved-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 16px;
+  background: #0F172A;
+  color: #F8FAFC;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.45);
+  font-size: 12.5px;
+  font-weight: 600;
+  transform: translateX(-50%) translateY(120px);
+  opacity: 0;
+  visibility: hidden;
+  transition: transform 420ms cubic-bezier(0.3, 1.35, 0.5, 1), opacity 220ms ease, visibility 0s 240ms, background-color 260ms ease;
+}
+
+.dw-unsaved-bar.visible {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  visibility: visible;
+  transition: transform 420ms cubic-bezier(0.3, 1.35, 0.5, 1), opacity 220ms ease, visibility 0s, background-color 260ms ease;
+}
+
+.dw-unsaved-bar.is-saved {
+  background: #059669;
+}
+
+/* 13. #238 30-Day Telemetry Uptime Bars */
+.dw-uptime-bars {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  gap: 2.5px;
+  height: 22px;
+  align-items: end;
+}
+
+.dw-uptime-bar {
+  height: 100%;
+  border-radius: 3px;
+  background: #10B981;
+  opacity: 0.85;
+  transform-origin: bottom;
+  transition: transform 200ms var(--dw-spring), opacity 150ms ease;
+  cursor: pointer;
+}
+
+.dw-uptime-bar:hover {
+  transform: scaleY(1.22);
+  opacity: 1;
+}
+
+.dw-uptime-bar.warn {
+  background: #F59E0B;
+}
+
+/* 14. #062/#403/#264/#406 Auth Shake, OTP Pop & Email Typo Chips */
+@keyframes dwHeadShake {
+  0%, 100% { transform: translateX(0); }
+  16% { transform: translateX(-7px); }
+  34% { transform: translateX(6px); }
+  52% { transform: translateX(-5px); }
+  70% { transform: translateX(4px); }
+  86% { transform: translateX(-2px); }
+}
+
+.dw-shake {
+  animation: dwHeadShake 440ms var(--dw-ease);
+}
+
+.dw-email-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.dw-email-chip {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #DCE5F2;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, transform 220ms var(--dw-spring);
+}
+
+.dw-email-chip:hover {
+  background: #EFF6FF;
+  color: #2563EB;
+  border-color: #93C5FD;
+  transform: translateY(-1px);
+}
+
+.dw-email-typo-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 7px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid #FDE68A;
+  background: #FFFBEB;
+  color: #92400E;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  animation: dwToastSpringIn 300ms var(--dw-spring);
+}
+
+.dw-email-typo-btn:hover {
+  background: #FEF3C7;
+}
+
+html.dw-dark .dw-email-chip {
+  background: #1D232D;
+  color: #C9D1D9;
+  border-color: rgba(240, 246, 252, 0.12);
+}
+
+html.dw-dark .dw-email-chip:hover {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93C5FD;
+}
+
+html.dw-dark .dw-email-typo-btn {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.34);
+  color: #FCD34D;
+}
+
+@keyframes dwOtpDigitPop {
+  0% { transform: scale(0.86) translateY(4px); }
+  60% { transform: scale(1.06) translateY(-1px); }
+  100% { transform: none; }
+}
+
+.dw-otp-pop {
+  animation: dwOtpDigitPop 240ms var(--dw-spring);
+}
+
+/* Reduced Motion Respect across all Lucian enhancements */
+@media (prefers-reduced-motion: reduce) {
+  #dw-sidebar, .dw-rail-toggle, .dw-cmdk-btn, .dw-keycap > span, .dw-cmd-dialog,
+  .dw-toast, .dw-toast-icon, .dw-toast-bar > i, .dw-skel, .dw-btt, .dw-tour-ring::after,
+  .dw-slider-bubble, .dw-unsaved-bar, .dw-shake, .dw-otp-pop, .dw-bell-shake, .dw-badge-pop {
+    animation: none !important;
+    transition: none !important;
+  }
 }

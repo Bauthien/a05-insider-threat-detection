@@ -1,0 +1,537 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  {% if zalo_verify_token %}
+  <meta name="zalo-platform-site-verification" content="{{ zalo_verify_token }}" />
+  <meta property="zalo-platform-site-verification" content="{{ zalo_verify_token }}" />
+  {% endif %}
+  <title>Create Account — DataWatch</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>if (localStorage.getItem('dw_theme') === 'dark') document.documentElement.classList.add('dw-dark');</script>
+  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=9" />
+  {% if firebase_enabled %}
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  {% endif %}
+</head>
+<body class="min-h-screen bg-[#F4F7FB] text-[#0F172A] flex items-center justify-center p-4">
+  <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-5 bg-white rounded-3xl border border-[#E2EAF6] shadow-2xl shadow-blue-900/5 overflow-hidden">
+    <!-- Left Enterprise Hero Panel (DDR System) -->
+    <div class="lg:col-span-2 dw-ddr-hero !rounded-none !border-0 !border-r !border-[#DCE7F7] p-8 flex flex-col justify-between">
+      <div class="relative z-10">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white font-bold flex items-center justify-center shadow-md shadow-blue-500/25">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-extrabold tracking-tight text-slate-900">DataWatch</h1>
+            <p id="rg-brand-sub" class="text-xs font-medium text-slate-500">Insider Risk DSS</p>
+          </div>
+        </div>
+
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 border border-blue-200 text-blue-800 text-[11px] font-semibold mb-6 shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-[#2563EB]"></span>
+          <span id="rg-rbac-badge">Least-Privilege RBAC • Viewer Default</span>
+        </div>
+
+        <p id="rg-desc" class="text-sm text-slate-700 leading-relaxed mb-6">
+          Create your personal DataWatch portal account to inspect anonymized security KPIs, monitor risk trends, and request elevated Analyst or Manager access from your System Administrator.
+        </p>
+
+        <div class="space-y-3 text-xs text-slate-600">
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/75 border border-white">
+            <span class="w-5 h-5 rounded-full bg-blue-100 text-[#2563EB] font-bold text-[10px] flex items-center justify-center shrink-0">01</span>
+            <span id="rg-b1">New self-registered accounts start as Viewer / Observer for strict RBAC safety.</span>
+          </div>
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/75 border border-white">
+            <span class="w-5 h-5 rounded-full bg-blue-100 text-[#2563EB] font-bold text-[10px] flex items-center justify-center shrink-0">02</span>
+            <span id="rg-b2">Passwords are hashed securely and every registration is logged in the Audit Trail.</span>
+          </div>
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/75 border border-white">
+            <span class="w-5 h-5 rounded-full bg-blue-100 text-[#2563EB] font-bold text-[10px] flex items-center justify-center shrink-0">03</span>
+            <span id="rg-b3">System Admins can upgrade your role or rename accounts anytime in Settings.</span>
+          </div>
+        </div>
+      </div>
+
+      <p id="rg-footer" class="relative z-10 text-[11px] text-slate-500 mt-8 pt-4 border-t border-blue-200/50">
+        Decision Support Systems &bull; CERT / Synthetic Sandbox
+      </p>
+    </div>
+
+    <!-- Right Registration Form -->
+    <div class="lg:col-span-3 p-8">
+      <div class="flex items-center justify-between mb-5">
+        <span id="rg-portal-badge" class="px-3 py-1 text-[11px] font-bold bg-blue-50 text-[#2563EB] rounded-full border border-blue-100">NEW ACCOUNT REGISTRATION</span>
+
+        <div class="flex items-center gap-2">
+          <!-- Light / Dark Mode Toggle -->
+          <button type="button" onclick="toggleRegTheme(event)" class="dw-theme-toggle" title="Chế độ Sáng / Tối — Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
+            <span id="rg-theme-light" class="dw-theme-circle dw-theme-light active">
+              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.25"/>
+                <path stroke-linecap="round" d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+              </svg>
+            </span>
+            <span id="rg-theme-dark" class="dw-theme-circle dw-theme-dark">
+              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor">
+                <path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+              </svg>
+            </span>
+          </button>
+
+          <!-- VN / US Language Toggle -->
+          <button type="button" onclick="toggleRegLang()" class="dw-flag-toggle" title="Tiếng Việt / English">
+            <span id="rg-flag-vn" class="dw-flag-circle active">
+              <svg viewBox="0 0 36 36" class="w-full h-full">
+                <circle cx="18" cy="18" r="18" fill="#DA251D"/>
+                <polygon fill="#FFFF00" points="18,7.5 20.6,15.3 28.8,15.3 22.2,20.1 24.7,27.9 18,23.1 11.3,27.9 13.8,20.1 7.2,15.3 15.4,15.3"/>
+              </svg>
+            </span>
+            <span id="rg-flag-us" class="dw-flag-circle">
+              <svg viewBox="0 0 36 36" class="w-full h-full">
+                <defs><clipPath id="usCircleClipRg"><circle cx="18" cy="18" r="18"/></clipPath></defs>
+                <g clip-path="url(#usCircleClipRg)">
+                  <rect width="36" height="36" fill="#FFFFFF"/>
+                  <rect y="0" width="36" height="2.8" fill="#B22234"/><rect y="5.5" width="36" height="2.8" fill="#B22234"/>
+                  <rect y="11.1" width="36" height="2.8" fill="#B22234"/><rect y="16.6" width="36" height="2.8" fill="#B22234"/>
+                  <rect y="22.2" width="36" height="2.8" fill="#B22234"/><rect y="27.7" width="36" height="2.8" fill="#B22234"/>
+                  <rect y="33.2" width="36" height="2.8" fill="#B22234"/>
+                  <rect x="0" y="0" width="19" height="19.4" fill="#3C3B6E"/>
+                  <circle cx="4.5" cy="4.5" r="1.1" fill="#FFF"/><circle cx="9.5" cy="4.5" r="1.1" fill="#FFF"/><circle cx="14.5" cy="4.5" r="1.1" fill="#FFF"/>
+                  <circle cx="7" cy="9.5" r="1.1" fill="#FFF"/><circle cx="12" cy="9.5" r="1.1" fill="#FFF"/>
+                  <circle cx="4.5" cy="14.5" r="1.1" fill="#FFF"/><circle cx="9.5" cy="14.5" r="1.1" fill="#FFF"/><circle cx="14.5" cy="14.5" r="1.1" fill="#FFF"/>
+                </g>
+              </svg>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <h2 id="rg-heading" class="text-2xl font-extrabold text-slate-900">Create your DataWatch account</h2>
+      <p id="rg-sub" class="text-sm text-slate-500 mt-1 mb-5">Set up your credentials to access the security monitoring workspace.</p>
+
+      <div id="register-error" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium"></div>
+      <div id="register-success" class="hidden mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-medium"></div>
+
+      <form id="register-form" class="space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="rg-lbl-name" for="reg-display-name" class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+            <input id="reg-display-name" name="display_name" type="text" required maxlength="120" autocomplete="name" placeholder="Nguyen Van A"
+              class="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label id="rg-lbl-user" for="reg-username" class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+            <input id="reg-username" name="username" type="text" required minlength="3" maxlength="32" autocomplete="username" placeholder="nguyenvana"
+              class="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div>
+          <label id="rg-lbl-email" for="reg-email" class="block text-xs font-semibold text-slate-700 mb-1">Email (optional)</label>
+          <input id="reg-email" name="email" type="email" autocomplete="email" placeholder="you@company.com"
+            class="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <div id="reg-email-chips" class="dw-email-chips hidden" role="group" aria-label="Quick email domains"></div>
+          <button id="reg-email-typo" type="button" class="dw-email-typo-btn hidden"></button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="rg-lbl-pass" for="reg-password" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+            <div class="relative">
+              <input id="reg-password" name="password" type="password" required minlength="6" autocomplete="new-password" placeholder="Min. 6 characters"
+                oninput="updatePwdStrength(this.value)"
+                class="w-full px-3.5 py-2.5 pr-10 text-sm bg-[#F8FAFC] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button type="button" onclick="toggleRegPwd('reg-password')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" aria-label="Show password">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label id="rg-lbl-confirm" for="reg-confirm" class="block text-xs font-semibold text-slate-700 mb-1">Confirm Password</label>
+            <div class="relative">
+              <input id="reg-confirm" name="confirm_password" type="password" required minlength="6" autocomplete="new-password" placeholder="Re-enter password"
+                class="w-full px-3.5 py-2.5 pr-10 text-sm bg-[#F8FAFC] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button type="button" onclick="toggleRegPwd('reg-confirm')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" aria-label="Show confirm password">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Password Strength Meter -->
+        <div id="pwd-strength-wrap" class="hidden">
+          <div class="flex items-center justify-between text-[11px] mb-1">
+            <span id="rg-strength-lbl" class="text-slate-500 font-medium">Password strength</span>
+            <span id="pwd-strength-text" class="font-bold text-slate-600"></span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+            <div id="pwd-strength-bar" class="h-full rounded-full transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <button id="register-btn" type="submit"
+          class="w-full py-2.5 px-4 bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white text-sm font-semibold rounded-xl hover:from-blue-700 hover:to-blue-600 shadow-md shadow-blue-500/20 transition">
+          Create account
+        </button>
+      </form>
+
+      <!-- Quick Social Sign-Up -->
+      <div class="mt-4">
+        <div class="relative flex items-center justify-center my-3.5">
+          <div class="w-full border-t border-slate-200"></div>
+          <span id="rg-social-divider" class="px-3 text-[11px] font-semibold text-slate-400 bg-white whitespace-nowrap">
+            Or continue quickly with
+          </span>
+          <div class="w-full border-t border-slate-200"></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <button id="rg-btn-google" type="button" onclick="regSocialFirebase('google')" class="dw-social-btn">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/>
+              <path fill="#34A853" d="M3.5 7.4l3.2 2.3C7.6 7.6 9.6 6 12 6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4c-3.7 0-6.9 2.1-8.5 5z"/>
+              <path fill="#FBBC05" d="M12 21.6c2.6 0 4.8-.9 6.4-2.4l-3-2.5c-.8.6-1.9 1-3.4 1-3.8 0-5.1-2.5-5.4-3.7l-3.2 2.5C5 19.5 8.2 21.6 12 21.6z"/>
+              <path fill="#4285F4" d="M21.2 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.2-1 2.2-2 2.9l3 2.5c1.8-1.6 2.8-4.1 2.8-7.7z"/>
+            </svg>
+            <span>Google</span>
+          </button>
+          <button id="rg-btn-facebook" type="button" onclick="regSocialFirebase('facebook')" class="dw-social-btn">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" fill="#1877F2"/>
+              <path fill="#FFFFFF" d="M13.3 19.9v-6.3h2.1l.4-2.5h-2.5V9.5c0-.7.2-1.2 1.2-1.2h1.3V6c-.2 0-1-.1-2-.1-2 0-3.3 1.2-3.3 3.4v1.8H8.3v2.5h2.2v6.3h2.8z"/>
+            </svg>
+            <span>Facebook</span>
+          </button>
+          <button id="rg-btn-zalo" type="button" onclick="regSocialZalo()" class="dw-social-btn">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2" y="2" width="20" height="20" rx="6" fill="#0068FF"/>
+              <text x="12" y="15.4" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="800" font-family="Inter, Arial, sans-serif">Zalo</text>
+            </svg>
+            <span>Zalo</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
+        <span id="rg-have-account">Already have an account?</span>
+        <a id="rg-login-link" href="/login" class="font-bold text-[#2563EB] hover:underline ml-1">Sign in</a>
+      </p>
+    </div>
+  </div>
+
+  <script>
+    let rgLang = localStorage.getItem('dw_lang') || 'en';
+    let rgTheme = localStorage.getItem('dw_theme') === 'dark' ? 'dark' : 'light';
+
+    const REG_FIREBASE_CONFIG = JSON.parse('{{ firebase_web_config_json|escapejs }}' || '{}');
+    const REG_FIREBASE_ENABLED = "{{ firebase_enabled|yesno:'true,false' }}" === "true";
+    const REG_ZALO_ENABLED = "{{ zalo_enabled|yesno:'true,false' }}" === "true";
+
+    if (REG_FIREBASE_ENABLED && window.location.hostname === '127.0.0.1') {
+      window.location.replace(window.location.href.replace('://127.0.0.1', '://localhost'));
+    }
+    if (REG_FIREBASE_ENABLED && window.firebase && !firebase.apps.length) {
+      try { firebase.initializeApp(REG_FIREBASE_CONFIG); } catch (e) {}
+    }
+
+    function renderRegTheme() {
+      const dark = rgTheme === 'dark';
+      document.documentElement.classList.toggle('dw-dark', dark);
+      document.getElementById('rg-theme-light').classList.toggle('active', !dark);
+      document.getElementById('rg-theme-dark').classList.toggle('active', dark);
+    }
+
+    function toggleRegTheme(ev) {
+      rgTheme = rgTheme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('dw_theme', rgTheme);
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (document.startViewTransition && !reduced) {
+        const btn = (ev && ev.currentTarget) || document.querySelector('.dw-theme-toggle');
+        const rect = btn ? btn.getBoundingClientRect() : null;
+        const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+        const y = rect ? rect.top + rect.height / 2 : 60;
+        const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+        document.documentElement.classList.add('dw-vt-theme');
+        const vt = document.startViewTransition(() => renderRegTheme());
+        vt.ready.then(() => {
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+            { duration: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+          );
+        }).catch(() => {});
+        vt.finished.finally(() => document.documentElement.classList.remove('dw-vt-theme'));
+        return;
+      }
+      renderRegTheme();
+    }
+
+    function renderRegLang() {
+      const vi = rgLang === 'vi';
+      document.documentElement.lang = rgLang;
+      document.title = vi ? 'Đăng ký tài khoản — DataWatch' : 'Create Account — DataWatch';
+      document.getElementById('rg-flag-vn').classList.toggle('active', vi);
+      document.getElementById('rg-flag-us').classList.toggle('active', !vi);
+      document.getElementById('rg-brand-sub').textContent = vi ? 'Giám sát an ninh' : 'Insider Risk DSS';
+      document.getElementById('rg-rbac-badge').textContent = vi
+        ? 'Phân quyền RBAC tối thiểu • Mặc định Người quan sát'
+        : 'Least-Privilege RBAC • Viewer Default';
+      document.getElementById('rg-desc').textContent = vi
+        ? 'Tạo tài khoản cổng DataWatch của riêng bạn để theo dõi KPI an ninh ẩn danh, xu hướng rủi ro và đề nghị Quản trị viên nâng quyền Analyst hoặc Manager khi cần.'
+        : 'Create your personal DataWatch portal account to inspect anonymized security KPIs, monitor risk trends, and request elevated Analyst or Manager access from your System Administrator.';
+      document.getElementById('rg-b1').textContent = vi
+        ? 'Tài khoản tự đăng ký mặc định nhận quyền Người quan sát (Viewer) theo đúng chuẩn bảo mật RBAC.'
+        : 'New self-registered accounts start as Viewer / Observer for strict RBAC safety.';
+      document.getElementById('rg-b2').textContent = vi
+        ? 'Mật khẩu được băm bảo mật và mọi lượt đăng ký đều được ghi nhận trong Audit Trail.'
+        : 'Passwords are hashed securely and every registration is logged in the Audit Trail.';
+      document.getElementById('rg-b3').textContent = vi
+        ? 'Quản trị viên có thể nâng cấp vai trò hoặc đổi tên tài khoản bất cứ lúc nào trong Cài đặt.'
+        : 'System Admins can upgrade your role or rename accounts anytime in Settings.';
+      document.getElementById('rg-footer').textContent = vi
+        ? 'Hệ Hỗ Trợ Ra Quyết Định • Dữ liệu giả lập / CERT Sandbox'
+        : 'Decision Support Systems • CERT / Synthetic Sandbox';
+      document.getElementById('rg-portal-badge').textContent = vi ? 'ĐĂNG KÝ TÀI KHOẢN MỚI' : 'NEW ACCOUNT REGISTRATION';
+      document.getElementById('rg-heading').textContent = vi ? 'Tạo tài khoản DataWatch' : 'Create your DataWatch account';
+      document.getElementById('rg-sub').textContent = vi
+        ? 'Điền thông tin bên dưới để khởi tạo không gian giám sát an ninh của bạn.'
+        : 'Set up your credentials to access the security monitoring workspace.';
+      document.getElementById('rg-lbl-name').textContent = vi ? 'Họ và tên hiển thị' : 'Full Name';
+      document.getElementById('rg-lbl-user').textContent = vi ? 'Tên đăng nhập' : 'Username';
+      document.getElementById('rg-lbl-email').textContent = vi ? 'Email (không bắt buộc)' : 'Email (optional)';
+      document.getElementById('rg-lbl-pass').textContent = vi ? 'Mật khẩu' : 'Password';
+      document.getElementById('rg-lbl-confirm').textContent = vi ? 'Nhập lại mật khẩu' : 'Confirm Password';
+      document.getElementById('reg-password').placeholder = vi ? 'Tối thiểu 6 ký tự' : 'Min. 6 characters';
+      document.getElementById('reg-confirm').placeholder = vi ? 'Nhập lại mật khẩu' : 'Re-enter password';
+      document.getElementById('rg-strength-lbl').textContent = vi ? 'Độ mạnh mật khẩu' : 'Password strength';
+      document.getElementById('register-btn').textContent = vi ? 'Tạo tài khoản' : 'Create account';
+      document.getElementById('rg-social-divider').textContent = vi ? 'Hoặc đăng ký nhanh bằng' : 'Or continue quickly with';
+      document.getElementById('rg-have-account').textContent = vi ? 'Đã có tài khoản?' : 'Already have an account?';
+      document.getElementById('rg-login-link').textContent = vi ? 'Đăng nhập ngay' : 'Sign in';
+      updatePwdStrength(document.getElementById('reg-password').value);
+    }
+
+    function toggleRegLang() {
+      rgLang = rgLang === 'vi' ? 'en' : 'vi';
+      localStorage.setItem('dw_lang', rgLang);
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (document.startViewTransition && !reduced) {
+        document.documentElement.classList.add('dw-vt-lang');
+        const vt = document.startViewTransition(() => renderRegLang());
+        vt.finished.finally(() => document.documentElement.classList.remove('dw-vt-lang'));
+        return;
+      }
+      renderRegLang();
+    }
+
+    function toggleRegPwd(id) {
+      const el = document.getElementById(id);
+      if (el) el.type = el.type === 'password' ? 'text' : 'password';
+    }
+
+    function updatePwdStrength(val) {
+      const wrap = document.getElementById('pwd-strength-wrap');
+      const bar = document.getElementById('pwd-strength-bar');
+      const txt = document.getElementById('pwd-strength-text');
+      if (!val) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      let score = 0;
+      if (val.length >= 6) score += 1;
+      if (val.length >= 10) score += 1;
+      if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score += 1;
+      if (/\d/.test(val) && /[^A-Za-z0-9]/.test(val)) score += 1;
+
+      const vi = rgLang === 'vi';
+      const levels = [
+        { pct: '25%', color: '#EF4444', label: vi ? 'Yếu' : 'Weak' },
+        { pct: '50%', color: '#F59E0B', label: vi ? 'Trung bình' : 'Fair' },
+        { pct: '75%', color: '#2563EB', label: vi ? 'Khá mạnh' : 'Good' },
+        { pct: '100%', color: '#10B981', label: vi ? 'Rất mạnh' : 'Strong' },
+      ];
+      const lv = levels[Math.max(0, Math.min(3, score - 1))];
+      bar.style.width = lv.pct;
+      bar.style.backgroundColor = lv.color;
+      txt.textContent = lv.label;
+      txt.style.color = lv.color;
+    }
+
+    function showRegError(msg) {
+      const el = document.getElementById('register-error');
+      const form = document.getElementById('register-form');
+      document.getElementById('register-success').classList.add('hidden');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (form) {
+        form.classList.remove('dw-shake');
+        void form.offsetWidth;
+        form.classList.add('dw-shake');
+      }
+    }
+
+    // Lucian #264 Email Typo Detector + Quick @domain Chips
+    (function initRegEmailAssist() {
+      const inp = document.getElementById('reg-email');
+      const chips = document.getElementById('reg-email-chips');
+      const typoBtn = document.getElementById('reg-email-typo');
+      if (!inp || !chips || !typoBtn) return;
+      const domains = ['gmail.com', 'outlook.com', 'icloud.com', 'yahoo.com', 'hotmail.com'];
+      let suggestedEmail = '';
+      function dDist(a, b) {
+        const dp = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+        for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+          if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
+        }
+        return dp[a.length][b.length];
+      }
+      chips.innerHTML = domains.slice(0, 4).map((d) => `<button type="button" class="dw-email-chip" data-dom="${d}">@${d}</button>`).join('');
+      chips.querySelectorAll('.dw-email-chip').forEach((b) => {
+        b.addEventListener('click', () => {
+          const local = inp.value.split('@')[0].trim();
+          if (local) inp.value = `${local}@${b.dataset.dom}`;
+          chips.classList.add('hidden');
+          typoBtn.classList.add('hidden');
+          inp.focus();
+        });
+      });
+      function check() {
+        const v = inp.value.trim();
+        const at = v.indexOf('@');
+        const dom = at >= 0 ? v.slice(at + 1).toLowerCase() : '';
+        chips.classList.toggle('hidden', !(at > 0 && !dom));
+        let best = null;
+        if (/\.[a-z]{2,}$/.test(dom) && !domains.includes(dom)) {
+          domains.forEach((d) => { const k = dDist(dom, d); if (k <= 2 && (!best || k < best[1])) best = [d, k]; });
+        }
+        suggestedEmail = best ? `${v.slice(0, at + 1)}${best[0]}` : '';
+        if (suggestedEmail) {
+          const vi = rgLang === 'vi';
+          typoBtn.textContent = vi ? `⚠ Có phải ý bạn là ${suggestedEmail}? (Bấm để sửa nhanh)` : `⚠ Did you mean ${suggestedEmail}? (Click to fix)`;
+          typoBtn.classList.remove('hidden');
+        } else {
+          typoBtn.classList.add('hidden');
+        }
+      }
+      typoBtn.addEventListener('click', () => {
+        if (!suggestedEmail) return;
+        inp.value = suggestedEmail;
+        typoBtn.classList.add('hidden');
+        inp.focus();
+      });
+      inp.addEventListener('input', check);
+      window._refreshRegEmailTypo = check;
+    })();
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const vi = rgLang === 'vi';
+      const errBox = document.getElementById('register-error');
+      const okBox = document.getElementById('register-success');
+      const btn = document.getElementById('register-btn');
+      errBox.classList.add('hidden');
+      okBox.classList.add('hidden');
+
+      const display_name = document.getElementById('reg-display-name').value.trim();
+      const username = document.getElementById('reg-username').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const confirm_password = document.getElementById('reg-confirm').value;
+
+      if (password !== confirm_password) {
+        showRegError(vi ? 'Mật khẩu xác nhận không khớp.' : 'Password and confirmation do not match.');
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        const resp = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ display_name, username, email, password, confirm_password }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          showRegError(data.error || (vi ? 'Đăng ký tài khoản thất bại.' : 'Registration failed.'));
+          btn.disabled = false;
+          return;
+        }
+        if (data.token) localStorage.setItem('dw_jwt_token', data.token);
+        okBox.textContent = vi
+          ? 'Tạo tài khoản thành công! Đang chuyển vào bảng điều khiển...'
+          : 'Account created successfully! Redirecting to dashboard...';
+        okBox.classList.remove('hidden');
+        setTimeout(() => { window.location.href = data.redirect_url || '/overview'; }, 450);
+      } catch (err) {
+        showRegError(vi ? 'Lỗi kết nối mạng khi đăng ký.' : 'Network error while creating account.');
+        btn.disabled = false;
+      }
+    });
+
+    async function regSocialFirebase(providerName) {
+      const vi = rgLang === 'vi';
+      if (!REG_FIREBASE_ENABLED || !window.firebase) {
+        showRegError(vi ? 'Chưa cấu hình Firebase trong file .env.' : 'Firebase is not configured in .env.');
+        return;
+      }
+      try {
+        const provider = providerName === 'facebook'
+          ? new firebase.auth.FacebookAuthProvider()
+          : new firebase.auth.GoogleAuthProvider();
+        provider.addScope('email');
+        if (providerName === 'google') provider.setCustomParameters({ prompt: 'select_account' });
+        const result = await firebase.auth().signInWithPopup(provider);
+        const idToken = await result.user.getIdToken();
+        const resp = await fetch('/api/auth/firebase', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id_token: idToken, provider: providerName }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          showRegError(data.error || (vi ? 'Xác thực Firebase thất bại.' : 'Firebase authentication failed.'));
+          return;
+        }
+        if (data.token) localStorage.setItem('dw_jwt_token', data.token);
+        window.location.href = data.redirect_url || '/overview';
+      } catch (err) {
+        if (err && (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request')) return;
+        showRegError((err && err.message) || (vi ? 'Lỗi đăng nhập nhanh.' : 'Social sign-in failed.'));
+      }
+    }
+
+    function regSocialZalo() {
+      const vi = rgLang === 'vi';
+      if (!REG_ZALO_ENABLED) {
+        showRegError(vi ? 'Chưa cấu hình Zalo OAuth trong file .env.' : 'Zalo OAuth is not configured in .env.');
+        return;
+      }
+      window.location.href = '/api/auth/zalo/login';
+    }
+
+    const _origRenderRegLang = renderRegLang;
+    renderRegLang = function () {
+      _origRenderRegLang();
+      if (typeof window._refreshRegEmailTypo === 'function') window._refreshRegEmailTypo();
+    };
+
+    renderRegTheme();
+    renderRegLang();
+  </script>
+</body>
+</html>

@@ -30,7 +30,7 @@
           <p class="text-xs font-bold text-slate-800" data-i18n="ov.chart.donut">Normal vs Anomalous Ratio</p>
           <p class="text-xs text-slate-500 mt-1.5 flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-[#2563EB] inline-block shrink-0"></span>
-            <span id="ddr-pill-normal-text" class="truncate">0 / 0</span>
+            <span id="ddr-pill-normal-text" class="truncate">&mdash;</span>
           </p>
           <p id="ddr-pill-anom-text" class="text-[11px] text-slate-400 mt-0.5 truncate">&nbsp;</p>
         </div>
@@ -187,8 +187,11 @@
       <span id="threshold-value-pill" class="px-2.5 py-0.5 text-sm font-extrabold bg-[#2563EB] text-white rounded-lg font-mono">{{ state.threshold }}</span>
       <div class="flex items-center gap-2.5 flex-1 max-w-sm">
         <span class="text-xs font-mono text-slate-400">50</span>
-        <input id="threshold-slider" type="range" min="50" max="90" step="1" value="{{ state.threshold }}" aria-label="Alert threshold"
-          {% if not perms.can_drag_threshold %}disabled{% endif %} class="dw-slider flex-1 min-w-[120px]" />
+        <div id="threshold-slider-wrap" class="dw-slider-wrap" style="--sv: 0.5">
+          <span id="threshold-bubble" class="dw-slider-bubble" aria-hidden="true">{{ state.threshold }}</span>
+          <input id="threshold-slider" type="range" min="50" max="90" step="1" value="{{ state.threshold }}" aria-label="Alert threshold"
+            {% if not perms.can_drag_threshold %}disabled{% endif %} class="dw-slider flex-1 w-full min-w-[120px]" />
+        </div>
         <span class="text-xs font-mono text-slate-400">90</span>
       </div>
     </div>
@@ -269,6 +272,15 @@
           </span>
           <strong id="op-threshold-val" class="font-mono text-sm text-[#2563EB]">{{ state.threshold }}</strong>
         </div>
+      </div>
+
+      <!-- Lucian #238 30-Day Telemetry Uptime Strip -->
+      <div class="mt-3.5 pt-3 border-t border-slate-100">
+        <div class="flex items-center justify-between gap-2 text-[11px] mb-1.5">
+          <span class="font-semibold text-slate-600 whitespace-nowrap">Telemetry (30d)</span>
+          <span id="uptime-hover-lbl" class="font-mono text-[10.5px] font-bold text-emerald-600 whitespace-nowrap">99.94% &bull; Healthy</span>
+        </div>
+        <div id="dw-uptime-strip" class="dw-uptime-bars" aria-label="30-day service uptime"></div>
       </div>
     </div>
 
@@ -360,11 +372,11 @@
       <table class="w-full text-xs text-left">
         <thead class="font-semibold text-slate-500 border-y border-slate-100 bg-[#F8FAFC]">
           <tr>
-            <th class="py-2.5 px-5">Account</th>
-            <th class="py-2.5 px-2" data-i18n="common.activity_type">Type</th>
-            <th class="py-2.5 px-2" data-i18n="common.score">Score</th>
-            <th class="py-2.5 px-2" data-i18n="common.severity">Severity</th>
-            <th class="py-2.5 px-2" data-i18n="common.status">Status</th>
+            <th class="py-2.5 pl-4 pr-2 whitespace-nowrap">Account</th>
+            <th class="py-2.5 px-2 whitespace-nowrap" data-i18n="common.activity_type">Type</th>
+            <th class="py-2.5 px-2 whitespace-nowrap" data-i18n="common.score">Score</th>
+            <th class="py-2.5 px-2 whitespace-nowrap" data-i18n="common.severity">Severity</th>
+            <th class="py-2.5 pl-2 pr-4 whitespace-nowrap" data-i18n="common.status">Status</th>
           </tr>
         </thead>
         <tbody id="risk-events-tbody" class="divide-y divide-slate-100"></tbody>
@@ -421,6 +433,20 @@
     </div>
   </div>
 </section>
+
+{% if perms.can_drag_threshold %}
+<!-- Lucian #250 Floating Unsaved What-if Policy Bar -->
+<div id="whatif-unsaved-bar" class="dw-unsaved-bar" role="status" aria-live="polite">
+  <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0 animate-pulse"></span>
+  <span id="whatif-unsaved-text" class="truncate max-w-[260px] sm:max-w-xs">Unsaved policy preview</span>
+  <div class="flex items-center gap-1.5 shrink-0">
+    <button type="button" onclick="discardPreview()" id="whatif-unsaved-discard"
+      class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/10 text-slate-200 hover:bg-white/20 transition">Discard</button>
+    <button type="button" onclick="saveThresholdPolicy()" id="whatif-unsaved-save"
+      class="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-[#2563EB] text-white hover:bg-blue-500 transition">Save policy</button>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
@@ -449,13 +475,43 @@
   let savedWindow = currentWindow;
   const isPreview = () => currentThreshold !== savedThreshold || currentWindow !== savedWindow;
 
+  function updateSliderBubble(t) {
+    const wrap = document.getElementById('threshold-slider-wrap');
+    const bub = document.getElementById('threshold-bubble');
+    if (!wrap || !bub) return;
+    const ratio = Math.max(0, Math.min(1, (t - 50) / 40));
+    wrap.style.setProperty('--sv', ratio.toFixed(4));
+    bub.textContent = String(t);
+    bub.style.backgroundColor = t >= 80 ? '#DC2626' : t >= 65 ? '#2563EB' : '#059669';
+  }
+
   function updateBandLabels(t) {
     document.getElementById('threshold-value-pill').textContent = t;
     const opT = document.getElementById('op-threshold-val');
     if (opT) opT.textContent = t;
+    updateSliderBubble(t);
+    const dirty = isPreview();
     const saveBtn = document.getElementById('whatif-save');
-    if (saveBtn) saveBtn.disabled = !isPreview();
-    document.getElementById('whatif-discard')?.classList.toggle('hidden', !isPreview());
+    if (saveBtn) saveBtn.disabled = !dirty;
+    document.getElementById('whatif-discard')?.classList.toggle('hidden', !dirty);
+
+    const bar = document.getElementById('whatif-unsaved-bar');
+    const barTxt = document.getElementById('whatif-unsaved-text');
+    const barDiscard = document.getElementById('whatif-unsaved-discard');
+    const barSave = document.getElementById('whatif-unsaved-save');
+    if (bar && barTxt) {
+      const vi = DataWatch.getLang() === 'vi';
+      bar.classList.remove('is-saved');
+      bar.classList.toggle('visible', dirty);
+      if (dirty) {
+        barTxt.textContent = vi
+          ? `Chưa lưu: Ngưỡng ${savedThreshold} → ${currentThreshold} · ${currentWindow} ngày`
+          : `Unsaved: Threshold ${savedThreshold} → ${currentThreshold} · ${currentWindow}d`;
+      }
+      if (barDiscard) barDiscard.textContent = vi ? 'Hủy thử' : 'Discard';
+      if (barSave) barSave.textContent = vi ? 'Lưu chính sách' : 'Save policy';
+      DataWatch.updateBackToTop();
+    }
   }
 
   function renderImpact(highCount) {
@@ -591,6 +647,15 @@
     }
     savedThreshold = currentThreshold;
     savedWindow = currentWindow;
+    const bar = document.getElementById('whatif-unsaved-bar');
+    const barTxt = document.getElementById('whatif-unsaved-text');
+    if (bar && barTxt) {
+      bar.classList.add('is-saved');
+      barTxt.textContent = DataWatch.getLang() === 'vi' ? 'Đã lưu chính sách!' : 'Policy saved!';
+      setTimeout(() => {
+        bar.classList.remove('visible', 'is-saved');
+      }, 900);
+    }
     DataWatch.showToast(DataWatch.getLang() === 'vi'
       ? `Đã lưu ngưỡng ${currentThreshold}, cửa sổ ${currentWindow} ngày cho Web và Mobile.`
       : `Saved for Web and Mobile: threshold ${currentThreshold}, window ${currentWindow}d.`, 'success');
@@ -805,11 +870,11 @@
     lastOverviewPayload = d;
     DataWatch.updateHeaderState(d.state);
     DataWatch.renderRiskRanges(currentThreshold);
-    document.getElementById('kpi-users').textContent = d.kpi.users;
-    document.getElementById('kpi-activities').textContent = (d.kpi.activities_today || 0).toLocaleString();
-    document.getElementById('kpi-anomalies').textContent = d.kpi.anomalies_detected;
-    document.getElementById('kpi-high-users').textContent = d.kpi.high_risk_users;
-    document.getElementById('kpi-open-cases').textContent = d.kpi.open_cases;
+    DataWatch.animateNumber(document.getElementById('kpi-users'), d.kpi.users);
+    DataWatch.animateNumber(document.getElementById('kpi-activities'), d.kpi.activities_today || 0);
+    DataWatch.animateNumber(document.getElementById('kpi-anomalies'), d.kpi.anomalies_detected);
+    DataWatch.animateNumber(document.getElementById('kpi-high-users'), d.kpi.high_risk_users);
+    DataWatch.animateNumber(document.getElementById('kpi-open-cases'), d.kpi.open_cases);
 
     const vi = DataWatch.getLang() === 'vi';
     const ratio = d.charts.normal_vs_anomalous;
@@ -847,14 +912,14 @@
     const hadFocus = tbody.contains(document.activeElement);
     tbody.innerHTML = currentEvents.map((ev) => `
       <tr tabindex="0" data-event-id="${DataWatch.escapeHtml(ev.event_id)}" onclick="selectEvent('${DataWatch.escapeHtml(ev.event_id)}', true)" class="hover:bg-[#F8FAFC] cursor-pointer transition">
-        <td class="py-3 pl-5 pr-2 whitespace-nowrap">
+        <td class="py-2.5 pl-4 pr-2 whitespace-nowrap">
           <p class="font-bold text-slate-900">${DataWatch.escapeHtml(ev.user_id)} <span class="font-medium text-slate-400">${DataWatch.escapeHtml(ev.event_id)}</span></p>
-          <p class="text-[11px] text-slate-500 mt-0.5">${DataWatch.escapeHtml(DataWatch.phrase(ev.department))} · ${DataWatch.escapeHtml(ev.occurred_at.slice(5, 16))}</p>
+          <p class="text-[10.5px] text-slate-500 mt-0.5">${DataWatch.escapeHtml(DataWatch.phrase(ev.department))} · ${DataWatch.escapeHtml(ev.occurred_at.slice(5, 16))}</p>
         </td>
-        <td class="py-3 px-2">${DataWatch.logTypeBadgeHtml(ev.primary_log_type)}</td>
-        <td class="py-3 px-2">${DataWatch.scoreBarHtml(ev.score, ev.risk, currentThreshold)}</td>
-        <td class="py-3 px-2">${DataWatch.riskBadgeHtml(ev.risk)}</td>
-        <td class="py-3 px-2">${DataWatch.caseStatusBadgeHtml(ev.case_status)}</td>
+        <td class="py-2.5 px-2">${DataWatch.logTypeBadgeHtml(ev.primary_log_type)}</td>
+        <td class="py-2.5 px-2">${DataWatch.scoreBarHtml(ev.score, ev.risk, currentThreshold)}</td>
+        <td class="py-2.5 px-2">${DataWatch.riskBadgeHtml(ev.risk, false)}</td>
+        <td class="py-2.5 pl-2 pr-4">${DataWatch.caseStatusBadgeHtml(ev.case_status)}</td>
       </tr>
     `).join('');
 
@@ -912,12 +977,72 @@
     loadDecisionFeed();
   }
 
-  document.getElementById('threshold-slider').addEventListener('input', (e) => {
+  // Lucian #017 Tilting Value Bubble physics on What-if slider
+  const sliderEl = document.getElementById('threshold-slider');
+  const sliderWrap = document.getElementById('threshold-slider-wrap');
+  const sliderBubble = document.getElementById('threshold-bubble');
+  let lastSlideX = 0;
+  let lastSlideT = 0;
+  let tiltResetTimer = null;
+
+  sliderEl.addEventListener('pointerdown', (e) => {
+    sliderWrap?.classList.add('is-drag');
+    lastSlideX = e.clientX;
+    lastSlideT = performance.now();
+  });
+  sliderEl.addEventListener('pointermove', (e) => {
+    if (!sliderWrap?.classList.contains('is-drag') || !sliderBubble) return;
+    const now = performance.now();
+    const vel = (e.clientX - lastSlideX) / Math.max(8, now - lastSlideT);
+    lastSlideX = e.clientX;
+    lastSlideT = now;
+    const deg = Math.max(-18, Math.min(18, -vel * 12));
+    sliderBubble.style.setProperty('--tilt', `${deg.toFixed(1)}deg`);
+    clearTimeout(tiltResetTimer);
+    tiltResetTimer = setTimeout(() => sliderBubble.style.setProperty('--tilt', '0deg'), 90);
+  });
+  const endSliderDrag = () => {
+    sliderWrap?.classList.remove('is-drag');
+    sliderBubble?.style.setProperty('--tilt', '0deg');
+  };
+  sliderEl.addEventListener('pointerup', endSliderDrag);
+  sliderEl.addEventListener('pointercancel', endSliderDrag);
+
+  sliderEl.addEventListener('input', (e) => {
     currentThreshold = Number(e.target.value);
     updateBandLabels(currentThreshold);
     clearTimeout(sliderTimer);
     sliderTimer = setTimeout(loadOverview, 80);
   });
+
+  // Lucian #238 30-Day Telemetry Uptime Bars
+  function renderUptimeStrip() {
+    const strip = document.getElementById('dw-uptime-strip');
+    const lbl = document.getElementById('uptime-hover-lbl');
+    if (!strip || !lbl) return;
+    const vi = DataWatch.getLang() === 'vi';
+    const defaultText = vi ? '99.94% · Ổn định' : '99.94% · Healthy';
+    lbl.textContent = defaultText;
+    const warnDays = new Set([6, 19]);
+    strip.innerHTML = Array.from({ length: 30 }, (_, idx) => {
+      const daysAgo = 29 - idx;
+      const isWarn = warnDays.has(idx);
+      const pct = isWarn ? '99.2%' : '100%';
+      const dayLabel = daysAgo === 0
+        ? (vi ? 'Hôm nay' : 'Today')
+        : (vi ? `${daysAgo} ngày trước` : `${daysAgo}d ago`);
+      return `<span class="dw-uptime-bar ${isWarn ? 'warn' : ''}" data-day="${DataWatch.escapeHtml(dayLabel)}" data-pct="${pct}" title="${DataWatch.escapeHtml(dayLabel)} — ${pct}"></span>`;
+    }).join('');
+    strip.querySelectorAll('.dw-uptime-bar').forEach((bar) => {
+      bar.addEventListener('mouseenter', () => {
+        lbl.textContent = `${bar.dataset.day} · ${bar.dataset.pct}`;
+      });
+      bar.addEventListener('mouseleave', () => {
+        lbl.textContent = defaultText;
+      });
+    });
+  }
+  renderUptimeStrip();
 
   document.getElementById('risk-events-tbody').addEventListener('keydown', (e) => {
     const row = e.target.closest('tr[data-event-id]');
@@ -956,6 +1081,8 @@
 
   window.onLanguageChanged = () => {
     if (lastOverviewPayload) renderOverviewData(lastOverviewPayload);
+    updateBandLabels(currentThreshold);
+    renderUptimeStrip();
     loadDecisionFeed();
   };
 

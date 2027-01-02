@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>if (localStorage.getItem('dw_theme') === 'dark') document.documentElement.classList.add('dw-dark');</script>
-  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=7" />
+  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=9" />
   {% if firebase_enabled %}
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
@@ -133,9 +133,20 @@
             class="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <div>
-          <label id="lg-lbl-pass" for="password" class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
-          <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="••••••••"
-            class="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <div class="flex items-center justify-between mb-1.5">
+            <label id="lg-lbl-pass" for="password" class="block text-xs font-semibold text-slate-700">Password</label>
+            <a id="lg-forgot-link" href="/forgot-password" class="text-xs font-semibold text-[#2563EB] hover:underline">Forgot password?</a>
+          </div>
+          <div class="relative">
+            <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="••••••••"
+              class="w-full px-3.5 py-2.5 pr-10 text-sm bg-[#F8FAFC] border border-[#DCE5F2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button type="button" onclick="toggleLoginPwd()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" aria-label="Toggle password visibility">
+              <svg id="lg-eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+              </svg>
+            </button>
+          </div>
         </div>
         <button id="signin-btn" type="submit"
           class="w-full py-2.5 px-4 bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white text-sm font-semibold rounded-xl hover:from-blue-700 hover:to-blue-600 shadow-md shadow-blue-500/20 transition">
@@ -185,6 +196,10 @@
         </div>
         <p id="lg-social-note" class="mt-2 text-[11px] text-center text-slate-400">
           Powered by Firebase Authentication &amp; Zalo OAuth v4
+        </p>
+        <p class="mt-3 text-center text-xs text-slate-500">
+          <span id="lg-no-account">Don't have an account?</span>
+          <a id="lg-register-link" href="/register" class="font-bold text-[#2563EB] hover:underline ml-1">Create an account</a>
         </p>
       </div>
 
@@ -300,11 +315,14 @@
         : 'Authenticate with your portal credentials to initialize your role-scoped workspace.';
       document.getElementById('lg-lbl-user').textContent = vi ? 'Tên đăng nhập' : 'Username';
       document.getElementById('lg-lbl-pass').textContent = vi ? 'Mật khẩu' : 'Password';
+      document.getElementById('lg-forgot-link').textContent = vi ? 'Quên mật khẩu?' : 'Forgot password?';
       document.getElementById('signin-btn').textContent = vi ? 'Đăng nhập' : 'Sign in';
       document.getElementById('lg-social-divider').textContent = vi ? 'Hoặc đăng nhập nhanh bằng' : 'Or continue with';
       document.getElementById('lg-social-note').textContent = vi
         ? 'Liên kết bảo mật qua Firebase Authentication & Zalo OAuth v4'
         : 'Powered by Firebase Authentication & Zalo OAuth v4';
+      document.getElementById('lg-no-account').textContent = vi ? 'Chưa có tài khoản?' : "Don't have an account?";
+      document.getElementById('lg-register-link').textContent = vi ? 'Đăng ký ngay' : 'Create an account';
       document.getElementById('lg-quick-hint').textContent = vi ? 'Bấm để chuyển nhanh vai trò demo' : 'Click to auto-sign in for demo';
       document.getElementById('lg-b1').textContent = vi
         ? 'Xác thực phiên JWT ngắn hạn & phân quyền chặt chẽ 4 vai trò RBAC.'
@@ -349,16 +367,14 @@
         });
         const data = await resp.json();
         if (!resp.ok) {
-          errBox.textContent = data.error || 'Authentication failed.';
-          errBox.classList.remove('hidden');
+          showLoginError(data.error || 'Authentication failed.');
           btn.disabled = false;
           return;
         }
         if (data.token) localStorage.setItem('dw_jwt_token', data.token);
         window.location.href = data.redirect_url || '/overview';
       } catch (err) {
-        errBox.textContent = 'Network error while authenticating.';
-        errBox.classList.remove('hidden');
+        showLoginError('Network error while authenticating.');
         btn.disabled = false;
       }
     }
@@ -393,10 +409,22 @@
       }
     }
 
+    function toggleLoginPwd() {
+      const el = document.getElementById('password');
+      if (!el) return;
+      el.type = el.type === 'password' ? 'text' : 'password';
+    }
+
     function showLoginError(msg) {
       const errBox = document.getElementById('login-error');
+      const form = document.getElementById('login-form');
       errBox.textContent = msg;
       errBox.classList.remove('hidden');
+      if (form) {
+        form.classList.remove('dw-shake');
+        void form.offsetWidth;
+        form.classList.add('dw-shake');
+      }
     }
 
     function setSocialButtonsDisabled(disabled) {

@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
@@ -21,10 +22,11 @@ from .auth_rbac import (
     create_jwt_token,
     get_permissions_for_role,
     get_role_label,
-    get_user_profile,
 )
 from .models import AuditLog, SystemState, UserProfile
 from .services import ensure_seed_data
+
+logger = logging.getLogger(__name__)
 
 ZALO_PERMISSION_URL = 'https://oauth.zaloapp.com/v4/permission'
 ZALO_TOKEN_URL = 'https://oauth.zaloapp.com/v4/access_token'
@@ -442,7 +444,11 @@ def api_zalo_callback(request):
         if not zalo_id:
             err_code = zalo_profile.get('error')
             err_msg = str(zalo_profile.get('message') or '').strip()
-            print(f'[Zalo OAuth] Graph /me failed: status={profile_resp.status_code} body={zalo_profile}', flush=True)
+            logger.warning(
+                '[Zalo OAuth] Graph /me failed: status=%s body=%s',
+                profile_resp.status_code,
+                zalo_profile,
+            )
             if err_code == -501 or 'not inside Vietnam' in err_msg:
                 return redirect('/login?social_error=zalo_ip_outside_vn')
             if err_code is not None or err_msg:
