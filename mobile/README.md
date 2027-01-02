@@ -1,6 +1,6 @@
 # DataWatch Mobile (Flutter, Android)
 
-App theo dõi và duyệt cảnh báo, dùng chung API Django với Web. Giao diện tiếng Anh theo mẫu A05M.
+App theo dõi và duyệt cảnh báo, dùng chung API Django với Web. Hỗ trợ song ngữ **Anh – Việt (EN/VI)** và giao diện **Sáng / Tối (Light / Dark Graphite)** đồng bộ với Web Portal.
 
 ## Chạy
 
@@ -33,10 +33,11 @@ APK nằm ở `build/app/outputs/flutter-apk/app-release.apk`. Bản này ký b�
 
 ## Cấu trúc
 
-- `lib/api_client.dart`: gọi API, xử lý lỗi
-- `lib/app_state.dart`: phiên đăng nhập, đồng bộ mỗi 5 giây
-- `lib/models.dart`: dữ liệu và quyền do server trả về
-- `lib/screens/`: Login, Home, Cases, Case Review, Behavior, Replay, Audit trail, Profile
-- `lib/charts.dart`: đồng hồ điểm và biểu đồ
+- `lib/api_client.dart`: gọi API, xử lý lỗi (bao gồm Đăng ký, Quên mật khẩu OTP, Đổi mật khẩu, Đổi tên tài khoản Admin, Raw Log Detail, Monitored Users, Reset Sandbox)
+- `lib/app_state.dart`: phiên đăng nhập, giao diện Sáng/Tối, ngôn ngữ VI/EN, đồng bộ mỗi 5 giây
+- `lib/i18n.dart`: từ điển song ngữ Anh – Việt đồng bộ với Web
+- `lib/models.dart`: dữ liệu và quyền RBAC do server trả về
+- `lib/screens/`: Login, Register, Forgot Password (OTP 3 bước), Home, Monitored Users, Cases, Case Review, Behavior, Replay, Audit trail, Profile
+- `lib/charts.dart`: đồng hồ điểm và biểu đồ (hỗ trợ cả Light & Dark Graphite)
 
 App cho phép HTTP không mã hóa vì backend demo chạy trong mạng LAN.

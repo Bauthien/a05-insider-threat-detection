@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
 import 'app_state.dart';
+import 'i18n.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'widgets.dart';
@@ -37,11 +38,16 @@ class DataWatchApp extends StatefulWidget {
 class _DataWatchAppState extends State<DataWatchApp> {
   final _navigator = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycle;
+  bool _wasSignedIn = false;
 
   @override
   void initState() {
     super.initState();
+    _wasSignedIn = widget.state.isSignedIn;
     widget.state.addListener(_closeCasesOnSignOut);
+    widget.state.socialBridge.listen((uri) {
+      widget.state.completeSocialCallback(uri);
+    });
     _lifecycle = AppLifecycleListener(
       onResume: widget.state.startPolling,
       onPause: widget.state.stopPolling,
@@ -50,7 +56,9 @@ class _DataWatchAppState extends State<DataWatchApp> {
   }
 
   void _closeCasesOnSignOut() {
-    if (!widget.state.isSignedIn) {
+    final nowSignedIn = widget.state.isSignedIn;
+    if (_wasSignedIn != nowSignedIn) {
+      _wasSignedIn = nowSignedIn;
       _navigator.currentState?.popUntil((route) => route.isFirst);
     }
   }
@@ -64,16 +72,31 @@ class _DataWatchAppState extends State<DataWatchApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'DataWatch',
-    debugShowCheckedModeBanner: false,
-    navigatorKey: _navigator,
-    theme: buildTheme(),
-    home: ListenableBuilder(
-      listenable: widget.state,
-      builder: (context, _) => widget.state.isSignedIn
-          ? HomeShell(state: widget.state)
-          : LoginScreen(state: widget.state),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.state,
+    builder: (context, _) => LangScope(
+      lang: widget.state.lang,
+      child: MaterialApp(
+        title: 'DataWatch',
+        debugShowCheckedModeBanner: false,
+        navigatorKey: _navigator,
+        theme: buildTheme(brightness: Brightness.light),
+        darkTheme: buildTheme(brightness: Brightness.dark),
+        themeMode: widget.state.themeMode,
+        home: _AuthGate(state: widget.state),
+      ),
     ),
+  );
+}
+
+class _AuthGate extends StatelessWidget {
+  const _AuthGate({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: state,
+    builder: (context, _) =>
+        state.isSignedIn ? HomeShell(state: state) : LoginScreen(state: state),
   );
 }

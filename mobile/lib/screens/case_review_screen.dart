@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../charts.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../widgets.dart';
 import 'behavior_screen.dart';
@@ -108,18 +109,24 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
     );
   }
 
-  Future<void> _confirmClose() async {
+  Future<void> _confirmAction({
+    required String action,
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required String doneMessage,
+  }) async {
     if (_isUnfinished(_note.text)) {
-      setState(() => _noteError = _noteRequired);
+      setState(() => _noteError = tr(context, _noteRequired));
       return;
     }
     final ok = await confirm(
       context,
-      title: 'Close this case?',
-      message: 'It leaves the open queue on Web and Mobile.',
-      action: 'Close case',
+      title: tr(context, title),
+      message: tr(context, message),
+      action: tr(context, confirmLabel),
     );
-    if (ok && mounted) await _submit('close_case', 'Case closed.');
+    if (ok && mounted) await _submit(action, tr(context, doneMessage));
   }
 
   static const _noteRequired = 'Enter a reason before saving.';
@@ -130,7 +137,7 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
 
   Future<void> _submit(String action, String doneMessage) async {
     if (_isUnfinished(_note.text)) {
-      setState(() => _noteError = _noteRequired);
+      setState(() => _noteError = tr(context, _noteRequired));
       return;
     }
     _noteFocus.unfocus();
@@ -165,7 +172,7 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
     final d = _detail;
     return Scaffold(
       appBar: AppBar(
-        title: Text(d?.event.userId ?? 'Case review'),
+        title: Text(d?.event.userId ?? tr(context, 'Case review')),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 16),
@@ -184,7 +191,7 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
                         const SizedBox(height: 16),
                         FilledButton(
                           onPressed: _load,
-                          child: const Text('Try again'),
+                          child: Text(tr(context, 'Try again')),
                         ),
                       ],
                     ),
@@ -196,6 +203,7 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
   Widget _content(CaseDetail d) {
     final e = d.event;
     final p = d.permissions;
+    final c = DwColors.of(context);
     final threshold = widget.state.overview?.state.threshold ?? 70;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -209,7 +217,7 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
               isError: true,
             ),
           Section(
-            title: 'Anomaly score',
+            title: tr(context, 'Anomaly score'),
             trailing: StatusBadge.risk(e),
             child: Column(
               children: [
@@ -217,28 +225,44 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
                   child: ScoreGauge(
                     score: e.score,
                     threshold: threshold,
-                    color: riskColor(e.risk),
+                    color: riskColor(e.risk, isDark: c.isDark),
                   ),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'High starts at $threshold. $kDisclaimer.',
+                  trHighStartsAt(
+                    context,
+                    threshold,
+                    tr(context, kDisclaimer),
+                  ),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: kMuted),
+                  style: TextStyle(color: c.muted),
                 ),
               ],
             ),
           ),
           Section(
-            title: 'Evidence / model signals',
+            title: tr(context, 'Evidence / model signals'),
             child: Column(
               children: [
-                _signal('Activity deviation', e.signals['file'] ?? 0),
-                _signal('Timeline gap', e.signals['time'] ?? 0),
-                _signal('Device pattern', e.signals['device'] ?? 0),
+                _signal(
+                  tr(context, 'Activity deviation'),
+                  e.signals['file'] ?? 0,
+                  c,
+                ),
+                _signal(
+                  tr(context, 'Timeline gap'),
+                  e.signals['time'] ?? 0,
+                  c,
+                ),
+                _signal(
+                  tr(context, 'Device pattern'),
+                  e.signals['device'] ?? 0,
+                  c,
+                ),
                 Row(
                   children: [
-                    const Expanded(child: Text('Decision status')),
+                    Expanded(child: Text(tr(context, 'Decision status'))),
                     StatusBadge(
                       e.caseStatus == 'Pending' ? 'Unverified' : e.caseStatus,
                     ),
@@ -249,23 +273,23 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
           ),
           OutlinedButton.icon(
             icon: const Icon(Icons.insights),
-            label: const Text('Compare with normal behavior'),
+            label: Text(tr(context, 'Compare with normal behavior')),
             onPressed: () => _openBehavior(e.userId),
           ),
           const SizedBox(height: 12),
           if (p.canDecide) _decision(p) else _readOnlyNotice(p),
           Section(
-            title: 'Case details',
+            title: tr(context, 'Case details'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                InfoRow('Event', e.id),
-                InfoRow('Department', e.department),
-                InfoRow('Pattern', e.pattern),
-                InfoRow('Occurred', e.occurredAt),
-                InfoRow('Assigned to', e.assignedTo),
-                InfoRow('Run ID', e.runId),
-                InfoRow('Model version', e.modelVersion),
+                InfoRow(tr(context, 'Event'), e.id),
+                InfoRow(tr(context, 'Department'), e.department),
+                InfoRow(tr(context, 'Pattern'), e.pattern),
+                InfoRow(tr(context, 'Occurred'), e.occurredAt),
+                InfoRow(tr(context, 'Assigned to'), e.assignedTo),
+                InfoRow(tr(context, 'Run ID'), e.runId),
+                InfoRow(tr(context, 'Model version'), e.modelVersion),
                 // The summary names real departments, so masked roles skip it.
                 if (!p.isAnonymized) ...[
                   const SizedBox(height: 8),
@@ -274,14 +298,14 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
               ],
             ),
           ),
-          if (p.canViewLogs) _logs(d.logs),
+          if (p.canViewLogs) _logs(d.logs, c),
           if (p.canViewHistory) _history(d.history),
         ],
       ),
     );
   }
 
-  Widget _signal(String label, int value) {
+  Widget _signal(String label, int value, DwColors c) {
     final level = signalLevel(value);
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -290,27 +314,30 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
           Row(
             children: [
               Expanded(child: Text(label)),
-              Text('$value', style: const TextStyle(color: kMuted)),
+              Text('$value', style: TextStyle(color: c.muted)),
               const SizedBox(width: 8),
               StatusBadge(level, level: level),
             ],
           ),
           const SizedBox(height: 6),
-          ScoreBar(value: value, color: riskColor(level)),
+          ScoreBar(value: value, color: riskColor(level, isDark: c.isDark)),
         ],
       ),
     );
   }
 
   Widget _readOnlyNotice(Permissions p) => Notice(
-    p.isAnonymized
-        ? 'Read-only access. Case details and activity logs are hidden for your role.'
-        : 'Read-only access. Your role cannot record case decisions.',
+    tr(
+      context,
+      p.isAnonymized
+          ? 'Read-only access. Case details and activity logs are hidden for your role.'
+          : 'Read-only access. Your role cannot record case decisions.',
+    ),
     icon: Icons.lock_outline,
   );
 
   Widget _decision(Permissions p) => Section(
-    title: 'Decision note',
+    title: tr(context, 'Decision note'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -336,8 +363,14 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
             if (_noteError != null) setState(() => _noteError = null);
           },
           decoration: InputDecoration(
-            hintText: 'What did you verify, and why this decision?',
-            helperText: 'Required. Saved permanently in the audit trail.',
+            hintText: tr(
+              context,
+              'What did you verify, and why this decision?',
+            ),
+            helperText: tr(
+              context,
+              'Required. Saved permanently in the audit trail.',
+            ),
             errorText: _noteError,
           ),
         ),
@@ -347,38 +380,102 @@ class _CaseReviewScreenState extends State<CaseReviewScreen> {
         FilledButton(
           onPressed: _submitting
               ? null
-              : () => _submit('open_review', 'Review opened.'),
-          child: Text(_submitting ? 'Saving…' : 'Open review'),
+              : () => _submit('open_review', tr(context, 'Review opened.')),
+          child: Text(tr(context, _submitting ? 'Saving…' : 'Open review')),
         ),
         const SizedBox(height: 10),
         OutlinedButton(
           onPressed: _submitting
               ? null
-              : () => _submit('keep_monitoring', 'Case kept under monitoring.'),
-          child: const Text('Keep monitoring'),
+              : () => _submit(
+                  'keep_monitoring',
+                  tr(context, 'Case kept under monitoring.'),
+                ),
+          child: Text(tr(context, 'Keep monitoring')),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          key: const Key('escalate-case'),
+          onPressed: _submitting
+              ? null
+              : () => _confirmAction(
+                  action: 'escalate',
+                  title: 'Escalate this case?',
+                  message:
+                      'It will be flagged as Escalated for Security Manager review.',
+                  confirmLabel: 'Escalate case',
+                  doneMessage: 'Case escalated.',
+                ),
+          child: Text(tr(context, 'Escalate case')),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          key: const Key('mark-false-positive'),
+          onPressed: _submitting
+              ? null
+              : () => _confirmAction(
+                  action: 'mark_false_positive',
+                  title: 'Mark as false positive?',
+                  message:
+                      'This dismisses the alert and records your rationale in the audit trail.',
+                  confirmLabel: 'Mark false positive',
+                  doneMessage: 'Marked as false positive.',
+                ),
+          child: Text(tr(context, 'Mark false positive')),
         ),
         if (p.canCloseCase) ...[
           const SizedBox(height: 10),
           OutlinedButton(
-            onPressed: _submitting ? null : _confirmClose,
-            child: const Text('Close case'),
+            onPressed: _submitting
+                ? null
+                : () => _confirmAction(
+                    action: 'close_case',
+                    title: 'Close this case?',
+                    message: 'It leaves the open queue on Web and Mobile.',
+                    confirmLabel: 'Close case',
+                    doneMessage: 'Case closed.',
+                  ),
+            child: Text(tr(context, 'Close case')),
           ),
         ],
       ],
     ),
   );
 
-  Widget _logs(List<RelatedLog> logs) => Section(
-    title: 'Related activity',
+  Widget _logs(List<RelatedLog> logs, DwColors c) => Section(
+    title: tr(context, 'Related activity'),
     child: logs.isEmpty
-        ? const Text('No related activity in this scenario.')
-        : DividedColumn(children: [for (final l in logs) LogTile(l)]),
+        ? Text(tr(context, 'No related activity in this scenario.'))
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (logs.any((l) => l.id != null))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    tr(context, 'Tap a log entry to inspect raw evidence'),
+                    style: TextStyle(color: c.muted, fontSize: 12),
+                  ),
+                ),
+              DividedColumn(
+                children: [
+                  for (final l in logs)
+                    LogTile(
+                      l,
+                      onTap: l.id == null
+                          ? null
+                          : () => showRawLogSheet(context, widget.state, l),
+                    ),
+                ],
+              ),
+            ],
+          ),
   );
 
   Widget _history(List<HistoryEntry> history) => Section(
-    title: 'Decision history',
+    title: tr(context, 'Decision history'),
     child: history.isEmpty
-        ? const Text('No decisions recorded yet.')
+        ? Text(tr(context, 'No decisions recorded yet.'))
         : DividedColumn(children: [for (final h in history) HistoryTile(h)]),
   );
 }

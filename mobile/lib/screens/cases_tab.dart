@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import '../widgets.dart';
 import 'case_review_screen.dart';
 
@@ -34,21 +35,22 @@ class _CasesTabState extends State<CasesTab> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
+    final c = DwColors.of(context);
     final query = _search.text.trim().toLowerCase();
     final found = [
-      for (final c in state.cases)
-        if ('${c.id} ${c.userId} ${c.pattern} ${c.logType}'
+      for (final item in state.cases)
+        if ('${item.id} ${item.userId} ${item.pattern} ${item.logType}'
             .toLowerCase()
             .contains(query))
-          c,
+          item,
     ];
     final cases = [
-      for (final c in found)
-        if (_status == 'All' || c.caseStatus == _status) c,
+      for (final item in found)
+        if (_status == 'All' || item.caseStatus == _status) item,
     ];
     int count(String s) => s == 'All'
         ? found.length
-        : found.where((c) => c.caseStatus == s).length;
+        : found.where((item) => item.caseStatus == s).length;
     return Column(
       children: [
         Padding(
@@ -60,13 +62,13 @@ class _CasesTabState extends State<CasesTab> {
             textInputAction: TextInputAction.search,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Search user, event or pattern',
+              hintText: tr(context, 'Search user, event or pattern'),
               isDense: true,
               prefixIcon: const Icon(Icons.search),
               suffixIcon: query.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: 'Clear search',
+                      tooltip: tr(context, 'Clear search'),
                       icon: const Icon(Icons.close),
                       onPressed: () => setState(_search.clear),
                     ),
@@ -83,7 +85,7 @@ class _CasesTabState extends State<CasesTab> {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text('$s (${count(s)})'),
+                      label: Text('${trRiskStatus(context, s)} (${count(s)})'),
                       selected: _status == s,
                       onSelected: (_) => setState(() => _status = s),
                     ),
@@ -99,19 +101,22 @@ class _CasesTabState extends State<CasesTab> {
               padding: const EdgeInsets.all(16),
               children: [
                 Section(
-                  title: cases.length == 1 ? '1 case' : '${cases.length} cases',
+                  title: trCasesCount(context, cases.length),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (cases.isEmpty)
-                        const Text(
-                          'No cases match. Try another search or status.',
+                        Text(
+                          tr(
+                            context,
+                            'No cases match. Try another search or status.',
+                          ),
                         ),
-                      for (final (i, c) in cases.indexed) ...[
-                        if (i > 0) const Divider(height: 1, color: kLine),
+                      for (final (i, item) in cases.indexed) ...[
+                        if (i > 0) Divider(height: 1, color: c.border),
                         EventTile(
-                          event: c,
-                          onTap: () => openCase(context, state, c.id),
+                          event: item,
+                          onTap: () => openCase(context, state, item.id),
                         ),
                       ],
                     ],

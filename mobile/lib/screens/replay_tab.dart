@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../widgets.dart';
 
@@ -74,11 +75,13 @@ class _ReplayTabState extends State<ReplayTab> {
     if (scenario != current.scenario) {
       final ok = await confirm(
         context,
-        title: 'Switch scenario?',
-        message:
-            'Everyone on Web and Mobile will see the new scenario, and its '
-            'cases are loaded again from the start.',
-        action: 'Switch and run',
+        title: tr(context, 'Switch scenario?'),
+        message: tr(
+          context,
+          'Everyone on Web and Mobile will see the new scenario, and its '
+          'cases are loaded again from the start.',
+        ),
+        action: tr(context, 'Switch and run'),
       );
       if (!ok || !mounted) return;
     }
@@ -96,10 +99,42 @@ class _ReplayTabState extends State<ReplayTab> {
     }
   }
 
+  Future<void> _resetSandbox(String scenario) async {
+    final ok = await confirm(
+      context,
+      title: tr(context, 'Reset demo sandbox?'),
+      message: tr(
+        context,
+        'Resets threshold to 70, window to 5 days, and regenerates synthetic events.',
+      ),
+      action: tr(context, 'Reset sandbox'),
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _running = true;
+      _runError = null;
+    });
+    try {
+      await widget.state.resetSandbox(scenario);
+      if (!mounted) return;
+      setState(() {
+        _scenario = null;
+        _reset();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, 'Sandbox reset cleanly.'))),
+      );
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _runError = e.message);
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
   Widget _liveReplay(Overview o) {
     final scenario = _scenario ?? o.state.scenario;
     return Section(
-      title: 'Live replay',
+      title: tr(context, 'Live replay'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -117,8 +152,8 @@ class _ReplayTabState extends State<ReplayTab> {
                     value: id,
                     enabled: !_running,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(name),
-                    subtitle: Text(detail),
+                    title: Text(tr(context, name)),
+                    subtitle: Text(tr(context, detail)),
                   ),
               ],
             ),
@@ -128,8 +163,17 @@ class _ReplayTabState extends State<ReplayTab> {
           FilledButton.icon(
             icon: const Icon(Icons.play_arrow),
             onPressed: _running ? null : () => _run(o.state, scenario),
-            label: Text(_running ? 'Running…' : 'Run replay'),
+            label: Text(tr(context, _running ? 'Running…' : 'Run replay')),
           ),
+          if (o.permissions.canResetDemo) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const Key('reset-sandbox'),
+              icon: const Icon(Icons.restart_alt),
+              onPressed: _running ? null : () => _resetSandbox(scenario),
+              label: Text(tr(context, 'Reset sandbox')),
+            ),
+          ],
         ],
       ),
     );
@@ -139,6 +183,7 @@ class _ReplayTabState extends State<ReplayTab> {
   Widget build(BuildContext context) {
     final overview = widget.state.overview!;
     final current = overview.state;
+    final c = DwColors.of(context);
     final threshold = _threshold ?? current.threshold;
     final window = _window ?? current.windowDays;
     final changed =
@@ -150,23 +195,26 @@ class _ReplayTabState extends State<ReplayTab> {
       padding: const EdgeInsets.all(16),
       children: [
         Section(
-          title: 'Current run',
+          title: tr(context, 'Current run'),
           child: Column(
             children: [
-              InfoRow('Run ID', current.runId),
-              InfoRow('Model version', current.modelVersion),
-              InfoRow('Scenario', current.scenarioLabel),
+              InfoRow(tr(context, 'Run ID'), current.runId),
+              InfoRow(tr(context, 'Model version'), current.modelVersion),
+              InfoRow(tr(context, 'Scenario'), current.scenarioLabel),
             ],
           ),
         ),
         if (overview.permissions.canRunReplay) _liveReplay(overview),
         if (!overview.permissions.canChangePolicy)
-          const Notice(
-            'Read-only access. Your role cannot run a replay or change the alert policy.',
+          Notice(
+            tr(
+              context,
+              'Read-only access. Your role cannot run a replay or change the alert policy.',
+            ),
             icon: Icons.lock_outline,
           ),
         Section(
-          title: 'Alert threshold',
+          title: tr(context, 'Alert threshold'),
           trailing: Text(
             '$threshold',
             key: const Key('threshold-value'),
@@ -190,15 +238,21 @@ class _ReplayTabState extends State<ReplayTab> {
                     : null,
                 onChangeEnd: canEdit ? (_) => _loadPreview() : null,
               ),
-              const Text(
-                'Scores at or above the threshold are High / Review. '
-                'The model is not retrained.',
-                style: TextStyle(color: kMuted),
+              Text(
+                tr(
+                  context,
+                  'Scores at or above the threshold are High / Review. '
+                  'The model is not retrained.',
+                ),
+                style: TextStyle(color: c.muted),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Time window',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              Text(
+                tr(context, 'Time window'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 10),
               WindowPicker(
@@ -214,7 +268,7 @@ class _ReplayTabState extends State<ReplayTab> {
           ),
         ),
         Section(
-          title: changed ? 'Preview' : 'Alerts now',
+          title: tr(context, changed ? 'Preview' : 'Alerts now'),
           child: Column(
             children: [
               for (final (label, now, next) in [
@@ -249,12 +303,14 @@ class _ReplayTabState extends State<ReplayTab> {
             onPressed: changed && canEdit && _preview != null
                 ? () => _apply(threshold, window)
                 : null,
-            child: Text(_applying ? 'Applying…' : 'Apply to Web and Mobile'),
+            child: Text(
+              tr(context, _applying ? 'Applying…' : 'Apply to Web and Mobile'),
+            ),
           ),
           if (changed)
             TextButton(
               onPressed: _applying ? null : () => setState(_reset),
-              child: const Text('Discard changes'),
+              child: Text(tr(context, 'Discard changes')),
             ),
         ],
       ],

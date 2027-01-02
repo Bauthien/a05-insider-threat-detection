@@ -17,6 +17,7 @@ datawatch_project/.env.local
 *firebase-adminsdk*.json
 firebase-service-account*.json
 datawatch_project/*firebase-adminsdk*.json
+DataWatch_Team_Config_PRIVATE/
 
 # Nested accidental clone directory
 a05-insider-threat-detection/

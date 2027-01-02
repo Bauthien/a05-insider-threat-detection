@@ -47,6 +47,85 @@ class ApiClient {
     body: {'username': username, 'password': password},
   );
 
+  Future<Json> me() => _send('GET', '/api/auth/me');
+
+  Future<SocialAuthStatus> socialStatus() async =>
+      SocialAuthStatus.fromJson(await _send('GET', '/api/auth/social/status'));
+
+  Future<Json> register({
+    required String username,
+    required String displayName,
+    required String email,
+    required String password,
+    required String confirmPassword,
+  }) => _send(
+    'POST',
+    '/api/auth/register',
+    body: {
+      'username': username,
+      'display_name': displayName,
+      'email': email,
+      'password': password,
+      'confirm_password': confirmPassword,
+    },
+  );
+
+  Future<PasswordResetRequestResult> requestPasswordReset(
+    String identifier,
+  ) async => PasswordResetRequestResult.fromJson(
+    await _send(
+      'POST',
+      '/api/auth/forgot-password/request',
+      body: {'identifier': identifier},
+    ),
+  );
+
+  Future<void> verifyPasswordReset(String identifier, String code) => _send(
+    'POST',
+    '/api/auth/forgot-password/verify',
+    body: {'identifier': identifier, 'code': code},
+  );
+
+  Future<void> resetPassword({
+    required String identifier,
+    required String code,
+    required String newPassword,
+    required String confirmPassword,
+  }) => _send(
+    'POST',
+    '/api/auth/forgot-password/reset',
+    body: {
+      'identifier': identifier,
+      'code': code,
+      'new_password': newPassword,
+      'confirm_password': confirmPassword,
+    },
+  );
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) => _send(
+    'POST',
+    '/api/auth/change-password',
+    body: {
+      'current_password': currentPassword,
+      'new_password': newPassword,
+      'confirm_password': confirmPassword,
+    },
+  );
+
+  Future<Json> renameAccount({
+    required int userId,
+    required String displayName,
+    required String username,
+  }) => _send(
+    'PATCH',
+    '/api/admin/users/$userId',
+    body: {'display_name': displayName, 'username': username},
+  );
+
   Future<Overview> overview({int? threshold, int? window}) async {
     final query = {
       if (threshold != null) 'threshold': '$threshold',
@@ -72,6 +151,21 @@ class ApiClient {
     await _send('GET', '/api/cases/${Uri.encodeComponent(id)}'),
   );
 
+  Future<RawLogDetail> logRawDetail(int logId) async =>
+      RawLogDetail.fromJson(await _send('GET', '/api/logs/$logId/detail'));
+
+  Future<List<MonitoredUserItem>> monitoredUsers({String? query}) async {
+    final j = await _send(
+      'GET',
+      '/api/monitored-users',
+      query: {if (query != null && query.isNotEmpty) 'q': query},
+    );
+    return (j['users'] as List? ?? const [])
+        .cast<Json>()
+        .map(MonitoredUserItem.fromJson)
+        .toList();
+  }
+
   Future<UserBehavior> behavior(String userId, int window) async =>
       UserBehavior.fromJson(
         await _send(
@@ -92,6 +186,12 @@ class ApiClient {
       'window_days': windowDays,
       'platform': 'Mobile',
     },
+  );
+
+  Future<void> resetSandbox(String scenario) => _send(
+    'POST',
+    '/api/replay/reset',
+    body: {'scenario': scenario, 'platform': 'Mobile'},
   );
 
   Future<void> decide(String id, String action, String note) => _send(
@@ -144,9 +244,12 @@ class ApiClient {
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Json) throw const FormatException();
       if (response.statusCode >= 400) {
+        final msg = decoded['message']?.toString();
+        final err = decoded['error']?.toString();
         throw ApiException(
-          decoded['error']?.toString() ??
-              'Server error (${response.statusCode}).',
+          (msg != null && msg.isNotEmpty && err == 'Restricted by RBAC')
+              ? '$err: $msg'
+              : (err ?? 'Server error (${response.statusCode}).'),
           status: response.statusCode,
         );
       }

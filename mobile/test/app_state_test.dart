@@ -1,5 +1,7 @@
 import 'package:datawatch_mobile/api_client.dart';
 import 'package:datawatch_mobile/app_state.dart';
+import 'package:datawatch_mobile/i18n.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_server.dart';
@@ -92,5 +94,49 @@ void main() {
     await pending;
     expect(state.overview, isNull);
     expect(state.isSignedIn, isFalse);
+  });
+
+  test('persists Light/Dark theme and EN/VI language across restarts', () async {
+    state.toggleTheme();
+    state.toggleLang();
+    expect(state.themeMode, ThemeMode.dark);
+    expect(state.lang, AppLang.vi);
+
+    final again = AppState(
+      api: ApiClient(baseUrl: 'http://other'),
+      prefs: state.prefs,
+    );
+    expect(again.themeMode, ThemeMode.dark);
+    expect(again.lang, AppLang.vi);
+  });
+
+  test('self-registration signs in as Viewer and stores session', () async {
+    await state.logout();
+    await state.register(
+      baseUrl: 'test',
+      username: 'son_dev',
+      displayName: 'Son Nguyen',
+      email: 'son@datawatch.local',
+      password: 'password123',
+      confirmPassword: 'password123',
+    );
+    expect(state.isSignedIn, isTrue);
+    expect(state.user?.username, 'son_dev');
+    expect(state.user?.role, 'viewer');
+    expect(server.registered, hasLength(1));
+  });
+
+  test('admin can rename own account and persist new identity', () async {
+    final adminServer = FakeServer('admin');
+    final adminState = await adminServer.state();
+    addTearDown(adminState.dispose);
+    await adminState.login('test', 'admin', 'ok');
+    await adminState.renameOwnAccount(
+      displayName: 'Chief Admin',
+      username: 'admin_pro',
+    );
+    expect(adminState.user?.displayName, 'Chief Admin');
+    expect(adminState.user?.username, 'admin_pro');
+    expect(adminServer.renames, hasLength(1));
   });
 }

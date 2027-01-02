@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:datawatch_mobile/api_client.dart';
 import 'package:datawatch_mobile/app_state.dart';
+import 'package:datawatch_mobile/social_auth_bridge.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,10 +16,17 @@ class FakeServer {
   String status = 'Pending', scenario = 'scenario_b1';
   int run = 1;
   bool expired = false, offline = false, crashed = false;
+  bool firebaseEnabled = false, zaloEnabled = false;
+  final openedUrls = <String>[];
   int inFlight = 0, maxInFlight = 0;
   final decisions = <Map<String, dynamic>>[];
   final policies = <Map<String, dynamic>>[];
   final replays = <Map<String, dynamic>>[];
+  final resets = <Map<String, dynamic>>[];
+  final registered = <Map<String, dynamic>>[];
+  final passwordResets = <Map<String, dynamic>>[];
+  final passwordChanges = <Map<String, dynamic>>[];
+  final renames = <Map<String, dynamic>>[];
 
   bool get _reviewer => role == 'analyst' || role == 'manager';
 
@@ -28,8 +36,11 @@ class FakeServer {
     'can_close_case': role == 'manager',
     'can_drag_threshold': role != 'viewer',
     'can_run_replay': role != 'viewer',
+    'can_reset_demo': role == 'admin',
     'can_view_log_metadata': role != 'viewer',
+    'can_view_raw_detail': _reviewer,
     'can_view_audit': role != 'viewer',
+    'can_rename_own_account': role == 'admin',
     'is_anonymized_overview': role == 'viewer',
   };
 
@@ -52,7 +63,7 @@ class FakeServer {
       'assigned_to': 'Unassigned',
       'occurred_at': '2026-12-31 09:31 UTC',
       'context_summary': 'Outside Finance Wing geofence.',
-      'run_id': 'RUN-2026-001',
+      'run_id': 'RUN-2026-00$run',
       'model_version': 'demo-rule-v1.0',
       'signals': [
         {'key': 'file', 'value': 88},
@@ -89,6 +100,12 @@ class FakeServer {
     final body = r.body.isEmpty
         ? <String, dynamic>{}
         : jsonDecode(r.body) as Map<String, dynamic>;
+    if (path == '/api/auth/social/status') {
+      return _json({
+        'firebase_enabled': firebaseEnabled,
+        'zalo_enabled': zaloEnabled,
+      });
+    }
     if (path == '/api/auth/login') {
       if (body['password'] != 'ok') {
         return _json({'error': 'Invalid username or password.'}, 401);
@@ -96,6 +113,7 @@ class FakeServer {
       return _json({
         'token': 'jwt',
         'user': {
+          'id': 1,
           'username': role,
           'display_name': 'Jordan Lee',
           'role': role,
@@ -104,8 +122,90 @@ class FakeServer {
         },
       });
     }
+    if (path == '/api/auth/register') {
+      registered.add(body);
+      final username = body['username'] as String? ?? 'newuser';
+      final display = (body['display_name'] as String? ?? '').isEmpty
+          ? username
+          : body['display_name'] as String;
+      return _json({
+        'ok': true,
+        'token': 'jwt',
+        'user': {
+          'id': 99,
+          'username': username,
+          'display_name': display,
+          'email': body['email'] ?? '',
+          'role': 'viewer',
+          'role_label': 'Viewer / Observer',
+          'department': 'Self-Registered',
+        },
+      }, 201);
+    }
+    if (path == '/api/auth/forgot-password/request') {
+      return _json({
+        'ok': true,
+        'masked_email': 'an***@datawatch.local',
+        'delivery_mode': 'sandbox',
+        'sandbox_code': '123456',
+        'message':
+            'A 6-digit verification code has been sent to an***@datawatch.local.',
+      });
+    }
+    if (path == '/api/auth/forgot-password/verify') {
+      if (body['code'] != '123456') {
+        return _json({'error': 'Incorrect verification code.'}, 400);
+      }
+      return _json({'ok': true, 'username': role});
+    }
+    if (path == '/api/auth/forgot-password/reset') {
+      if (body['code'] != '123456') {
+        return _json({'error': 'Incorrect verification code.'}, 400);
+      }
+      passwordResets.add(body);
+      return _json({'ok': true, 'message': 'Password reset successfully.'});
+    }
     if (expired || r.headers['Authorization'] != 'Bearer jwt') {
       return _json({'error': 'Authentication required.'}, 401);
+    }
+    if (path == '/api/auth/me') {
+      return _json({
+        'ok': true,
+        'user': {
+          'id': 1,
+          'username': role,
+          'display_name': 'Jordan Lee',
+          'role': role,
+          'role_label': 'Role $role',
+          'department': 'SOC',
+        },
+        'permissions': permissions,
+      });
+    }
+    if (path == '/api/auth/change-password') {
+      if (body['current_password'] != 'ok') {
+        return _json({'error': 'Current password is incorrect.'}, 400);
+      }
+      passwordChanges.add(body);
+      return _json({'ok': true, 'message': 'Password updated successfully.'});
+    }
+    if (path.startsWith('/api/admin/users/')) {
+      if (role != 'admin') {
+        return _json({'error': 'Restricted by RBAC.'}, 403);
+      }
+      renames.add(body);
+      return _json({
+        'ok': true,
+        'token': 'jwt',
+        'user': {
+          'id': 1,
+          'username': body['username'] ?? role,
+          'display_name': body['display_name'] ?? 'Jordan Lee',
+          'role': role,
+          'role_label': 'Role $role',
+          'department': 'SOC',
+        },
+      });
     }
     if (path == '/api/overview') {
       final limit = int.parse(
@@ -126,6 +226,9 @@ class FakeServer {
           'window_days': window,
         },
         'kpi': {
+          'users': 25,
+          'anomalies_detected': 6,
+          'high_risk_users': n('High'),
           'alerts': n('High') + n('Medium'),
           'open_cases': 1,
           'high_count': n('High'),
@@ -147,6 +250,25 @@ class FakeServer {
         ],
       });
     }
+    if (path == '/api/monitored-users') {
+      final masked = role == 'viewer';
+      return _json({
+        'users': [
+          {
+            'user_id': masked ? 'USR-A01' : 'U-015',
+            'department': masked ? 'Masked Unit' : 'Finance',
+            'job_role': masked ? 'Masked Role' : 'Senior Financial Analyst',
+            'home_zone': 'ZONE-FIN',
+            'monitoring_status': 'Under Watch',
+            'anomaly_count': 4,
+            'score': 86,
+            'risk': 'High',
+            'last_activity': '2026-12-31 09:31 UTC',
+            'latest_event_id': 'EV-210',
+          },
+        ],
+      });
+    }
     if (path == '/api/cases') {
       return _json({
         'cases': [_event('EV-210', 'U-015', 86, threshold)],
@@ -159,10 +281,13 @@ class FakeServer {
         'permissions': permissions,
         'related_events': [
           {
+            'id': 101,
             'display_time': '02:35 AM',
+            'log_type': 'Device',
             'activity_subtype': 'Device Connect',
             'severity': 'High',
             'device_code': 'WS-015',
+            'source_ip': '10.10.2.15',
             'resource_target': 'USB',
             'summary': 'USB connected',
           },
@@ -180,14 +305,50 @@ class FakeServer {
         ],
       });
     }
+    if (path == '/api/logs/101/detail') {
+      if (!_reviewer) {
+        return _json({
+          'error': 'Restricted by RBAC',
+          'message':
+              'Separation of duties policy blocks inspecting raw_detail payloads.',
+        }, 403);
+      }
+      return _json({
+        'id': 101,
+        'event_id': 'EV-210',
+        'device_code': 'WS-015',
+        'source_ip': '10.10.2.15',
+        'location_label': 'Remote Gate B',
+        'is_outside_geofence': true,
+        'action_summary': 'USB connected',
+        'raw_detail': 'USB_VID=0951 PID=1666 volume=BACKUP_01 bytes=412MB',
+        'notice': 'Synthetic evidence payload',
+      });
+    }
     if (path == '/api/cases/EV-210/decision') {
       decisions.add(body);
-      status = body['action'] == 'open_review' ? 'In Review' : 'Monitoring';
+      status = switch (body['action']) {
+        'open_review' => 'In Review',
+        'escalate' => 'Escalated',
+        'mark_false_positive' => 'Dismissed',
+        'close_case' => 'Closed',
+        _ => 'Monitoring',
+      };
       return _json({'ok': true});
     }
     if (path == '/api/replay/start') {
       replays.add(body);
       scenario = body['scenario'] as String;
+      run++;
+      return _json({'ok': true});
+    }
+    if (path == '/api/replay/reset') {
+      if (role != 'admin') {
+        return _json({'error': 'Restricted by RBAC.'}, 403);
+      }
+      resets.add(body);
+      threshold = 70;
+      window = 5;
       run++;
       return _json({'ok': true});
     }
@@ -214,6 +375,7 @@ class FakeServer {
               ('File', 'Bulk copy'),
             ])
               {
+                'id': 101,
                 'display_time': '02:15 AM',
                 'log_type': type,
                 'activity_subtype': type,
@@ -260,6 +422,12 @@ class FakeServer {
     return AppState(
       api: ApiClient(baseUrl: 'http://test', client: MockClient(handle)),
       prefs: await SharedPreferences.getInstance(),
+      socialBridge: SocialAuthBridge(
+        openBrowserFn: (url) async {
+          openedUrls.add(url);
+          return true;
+        },
+      ),
     );
   }
 }

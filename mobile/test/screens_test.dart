@@ -1,4 +1,5 @@
 import 'package:datawatch_mobile/app_state.dart';
+import 'package:datawatch_mobile/i18n.dart';
 import 'package:datawatch_mobile/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -398,6 +399,171 @@ void main() {
       find.byKey(const Key('decision-note')),
     );
     expect(note.focusNode!.hasFocus, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('theme and VI/EN toggles update the UI live', (tester) async {
+    final state = await start(tester, FakeServer('analyst'));
+    await tester.tap(find.byKey(const Key('toggle-theme')));
+    await tester.pumpAndSettle();
+    expect(state.themeMode, ThemeMode.dark);
+
+    await tester.tap(find.byKey(const Key('toggle-lang')));
+    await tester.pumpAndSettle();
+    expect(state.lang, AppLang.vi);
+    expect(find.text('Tín hiệu cần xác minh'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('Google, Facebook, and Zalo buttons match Web social login flow', (
+    tester,
+  ) async {
+    final server = FakeServer('analyst');
+    final state = await start(tester, server, signIn: false);
+
+    // When backend .env is not configured, tapping Google shows clear config guidance.
+    await tester.tap(find.byKey(const Key('social-google')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Firebase not configured'), findsOneWidget);
+
+    // When configured, tapping Zalo launches the OAuth endpoint with mobile callback.
+    server
+      ..firebaseEnabled = true
+      ..zaloEnabled = true;
+    await tester.tap(find.byKey(const Key('social-zalo')));
+    await tester.pumpAndSettle();
+    expect(
+      server.openedUrls.single,
+      contains('/api/auth/zalo/login?mobile_callback='),
+    );
+
+    // Receiving the Android deep-link callback signs the user straight into Home.
+    await state.completeSocialCallback(
+      Uri.parse('datawatch://auth?token=jwt&provider=zalo'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Signals to review'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('self-registration flow signs in from Login', (tester) async {
+    final server = FakeServer('viewer');
+    final state = await start(tester, server, signIn: false);
+    await tester.tap(find.byKey(const Key('open-register')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('reg-username')), 'new_user');
+    await tester.enterText(find.byKey(const Key('reg-display-name')), 'New');
+    await tester.enterText(find.byKey(const Key('reg-password')), 'secret123');
+    await tester.enterText(find.byKey(const Key('reg-confirm')), 'secret123');
+    await tester.tap(find.byKey(const Key('reg-submit')));
+    await tester.pumpAndSettle();
+
+    expect(server.registered, hasLength(1));
+    expect(state.isSignedIn, isTrue);
+    expect(find.text('Signals to review'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('forgot password 3-step OTP flow completes and returns to Login', (
+    tester,
+  ) async {
+    final server = FakeServer('analyst');
+    await start(tester, server, signIn: false);
+    await tester.tap(find.byKey(const Key('open-forgot-password')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('fp-identifier')),
+      'analyst@datawatch.local',
+    );
+    await tester.tap(find.byKey(const Key('fp-send')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('123456'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('fp-code')), '123456');
+    await tester.tap(find.byKey(const Key('fp-verify')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('fp-new-password')),
+      'newpass123',
+    );
+    await tester.enterText(
+      find.byKey(const Key('fp-confirm-password')),
+      'newpass123',
+    );
+    await tester.tap(find.byKey(const Key('fp-reset')));
+    await tester.pumpAndSettle();
+
+    expect(server.passwordResets, hasLength(1));
+    expect(find.textContaining('Password reset complete'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('raw log inspection enforces RBAC (analyst allowed, admin 403)', (
+    tester,
+  ) async {
+    await start(tester, FakeServer('analyst'));
+    await openCase(tester, 'U-015');
+    await tester.tap(find.text('USB connected'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('USB_VID=0951'), findsOneWidget);
+    await close(tester);
+
+    await start(tester, FakeServer('admin'));
+    await openCase(tester, 'U-015');
+    await tester.tap(find.text('USB connected'));
+    await tester.pumpAndSettle();
+    expect(find.text('Restricted by RBAC'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('analyst can escalate case and browse monitored users', (
+    tester,
+  ) async {
+    final server = FakeServer('analyst');
+    await start(tester, server);
+
+    await tester.tap(find.byKey(const Key('kpi-monitored-users')));
+    await tester.pumpAndSettle();
+    expect(find.text('Monitored users (1)'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await openCase(tester, 'U-015');
+    await tester.enterText(find.byKey(const Key('decision-note')), 'Escalated');
+    await tester.tap(find.byKey(const Key('escalate-case')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm')));
+    await tester.pumpAndSettle();
+    expect(server.decisions.single['action'], 'escalate');
+    await close(tester);
+  });
+
+  testWidgets('admin sees Rename account & Reset sandbox; analyst does not', (
+    tester,
+  ) async {
+    await start(tester, FakeServer('analyst'));
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('open-rename-account')), findsNothing);
+    expect(find.textContaining('Only System Admin'), findsOneWidget);
+    await close(tester);
+
+    final adminServer = FakeServer('admin');
+    await start(tester, adminServer);
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('open-rename-account')), findsOneWidget);
+
+    await tester.tap(find.text('Replay'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('reset-sandbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm')));
+    await tester.pumpAndSettle();
+    expect(adminServer.resets, hasLength(1));
     await close(tester);
   });
 }

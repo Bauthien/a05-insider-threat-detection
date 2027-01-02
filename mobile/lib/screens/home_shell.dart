@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../widgets.dart';
 import 'case_review_screen.dart';
@@ -56,7 +57,6 @@ class _HomeShellState extends State<HomeShell> {
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
     builder: (sheet) => SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -66,14 +66,16 @@ class _HomeShellState extends State<HomeShell> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
-            const Text(
-              'Waiting for a decision',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            Text(
+              tr(context, 'Waiting for a decision'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
             if (waiting.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Text('Nothing is waiting. New cases appear here.'),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Text(
+                  tr(context, 'Nothing is waiting. New cases appear here.'),
+                ),
               ),
             for (final e in waiting)
               EventTile(
@@ -110,11 +112,11 @@ class _HomeShellState extends State<HomeShell> {
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: state.refresh,
-                      child: const Text('Try again'),
+                      child: Text(tr(context, 'Try again')),
                     ),
                     TextButton(
                       onPressed: state.logout,
-                      child: const Text('Sign out and change server'),
+                      child: Text(tr(context, 'Sign out and change server')),
                     ),
                   ],
                 ),
@@ -149,11 +151,12 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 12,
         title: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.shield_outlined, color: kPrimary),
-            SizedBox(width: 8),
+            SizedBox(width: 6),
             Flexible(
               child: Text(
                 'DataWatch',
@@ -164,8 +167,10 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         actions: [
+          ThemeLangControls(state: state, compact: true),
           IconButton(
-            tooltip: '${waiting.length} waiting for a decision',
+            visualDensity: VisualDensity.compact,
+            tooltip: trWaitingTooltip(context, waiting.length),
             onPressed: state.overview == null
                 ? null
                 : () => _showWaiting(waiting),
@@ -176,7 +181,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ),
           const Padding(
-            padding: EdgeInsets.only(left: 4, right: 16),
+            padding: EdgeInsets.only(right: 10),
             child: StatusBadge('DEMO'),
           ),
         ],
@@ -185,19 +190,22 @@ class _HomeShellState extends State<HomeShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.folder_outlined),
-            label: 'Cases',
+            icon: const Icon(Icons.home_outlined),
+            label: tr(context, 'Home'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.play_circle_outline),
-            label: 'Replay',
+            icon: const Icon(Icons.folder_outlined),
+            label: tr(context, 'Cases'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: 'Profile',
+            icon: const Icon(Icons.play_circle_outline),
+            label: tr(context, 'Replay'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline),
+            label: tr(context, 'Profile'),
           ),
         ],
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../charts.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../widgets.dart';
 
@@ -46,6 +47,7 @@ class _BehaviorScreenState extends State<BehaviorScreen> {
   );
 
   Widget _content(UserBehavior b) {
+    final c = DwColors.of(context);
     final masked = widget.state.permissions.isAnonymized;
     final logs = [
       for (final l in b.logs)
@@ -55,13 +57,13 @@ class _BehaviorScreenState extends State<BehaviorScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Section(
-          title: 'Baseline vs current',
+          title: tr(context, 'Baseline vs current'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 '${b.department} · ${b.jobRole}',
-                style: const TextStyle(color: kMuted),
+                style: TextStyle(color: c.muted),
               ),
               const SizedBox(height: 10),
               BaselineChart(channels: b.channels),
@@ -71,24 +73,30 @@ class _BehaviorScreenState extends State<BehaviorScreen> {
         // The summary names real departments, so masked roles skip it.
         if (!masked)
           Section(
-            title: 'Context summary',
+            title: tr(context, 'Context summary'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(b.summary),
                 const SizedBox(height: 8),
-                const Text(kDisclaimer, style: TextStyle(color: kMuted)),
+                Text(
+                  tr(context, kDisclaimer),
+                  style: TextStyle(color: c.muted),
+                ),
               ],
             ),
           ),
         if (b.restricted)
-          const Notice(
-            'Your role sees totals only. Individual events are hidden.',
+          Notice(
+            tr(
+              context,
+              'Your role sees totals only. Individual events are hidden.',
+            ),
             icon: Icons.lock_outline,
           )
         else
           Section(
-            title: 'Activity timeline',
+            title: tr(context, 'Activity timeline'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -103,15 +111,26 @@ class _BehaviorScreenState extends State<BehaviorScreen> {
                       'Email',
                     ])
                       ChoiceChip(
-                        label: Text(t),
+                        label: Text(t == 'All' ? tr(context, 'All') : t),
                         selected: _type == t,
                         onSelected: (_) => setState(() => _type = t),
                       ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                if (logs.isEmpty) const Text('No activity of this type.'),
-                DividedColumn(children: [for (final l in logs) LogTile(l)]),
+                if (logs.isEmpty)
+                  Text(tr(context, 'No activity of this type.')),
+                DividedColumn(
+                  children: [
+                    for (final l in logs)
+                      LogTile(
+                        l,
+                        onTap: l.id == null
+                            ? null
+                            : () => showRawLogSheet(context, widget.state, l),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
