@@ -409,3 +409,77 @@ class DataWatchRBACAndWorkflowTests(TestCase):
         self.assertEqual(admin_client.get('/profile').status_code, 200)
         self.assertFalse(User.objects.filter(username='admin').exists())
         self.assertTrue(AuditLog.objects.filter(action='Account Renamed').count() >= 2)
+
+
+class Phase1DataAndSimulationTests(TestCase):
+    def setUp(self):
+        ensure_seed_data()
+
+    def test_phase1_synthetic_population_and_four_channels(self):
+        from dashboard.models import MonitoredUser
+
+        users_count = MonitoredUser.objects.count()
+        self.assertGreaterEqual(users_count, 20)
+        self.assertLessEqual(users_count, 30)
+        self.assertEqual(users_count, 25)
+
+        channels = set(ActivityLog.objects.values_list('log_type', flat=True).distinct())
+        self.assertEqual(channels, {'Logon', 'File', 'Device', 'Email'})
+
+        for ev in RiskEvent.objects.all():
+            self.assertTrue(0 <= ev.file_signal <= 100)
+            self.assertTrue(0 <= ev.time_signal <= 100)
+            self.assertTrue(0 <= ev.device_signal <= 100)
+            self.assertIn('not a verdict', ev.context_summary.lower())
+
+    def test_phase1_scenario_a_normal_baseline_stays_low(self):
+        from dashboard.services import classify_risk, compute_effective_score, populate_scenario_data
+
+        state = SystemState.get_solo()
+        state.active_scenario = SystemState.SCENARIO_A
+        state.save()
+        populate_scenario_data(SystemState.SCENARIO_A, 42, state, seed_initial_audit=False)
+
+        events = list(RiskEvent.objects.filter(scenario=SystemState.SCENARIO_A))
+        self.assertGreaterEqual(len(events), 15)
+        for ev in events:
+            score = compute_effective_score(ev, state)
+            self.assertTrue(10 <= score <= 35, f'{ev.event_id} score {score} outside normal range 10-35')
+            risk, action = classify_risk(score, 70)
+            self.assertEqual((risk, action), ('Low', 'Monitor'))
+        self.assertEqual(ActivityLog.objects.filter(scenario=SystemState.SCENARIO_A, is_outside_geofence=True).count(), 0)
+
+    def test_phase1_what_if_threshold_and_seed_reproducibility(self):
+        from dashboard.scoring_engine import evaluate_what_if_threshold
+        from dashboard.services import get_active_model_metric, populate_scenario_data
+
+        state = SystemState.get_solo()
+        metric = get_active_model_metric(state)
+        events = list(RiskEvent.objects.select_related('monitored_user').filter(scenario=SystemState.SCENARIO_B1))
+
+        sim60 = evaluate_what_if_threshold(events, state, metric, 60)
+        sim70 = evaluate_what_if_threshold(events, state, metric, 70)
+        sim80 = evaluate_what_if_threshold(events, state, metric, 80)
+
+        self.assertGreaterEqual(sim60['high_count'], sim70['high_count'])
+        self.assertGreaterEqual(sim70['high_count'], sim80['high_count'])
+        ev210 = next(e for e in sim70['events'] if e['event_id'] == 'EV-210')
+        self.assertEqual((ev210['user_id'], ev210['score'], ev210['risk']), ('U-015', 86, 'High'))
+
+        # Re-seeding with same seed=42 reproduces identical scores and event set
+        snapshot_before = [(e['event_id'], e['user_id'], e['score']) for e in sim70['events']]
+        populate_scenario_data(SystemState.SCENARIO_B1, 42, state, seed_initial_audit=False)
+        events_after = list(RiskEvent.objects.select_related('monitored_user').filter(scenario=SystemState.SCENARIO_B1))
+        sim70_after = evaluate_what_if_threshold(events_after, state, metric, 70)
+        snapshot_after = [(e['event_id'], e['user_id'], e['score']) for e in sim70_after['events']]
+        self.assertEqual(snapshot_before, snapshot_after)
+
+    def test_phase1_seed_data_management_command(self):
+        from io import StringIO
+        from django.core.management import call_command
+
+        out = StringIO()
+        call_command('seed_data', scenario='scenario_b1', seed=42, threshold=70, stdout=out)
+        output = out.getvalue()
+        self.assertIn('Monitored synthetic users : 25', output)
+        self.assertIn('scenario_b1', output)

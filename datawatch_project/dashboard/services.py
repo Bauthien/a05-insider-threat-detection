@@ -18,6 +18,11 @@ from .models import (
     UserProfile,
     Workstation,
 )
+from .scoring_engine import (
+    classify_risk_band,
+    compute_explainability_signals,
+    score_event_for_model,
+)
 
 DEMO_ACCOUNTS = [
     ('admin', '123', UserProfile.ROLE_ADMIN, 'Alex Rivera', 'Platform Infrastructure'),
@@ -113,6 +118,22 @@ WORKSTATIONS_DATA = [
     ('WS-063', 'ws-sal-063.corp.syn', 'Workstation', '10.24.15.63', 'ZONE-OPS-MAIN', 10.8474, 106.7950),
     ('WS-019', 'ws-sup-019.corp.syn', 'Workstation', '10.24.16.19', 'ZONE-OPS-MAIN', 10.8485, 106.7948),
     ('WS-077', 'ws-prc-077.corp.syn', 'Workstation', '10.24.18.77', 'ZONE-HQ-FIN', 10.8515, 106.7969),
+    ('WS-091', 'ws-it-091.corp.syn', 'Workstation', '10.24.01.91', 'ZONE-DC-CORE', 10.8522, 106.7937),
+    ('WS-001', 'ws-it-001.corp.syn', 'Workstation', '10.24.01.11', 'ZONE-DC-CORE', 10.8519, 106.7934),
+    ('WS-002', 'ws-fin-002.corp.syn', 'Workstation', '10.24.18.02', 'ZONE-HQ-FIN', 10.8509, 106.7972),
+    ('WS-003', 'ws-hr-003.corp.syn', 'Workstation', '10.24.14.03', 'ZONE-OPS-MAIN', 10.8480, 106.7941),
+    ('WS-004', 'ws-rnd-004.corp.syn', 'Workstation', '10.24.22.04', 'ZONE-RND-LAB', 10.8541, 106.8014),
+    ('WS-005', 'ws-ops-005.corp.syn', 'Workstation', '10.24.12.05', 'ZONE-OPS-MAIN', 10.8477, 106.7946),
+    ('WS-006', 'ws-eng-006.corp.syn', 'Workstation', '10.24.23.06', 'ZONE-RND-LAB', 10.8545, 106.8016),
+    ('WS-007', 'ws-fin-007.corp.syn', 'Workstation', '10.24.18.07', 'ZONE-HQ-FIN', 10.8512, 106.7978),
+    ('WS-010', 'ws-it-010.corp.syn', 'Workstation', '10.24.01.20', 'ZONE-DC-CORE', 10.8523, 106.7938),
+    ('WS-011', 'ws-hr-011.corp.syn', 'Workstation', '10.24.14.11', 'ZONE-OPS-MAIN', 10.8483, 106.7943),
+    ('WS-012', 'ws-rnd-012.corp.syn', 'Workstation', '10.24.22.12', 'ZONE-RND-LAB', 10.8544, 106.8009),
+    ('WS-014', 'ws-sal-014.corp.syn', 'Workstation', '10.24.15.14', 'ZONE-OPS-MAIN', 10.8475, 106.7951),
+    ('WS-016', 'ws-leg-016.corp.syn', 'Workstation', '10.24.19.16', 'ZONE-HQ-FIN', 10.8508, 106.7979),
+    ('WS-018', 'ws-sup-018.corp.syn', 'Workstation', '10.24.16.18', 'ZONE-OPS-MAIN', 10.8486, 106.7947),
+    ('WS-022', 'ws-prc-022.corp.syn', 'Workstation', '10.24.18.22', 'ZONE-HQ-FIN', 10.8514, 106.7970),
+    ('WS-025', 'ws-eng-025.corp.syn', 'Workstation', '10.24.23.25', 'ZONE-RND-LAB', 10.8547, 106.8015),
     ('SRV-SYN-01', 'srv-core-01.corp.syn', 'Server Vault', '10.24.01.10', 'ZONE-DC-CORE', 10.8521, 106.7936),
     ('VPN-EXT-GW', 'vpn-unverified-relay.ext', 'External Relay', '203.162.44.99', None, 10.7769, 106.7009),
 ]
@@ -169,6 +190,7 @@ MODEL_DEFINITIONS = [
 ]
 
 SYNTHETIC_USERS_DATA = [
+    # Core 10 canonical demo accounts (preserved for Web/Mobile/Test parity)
     ('U-015', 'USR-A01', 'Finance', 'Financial Analyst', 'ZONE-HQ-FIN', 10, 26, 1, 16, 22, 118, 9, 34),
     ('U-034', 'USR-A02', 'R&D', 'Systems Engineer', 'ZONE-RND-LAB', 14, 40, 2, 18, 19, 78, 5, 29),
     ('U-021', 'USR-A03', 'Operations', 'Ops Coordinator', 'ZONE-OPS-MAIN', 11, 22, 1, 20, 12, 25, 1, 21),
@@ -179,6 +201,22 @@ SYNTHETIC_USERS_DATA = [
     ('U-019', 'USR-A08', 'Customer Support', 'Support Specialist', 'ZONE-OPS-MAIN', 13, 25, 1, 19, 14, 31, 2, 20),
     ('U-077', 'USR-A09', 'Procurement', 'Senior Buyer', 'ZONE-HQ-FIN', 10, 19, 1, 17, 16, 48, 3, 35),
     ('U-091', 'USR-A10', 'IT Infrastructure', 'SysOps Operator', 'ZONE-DC-CORE', 16, 35, 3, 15, 21, 71, 6, 18),
+    # Extended 15 synthetic accounts (total 25 monitored users per Phase 1 spec: 20-30 users)
+    ('U-001', 'USR-A11', 'IT Infrastructure', 'Network Engineer', 'ZONE-DC-CORE', 14, 30, 2, 14, 15, 33, 2, 15),
+    ('U-002', 'USR-A12', 'Finance', 'Payroll Accountant', 'ZONE-HQ-FIN', 10, 24, 1, 18, 11, 27, 1, 19),
+    ('U-003', 'USR-A13', 'Human Resources', 'Recruiting Coordinator', 'ZONE-OPS-MAIN', 9, 16, 1, 26, 10, 18, 1, 28),
+    ('U-004', 'USR-A14', 'R&D', 'Hardware Architect', 'ZONE-RND-LAB', 12, 36, 2, 15, 13, 39, 2, 16),
+    ('U-005', 'USR-A15', 'Operations', 'Logistics Planner', 'ZONE-OPS-MAIN', 11, 21, 1, 22, 12, 24, 1, 23),
+    ('U-006', 'USR-A16', 'Engineering', 'QA Automation Lead', 'ZONE-RND-LAB', 13, 44, 2, 16, 14, 48, 2, 17),
+    ('U-007', 'USR-A17', 'Finance', 'Treasury Officer', 'ZONE-HQ-FIN', 9, 22, 1, 17, 10, 25, 1, 18),
+    ('U-010', 'USR-A18', 'IT Infrastructure', 'Database Custodian', 'ZONE-DC-CORE', 15, 32, 2, 13, 16, 36, 2, 14),
+    ('U-011', 'USR-A19', 'Human Resources', 'Benefits Analyst', 'ZONE-OPS-MAIN', 8, 19, 1, 23, 9, 21, 1, 24),
+    ('U-012', 'USR-A20', 'R&D', 'Firmware Researcher', 'ZONE-RND-LAB', 13, 38, 2, 14, 14, 41, 2, 15),
+    ('U-014', 'USR-A21', 'Sales', 'Enterprise Executive', 'ZONE-OPS-MAIN', 11, 18, 1, 32, 12, 20, 1, 34),
+    ('U-016', 'USR-A22', 'Legal', 'Compliance Associate', 'ZONE-HQ-FIN', 8, 27, 1, 20, 9, 29, 1, 21),
+    ('U-018', 'USR-A23', 'Customer Support', 'Tier-2 Specialist', 'ZONE-OPS-MAIN', 12, 23, 1, 25, 13, 25, 1, 26),
+    ('U-022', 'USR-A24', 'Procurement', 'Vendor Coordinator', 'ZONE-HQ-FIN', 10, 20, 1, 19, 11, 22, 1, 20),
+    ('U-025', 'USR-A25', 'Engineering', 'Cloud DevOps Engineer', 'ZONE-RND-LAB', 14, 46, 2, 15, 16, 51, 2, 16),
 ]
 
 
@@ -285,20 +323,12 @@ def get_active_model_metric(state: SystemState) -> ModelMetric:
 
 def compute_effective_score(event: RiskEvent, state: SystemState) -> int:
     metric = get_active_model_metric(state)
-    offset = metric.score_offset if metric else 0
-    if event.event_id == 'EV-210' and state.active_model == SystemState.MODEL_DEMO_RULE and state.active_scenario == SystemState.SCENARIO_B1:
-        return 86
-    return max(5, min(99, event.base_score + offset))
+    return score_event_for_model(event, state, metric)
 
 
 def classify_risk(score: int, threshold: int) -> tuple[str, str]:
     """3-band dynamic What-if classification (High / Medium / Low) for DSS policy simulation."""
-    medium_floor = max(30, threshold - 20)
-    if score >= threshold:
-        return 'High', 'Review'
-    if score >= medium_floor:
-        return 'Medium', 'Check'
-    return 'Low', 'Monitor'
+    return classify_risk_band(score, threshold)
 
 
 def classify_risk_4tier(score: int, threshold: int = 70) -> str:
@@ -399,23 +429,62 @@ def populate_scenario_data(scenario: str, seed: int, state: SystemState, seed_in
 
     if is_normal:
         event_specs = [
-            ('EV-110', 'U-015', 34, 32, 28, 18, 0.0, 'Logon', 'off_hours_logon', 1, 'ROUTINE MONITOR', 'Pending', 'anomaly_alert', 'Thu', 0,
-             'Activity remains aligned with historical baseline inside authorized HCM Finance Wing. Minor morning schedule variance observed; illustrative anomaly score only, not a verdict.'),
-            ('EV-109', 'U-034', 44, 48, 35, 22, 0.0, 'File', 'unusual_file_access', 2, 'ROUTINE MONITOR', 'Monitoring', 'anomaly_alert', 'Wed', 1,
-             'Moderate file synchronization during regular business hours within expected engineering project cadence. Illustrative score; not a verdict.'),
+            ('EV-110', 'U-015', 28, 26, 22, 14, 0.0, 'Logon', 'off_hours_logon', 1, 'ROUTINE MONITOR', 'Pending', 'anomaly_alert', 'Thu', 0,
+             'Activity remains aligned with historical baseline inside authorized HCM Finance Wing (08:00-17:30). Minor morning schedule variance observed; illustrative anomaly score only, not a verdict.'),
+            ('EV-109', 'U-034', 32, 34, 24, 16, 0.0, 'File', 'unusual_file_access', 2, 'ROUTINE MONITOR', 'Monitoring', 'anomaly_alert', 'Wed', 1,
+             'Routine file synchronization during regular business hours within expected engineering project cadence. Illustrative score; not a verdict.'),
             ('EV-108', 'U-021', 21, 18, 15, 10, 0.0, 'Email', 'suspicious_email', 1, 'ROUTINE MONITOR', 'Closed', 'false_positive', 'Tue', 2,
              'Standard internal correspondence volume matching 30-day baseline profile. Illustrative score; not a verdict.'),
-            ('EV-107', 'U-042', 47, 52, 31, 29, 0.0, 'Device', 'unrecognized_device', 1, 'ROUTINE MONITOR', 'Pending', 'anomaly_alert', 'Mon', 3,
+            ('EV-107', 'U-042', 31, 33, 25, 18, 0.0, 'Device', 'unrecognized_device', 1, 'ROUTINE MONITOR', 'Pending', 'anomaly_alert', 'Mon', 3,
              'Single authorized docking station connection during daytime shift. Illustrative score; not a verdict.'),
-            ('EV-106', 'U-008', 29, 24, 22, 14, 0.0, 'Logon', 'off_hours_logon', 1, 'ROUTINE MONITOR', 'Monitoring', 'anomaly_alert', 'Fri', 4,
-             'Routine VPN authentication from registered synthetic subnet. Illustrative score; not a verdict.'),
-            ('EV-105', 'U-057', 38, 41, 26, 15, 0.0, 'Email', 'suspicious_email', 2, 'ROUTINE MONITOR', 'Pending', 'anomaly_alert', 'Thu', 5,
+            ('EV-106', 'U-008', 24, 22, 19, 12, 0.0, 'Logon', 'off_hours_logon', 1, 'ROUTINE MONITOR', 'Monitoring', 'anomaly_alert', 'Fri', 4,
+             'Routine VPN authentication from registered synthetic subnet during business hours. Illustrative score; not a verdict.'),
+            ('EV-105', 'U-057', 29, 30, 21, 13, 0.0, 'Email', 'suspicious_email', 2, 'ROUTINE MONITOR', 'Pending', 'anomaly_alert', 'Thu', 5,
              'Normal document exchange with internal synthetic recipients. Illustrative score; not a verdict.'),
-            ('EV-104', 'U-063', 25, 20, 19, 16, 0.0, 'File', 'activity_spike', 1, 'ROUTINE MONITOR', 'Closed', 'false_positive', 'Wed', 6,
+            ('EV-104', 'U-063', 23, 20, 18, 14, 0.0, 'File', 'activity_spike', 1, 'ROUTINE MONITOR', 'Closed', 'false_positive', 'Wed', 6,
              'Expected spreadsheet updates during standard working hours. Illustrative score; not a verdict.'),
-            ('EV-103', 'U-019', 18, 16, 14, 11, 0.0, 'Logon', 'off_hours_logon', 1, 'ROUTINE MONITOR', 'Dismissed', 'false_positive', 'Tue', 2,
+            ('EV-103', 'U-019', 16, 15, 13, 10, 0.0, 'Logon', 'off_hours_logon', 1, 'ROUTINE MONITOR', 'Dismissed', 'false_positive', 'Tue', 2,
              'Consistent logon pattern with zero off-hours deviation. Illustrative score; not a verdict.'),
         ]
+        # Generate deterministic baseline routine events for extended synthetic users (Low / Monitor: 10-35/100)
+        day_cycle = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+        channel_cycle = [
+            ('Logon', 'off_hours_logon'),
+            ('File', 'unusual_file_access'),
+            ('Email', 'suspicious_email'),
+            ('Device', 'activity_spike'),
+        ]
+        for idx, row in enumerate(SYNTHETIC_USERS_DATA[10:], start=1):
+            u_code = row[0]
+            mu_obj = users_by_code[u_code]
+            exp = compute_explainability_signals(
+                baseline_file=mu_obj.baseline_file,
+                current_file=mu_obj.current_file,
+                baseline_logon=mu_obj.baseline_logon,
+                current_logon=mu_obj.current_logon,
+                baseline_device=mu_obj.baseline_device,
+                current_device=mu_obj.current_device,
+                is_normal_scenario=True,
+            )
+            l_type, pat = channel_cycle[idx % len(channel_cycle)]
+            event_specs.append((
+                f'EV-{110 + idx}',
+                u_code,
+                exp.composite_score,
+                exp.file_signal,
+                exp.time_signal,
+                exp.device_signal,
+                0.0,
+                l_type,
+                pat,
+                1,
+                'ROUTINE MONITOR',
+                'Monitoring' if idx % 3 == 0 else 'Closed',
+                'false_positive' if idx % 3 != 0 else 'anomaly_alert',
+                day_cycle[idx % len(day_cycle)],
+                idx % 5,
+                exp.summary_en,
+            ))
     else:
         event_specs = [
             ('EV-210', 'U-015', 86, 88, 76, 45, 13.4, 'File', 'bulk_file_copy', 6, 'VERIFY CONTEXT', 'Pending', 'anomaly_alert', 'Thu', 0,
@@ -431,14 +500,53 @@ def populate_scenario_data(scenario: str, seed: int, state: SystemState, seed_in
             ('EV-209', 'U-034', 64, 67, 58, 42, 0.2, 'File', 'unusual_file_access', 3, 'REVIEW SIGNAL', 'Monitoring', 'anomaly_alert', 'Wed', 1,
              'Noticeable burst of synthetic design folder reads late evening compared to 5-day average. Recommended for routine check; illustrative score only, not a verdict.'),
             ('EV-214', 'U-063', 59, 51, 55, 60, 0.3, 'Device', 'unrecognized_device', 3, 'REVIEW SIGNAL', 'In Review', 'suspected_risk', 'Tue', 2,
-             'Three synthetic USB mount events during non-standard hours with moderate file copy count. Context check advised; illustrative score only.'),
+             'Three synthetic USB mount events during non-standard hours with moderate file copy count. Context check advised; illustrative score only, not a verdict.'),
             ('EV-216', 'U-077', 53, 49, 44, 32, 0.1, 'File', 'activity_spike', 3, 'REVIEW SIGNAL', 'Monitoring', 'anomaly_alert', 'Mon', 3,
              'Mild upward surge in procurement folder access before quarter close. Worth monitoring; illustrative score only, not a verdict.'),
             ('EV-217', 'U-019', 36, 31, 29, 18, 0.0, 'Email', 'activity_spike', 2, 'ROUTINE MONITOR', 'Dismissed', 'false_positive', 'Fri', 6,
-             'Standard synthetic ticket-response surge during product release; verified benign.'),
+             'Standard synthetic ticket-response surge during product release; verified benign. Illustrative score; not a verdict.'),
             ('EV-208', 'U-021', 28, 24, 21, 16, 0.0, 'Logon', 'off_hours_logon', 1, 'ROUTINE MONITOR', 'Closed', 'false_positive', 'Mon', 4,
-             'Behavior closely matches normal personal baseline with negligible deviation. Low priority routine monitoring.'),
+             'Behavior closely matches normal personal baseline with negligible deviation. Low priority routine monitoring; illustrative score, not a verdict.'),
         ]
+        # Add deterministic low-risk baseline background events for extended users (realistic population distribution)
+        day_cycle = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+        channel_cycle = [
+            ('Logon', 'off_hours_logon'),
+            ('File', 'unusual_file_access'),
+            ('Email', 'suspicious_email'),
+            ('Device', 'activity_spike'),
+        ]
+        for idx, row in enumerate(SYNTHETIC_USERS_DATA[10:16], start=1):
+            u_code = row[0]
+            mu_obj = users_by_code[u_code]
+            exp = compute_explainability_signals(
+                baseline_file=mu_obj.baseline_file,
+                current_file=mu_obj.current_file,
+                baseline_logon=mu_obj.baseline_logon,
+                current_logon=mu_obj.current_logon,
+                baseline_device=mu_obj.baseline_device,
+                current_device=mu_obj.current_device,
+                is_normal_scenario=True,
+            )
+            l_type, pat = channel_cycle[idx % len(channel_cycle)]
+            event_specs.append((
+                f'EV-{217 + idx}',
+                u_code,
+                exp.composite_score,
+                exp.file_signal,
+                exp.time_signal,
+                exp.device_signal,
+                0.0,
+                l_type,
+                pat,
+                1,
+                'ROUTINE MONITOR',
+                'Closed' if idx % 2 == 0 else 'Monitoring',
+                'false_positive' if idx % 2 == 0 else 'anomaly_alert',
+                day_cycle[idx % len(day_cycle)],
+                idx % 5,
+                exp.summary_en,
+            ))
 
     events_by_id = {}
     for (
@@ -646,11 +754,12 @@ def populate_scenario_data(scenario: str, seed: int, state: SystemState, seed_in
         ('Email', 'Email Activity', 'corp-synthetic.local', 'Routine internal workflow email exchange', {'domain': 'corp-synthetic.local', 'attachments': 0}),
     ]
     event_list = list(events_by_id.values())
-    for idx in range(45):
+    # Generate 150 deterministic routine business-hours logs (08:00-17:30) across all 25 users & 4 channels
+    for idx in range(150):
         mu = users_by_code[SYNTHETIC_USERS_DATA[idx % len(SYNTHETIC_USERS_DATA)][0]]
         l_type, subtype, res_tgt, summary, raw_base = routine_templates[idx % len(routine_templates)]
         days_ago = idx % 7
-        hour = 8 + (idx % 9)
+        hour = 8 + (idx % 9)  # 08:00 - 16:xx (within 08:00-17:30 business hours)
         minute = (idx * 7) % 60
         ampm = 'AM' if hour < 12 else 'PM'
         h12 = hour if hour <= 12 else hour - 12
@@ -661,6 +770,7 @@ def populate_scenario_data(scenario: str, seed: int, state: SystemState, seed_in
         raw = dict(raw_base)
         raw['workstation'] = ws_obj.workstation_code if ws_obj else ws_key
         raw['synthetic_record_id'] = f'LOG-{1000 + idx}'
+        raw['seed'] = seed
         logs_to_create.append(ActivityLog(
             monitored_user=mu,
             risk_event=matched_event,
