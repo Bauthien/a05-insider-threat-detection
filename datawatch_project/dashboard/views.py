@@ -42,7 +42,13 @@ def _base_context(request, active_nav: str, page_title: str, i18n_title_key: str
 
 def login_page(request):
     ensure_seed_data()
-    if request.user.is_authenticated:
+    mobile_callback = (request.GET.get('mobile_callback') or '').strip()
+    if not mobile_callback.startswith('datawatch://auth'):
+        mobile_callback = ''
+    mobile_provider = (request.GET.get('mobile_provider') or '').strip().lower()
+    if mobile_provider not in ('google', 'facebook'):
+        mobile_provider = ''
+    if request.user.is_authenticated and not mobile_callback:
         profile = get_user_profile(request.user)
         if not (profile and profile.is_locked):
             return redirect('/overview')
@@ -72,6 +78,8 @@ def login_page(request):
             'zalo_enabled': is_zalo_configured(),
             'zalo_verify_token': getattr(settings, 'ZALO_VERIFY_TOKEN', ''),
             'social_error': (request.GET.get('social_error') or '').strip(),
+            'mobile_callback': mobile_callback,
+            'mobile_provider': mobile_provider,
         },
     )
 

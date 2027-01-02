@@ -71,6 +71,10 @@ urlpatterns = [
     # Shared REST API (Web + Flutter Mobile Sync)
     path('api/auth/login', api_views.api_login, name='api_login'),
     path('api/auth/login/', api_views.api_login),
+    path('api/auth/me', api_views.api_auth_me, name='api_auth_me'),
+    path('api/auth/me/', api_views.api_auth_me),
+    path('api/auth/social/status', social_auth.api_social_status, name='api_social_status'),
+    path('api/auth/social/status/', social_auth.api_social_status),
     path('api/auth/register', api_views.api_register, name='api_register'),
     path('api/auth/register/', api_views.api_register),
     path('api/auth/forgot-password/request', api_views.api_forgot_password_request, name='api_forgot_password_request'),

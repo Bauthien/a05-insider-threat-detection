@@ -232,7 +232,34 @@ def get_or_create_social_user(
     return user, profile, created
 
 
-def _record_social_audit(user: User, profile: UserProfile, provider_label: str, detail: str) -> None:
+def _safe_mobile_callback(raw: str) -> str:
+    val = (raw or '').strip()
+    if val.startswith('datawatch://auth') and len(val) <= 200 and '\n' not in val and '\r' not in val:
+        return val
+    return ''
+
+
+def _append_query(url: str, params: dict) -> str:
+    sep = '&' if '?' in url else '?'
+    return f'{url}{sep}{urlencode(params)}'
+
+
+@require_GET
+def api_social_status(request):
+    """Report which social login providers are configured so Mobile matches Web behavior."""
+    return JsonResponse({
+        'firebase_enabled': is_firebase_web_configured(),
+        'zalo_enabled': is_zalo_configured(),
+    })
+
+
+def _record_social_audit(
+    user: User,
+    profile: UserProfile,
+    provider_label: str,
+    detail: str,
+    platform: str = AuditLog.PLATFORM_WEB,
+) -> None:
     state = SystemState.get_solo()
     AuditLog.objects.create(
         event_id='AUTH',
@@ -242,7 +269,7 @@ def _record_social_audit(user: User, profile: UserProfile, provider_label: str, 
         reviewer_role=get_role_label(profile.role),
         action='Social Login',
         reason_note=f'Signed in via {provider_label}. {detail}'.strip(),
-        platform=AuditLog.PLATFORM_WEB,
+        platform=platform if platform in (AuditLog.PLATFORM_WEB, AuditLog.PLATFORM_MOBILE) else AuditLog.PLATFORM_WEB,
         run_id=state.current_run_id,
         model_version=state.model_version,
         handling_seconds=1,
@@ -316,11 +343,13 @@ def api_firebase_login(request):
     perms = get_permissions_for_role(profile.role, state.admin_raw_log_restricted)
 
     provider_label = {'google': 'Google (Firebase)', 'facebook': 'Facebook (Firebase)'}.get(provider, 'Firebase Auth')
+    platform = (data.get('platform') or AuditLog.PLATFORM_WEB).strip()
     _record_social_audit(
         user,
         profile,
         provider_label,
         f"Email: {email or 'n/a'} | UID: {uid[:16]} | New account: {'Yes' if created else 'No'}",
+        platform=platform,
     )
 
     return JsonResponse({
@@ -356,7 +385,10 @@ def _pkce_pair() -> tuple[str, str]:
 def api_zalo_login(request):
     """Initiate Zalo OAuth v4 authorization with PKCE."""
     ensure_seed_data()
+    mobile_cb = _safe_mobile_callback(request.GET.get('mobile_callback', ''))
     if not is_zalo_configured():
+        if mobile_cb:
+            return redirect(_append_query(mobile_cb, {'error': 'zalo_not_configured'}))
         return redirect('/login?social_error=zalo_not_configured')
 
     verifier, challenge = _pkce_pair()
@@ -366,6 +398,10 @@ def api_zalo_login(request):
     request.session['zalo_oauth_state'] = state_token
     request.session['zalo_code_verifier'] = verifier
     request.session['zalo_callback_url'] = callback_url
+    if mobile_cb:
+        request.session['zalo_mobile_callback'] = mobile_cb
+    else:
+        request.session.pop('zalo_mobile_callback', None)
 
     params = urlencode({
         'app_id': settings.ZALO_APP_ID,
@@ -380,11 +416,18 @@ def api_zalo_login(request):
 def api_zalo_callback(request):
     """Handle Zalo OAuth v4 callback, exchange PKCE token, sync to Firebase Auth, and log into DataWatch."""
     ensure_seed_data()
+    mobile_cb = _safe_mobile_callback(request.session.pop('zalo_mobile_callback', ''))
+
+    def _error_redirect(code_str: str):
+        if mobile_cb:
+            return redirect(_append_query(mobile_cb, {'error': code_str}))
+        return redirect(f"/login?{urlencode({'social_error': code_str})}")
+
     if not is_zalo_configured():
-        return redirect('/login?social_error=zalo_not_configured')
+        return _error_redirect('zalo_not_configured')
 
     if request.GET.get('error'):
-        return redirect('/login?social_error=zalo_cancelled')
+        return _error_redirect('zalo_cancelled')
 
     code = (request.GET.get('code') or '').strip()
     incoming_state = (request.GET.get('state') or '').strip()
@@ -393,7 +436,7 @@ def api_zalo_callback(request):
     request.session.pop('zalo_callback_url', None)
 
     if not code or not incoming_state or incoming_state != expected_state:
-        return redirect('/login?social_error=zalo_state_mismatch')
+        return _error_redirect('zalo_state_mismatch')
 
     try:
         token_resp = requests.post(
@@ -413,7 +456,7 @@ def api_zalo_callback(request):
         token_payload = token_resp.json()
         access_token = (token_payload.get('access_token') or '').strip()
         if not access_token:
-            return redirect('/login?social_error=zalo_token_failed')
+            return _error_redirect('zalo_token_failed')
 
         profile_resp = requests.get(
             ZALO_PROFILE_URL,
@@ -450,13 +493,12 @@ def api_zalo_callback(request):
                 zalo_profile,
             )
             if err_code == -501 or 'not inside Vietnam' in err_msg:
-                return redirect('/login?social_error=zalo_ip_outside_vn')
+                return _error_redirect('zalo_ip_outside_vn')
             if err_code is not None or err_msg:
-                detail = urlencode({'social_error': f'zalo_profile_failed: ({err_code}) {err_msg}'})
-                return redirect(f'/login?{detail}')
-            return redirect('/login?social_error=zalo_profile_failed')
+                return _error_redirect(f'zalo_profile_failed: ({err_code}) {err_msg}')
+            return _error_redirect('zalo_profile_failed')
     except Exception:
-        return redirect('/login?social_error=zalo_network_error')
+        return _error_redirect('zalo_network_error')
 
     fb_custom_token = sync_zalo_user_to_firebase(zalo_id, zalo_name, photo_url)
 
@@ -468,6 +510,8 @@ def api_zalo_callback(request):
     )
 
     if profile.is_locked or not user.is_active:
+        if mobile_cb:
+            return redirect(_append_query(mobile_cb, {'error': 'account_locked'}))
         return redirect('/login?locked=1')
 
     login(request, user, backend='django.contrib.auth.backends.ModelBackend')
@@ -477,8 +521,12 @@ def api_zalo_callback(request):
         profile,
         'Zalo OAuth v4',
         f"Zalo ID: {zalo_id[:16]} | {fb_note} | New account: {'Yes' if created else 'No'}",
+        platform=AuditLog.PLATFORM_MOBILE if mobile_cb else AuditLog.PLATFORM_WEB,
     )
 
+    if mobile_cb:
+        token = create_jwt_token(user)
+        return redirect(_append_query(mobile_cb, {'token': token, 'provider': 'zalo'}))
     return redirect('/overview')
 
 

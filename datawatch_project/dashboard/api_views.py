@@ -258,6 +258,27 @@ def api_logout(request):
     return JsonResponse({'ok': True, 'redirect_url': '/login'})
 
 
+@require_GET
+@api_auth_required
+def api_auth_me(request):
+    """Return the authenticated user's profile and permissions for Mobile deep-link / JWT handoff."""
+    user = request.api_user
+    profile = get_user_profile(user)
+    return JsonResponse({
+        'ok': True,
+        'user': {
+            'id': user.id,
+            'username': user.username,
+            'display_name': (profile.display_name if profile and profile.display_name else user.username),
+            'email': user.email,
+            'role': request.api_role,
+            'role_label': get_role_label(request.api_role),
+            'department': profile.department if profile else '',
+        },
+        'permissions': request.api_perms,
+    })
+
+
 def _mask_email(email: str) -> str:
     if '@' not in email:
         return email
