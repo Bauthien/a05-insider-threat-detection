@@ -6,18 +6,18 @@
     <!-- DDR-tinted Identity Hero Card -->
     <div class="dw-card overflow-hidden">
       <div class="dw-ddr-hero !rounded-none !border-0 !border-b !border-[#DCE7F7] p-5">
-        <div class="relative z-10 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3.5 min-w-0">
-            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#6366F1] text-white text-lg font-extrabold flex items-center justify-center shadow-md shadow-blue-500/25 shrink-0">
-              {{ user_initials }}
-            </div>
-            <div class="min-w-0">
-              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Signed-In Identity</p>
-              <h2 id="prof-display-name" class="text-xl font-extrabold text-slate-900 truncate">{{ profile.display_name|default:request.user.username }}</h2>
-              <p id="prof-username" class="text-xs font-mono text-slate-500">@{{ request.user.username }}</p>
+        <div class="relative z-10 flex items-center gap-3.5 min-w-0">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#6366F1] text-white text-base font-extrabold flex items-center justify-center shadow-md shadow-blue-500/25 shrink-0">
+            {{ user_initials }}
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Signed-In Identity</p>
+            <h2 id="prof-display-name" class="text-lg font-extrabold text-slate-900 truncate">{{ profile.display_name|default:request.user.username }}</h2>
+            <div class="flex flex-wrap items-center gap-2 mt-1">
+              <p id="prof-username" class="text-xs font-mono text-slate-500 truncate">@{{ request.user.username }}</p>
+              <span class="px-2.5 py-0.5 text-[10.5px] font-bold uppercase rounded-full bg-white text-[#2563EB] border border-blue-200 shadow-sm whitespace-nowrap shrink-0">{{ role_label }}</span>
             </div>
           </div>
-          <span class="px-3 py-1 text-xs font-bold uppercase rounded-full bg-white text-[#2563EB] border border-blue-200 shadow-sm shrink-0">{{ role_label }}</span>
         </div>
       </div>
 
@@ -152,7 +152,32 @@
     });
   }
 
-  {% if perms.can_rename_own_account %}
+  document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('pwd-msg');
+    msg.classList.add('hidden');
+    const res = await DataWatch.apiFetch('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        current_password: document.getElementById('cp-current').value,
+        new_password: document.getElementById('cp-new').value,
+        confirm_password: document.getElementById('cp-confirm').value,
+      }),
+    });
+    msg.classList.remove('hidden');
+    if (!res.ok) {
+      msg.className = 'mb-3 p-3 rounded-xl text-xs font-medium bg-red-50 border border-red-200 text-red-700';
+      msg.textContent = res.data.error || DataWatch.phrase('Could not change password.');
+      return;
+    }
+    msg.className = 'mb-3 p-3 rounded-xl text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-800';
+    msg.textContent = DataWatch.phrase(res.data.message || 'Password updated successfully.');
+    e.target.reset();
+    DataWatch.showToast(DataWatch.phrase('Password updated.'), 'success');
+  });
+</script>
+{% if perms.can_rename_own_account %}
+<script>
   const renameSelfForm = document.getElementById('rename-self-form');
   if (renameSelfForm) {
     renameSelfForm.addEventListener('submit', async (e) => {
@@ -191,30 +216,6 @@
       setTimeout(() => window.location.reload(), 650);
     });
   }
-  {% endif %}
-
-  document.getElementById('change-password-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const msg = document.getElementById('pwd-msg');
-    msg.classList.add('hidden');
-    const res = await DataWatch.apiFetch('/api/auth/change-password', {
-      method: 'POST',
-      body: JSON.stringify({
-        current_password: document.getElementById('cp-current').value,
-        new_password: document.getElementById('cp-new').value,
-        confirm_password: document.getElementById('cp-confirm').value,
-      }),
-    });
-    msg.classList.remove('hidden');
-    if (!res.ok) {
-      msg.className = 'mb-3 p-3 rounded-xl text-xs font-medium bg-red-50 border border-red-200 text-red-700';
-      msg.textContent = res.data.error || DataWatch.phrase('Could not change password.');
-      return;
-    }
-    msg.className = 'mb-3 p-3 rounded-xl text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-800';
-    msg.textContent = DataWatch.phrase(res.data.message || 'Password updated successfully.');
-    e.target.reset();
-    DataWatch.showToast(DataWatch.phrase('Password updated.'), 'success');
-  });
 </script>
+{% endif %}
 {% endblock %}

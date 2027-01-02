@@ -17,6 +17,31 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_dotenv_file(env_path: Path) -> None:
+    """Lightweight .env loader (does not overwrite existing OS environment variables)."""
+    if not env_path.is_file():
+        return
+    try:
+        for raw_line in env_path.read_text(encoding='utf-8').splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            key, val = line.split('=', 1)
+            key = key.strip()
+            val = val.strip()
+            if not key:
+                continue
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+                val = val[1:-1]
+            os.environ.setdefault(key, val)
+    except OSError:
+        pass
+
+
+_load_dotenv_file(BASE_DIR / '.env')
+_load_dotenv_file(BASE_DIR.parent / '.env')
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
@@ -38,6 +63,8 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# Allow Firebase Auth signInWithPopup (Google / Facebook) to communicate with opener window
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin-allow-popups'
 
 
 # Application definition
@@ -153,11 +180,41 @@ REST_FRAMEWORK = {
 }
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
+# Social Authentication (Firebase: Google & Facebook, plus Zalo OAuth v4 + Firebase Custom Token)
+FIREBASE_WEB_CONFIG = {
+    'apiKey': os.environ.get('FIREBASE_API_KEY', '').strip(),
+    'authDomain': os.environ.get('FIREBASE_AUTH_DOMAIN', '').strip(),
+    'projectId': os.environ.get('FIREBASE_PROJECT_ID', '').strip(),
+    'storageBucket': os.environ.get('FIREBASE_STORAGE_BUCKET', '').strip(),
+    'messagingSenderId': os.environ.get('FIREBASE_MESSAGING_SENDER_ID', '').strip(),
+    'appId': os.environ.get('FIREBASE_APP_ID', '').strip(),
 }
+FIREBASE_SERVICE_ACCOUNT_PATH = os.environ.get('FIREBASE_SERVICE_ACCOUNT_PATH', '').strip()
+ZALO_APP_ID = os.environ.get('ZALO_APP_ID', '').strip()
+ZALO_APP_SECRET = os.environ.get('ZALO_APP_SECRET', '').strip()
+ZALO_CALLBACK_URL = os.environ.get('ZALO_CALLBACK_URL', '').strip()
+ZALO_VERIFY_TOKEN = os.environ.get('ZALO_VERIFY_TOKEN', '').strip()
+SOCIAL_DEFAULT_ROLE = os.environ.get('SOCIAL_DEFAULT_ROLE', 'analyst').strip().lower() or 'analyst'
+
+
+# Email / SMTP (Forgot Password 6-digit OTP)
+# Automatically switches to SMTP when EMAIL_HOST_USER & EMAIL_HOST_PASSWORD are set in .env;
+# otherwise falls back to console backend for offline/sandbox testing.
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com').strip() or 'smtp.gmail.com'
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587') or '587')
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '').strip()
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '').replace(' ', '').strip()
+_default_from_env = os.environ.get('DEFAULT_FROM_EMAIL', '').strip()
+DEFAULT_FROM_EMAIL = _default_from_env or (
+    f'DataWatch Security <{EMAIL_HOST_USER}>'
+    if EMAIL_HOST_USER
+    else 'DataWatch Security <no-reply@datawatch.local>'
+)
+EMAIL_TIMEOUT = 15
+EMAIL_SMTP_CONFIGURED = bool(EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
+EMAIL_BACKEND = (
+    'django.core.mail.backends.smtp.EmailBackend'
+    if EMAIL_SMTP_CONFIGURED
+    else 'django.core.mail.backends.console.EmailBackend'
+)

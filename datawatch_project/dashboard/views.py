@@ -1,3 +1,6 @@
+import json
+
+from django.conf import settings
 from django.contrib.auth import logout
 from django.contrib.auth.models import User
 from django.shortcuts import redirect, render
@@ -12,6 +15,7 @@ from .auth_rbac import (
 )
 from .models import AuditLog, ModelMetric, MonitoredUser, RiskEvent, SystemState, UserProfile, Workstation
 from .services import DEMO_ACCOUNTS, ensure_seed_data
+from .social_auth import get_firebase_web_config, is_firebase_web_configured, is_zalo_configured
 
 
 def _base_context(request, active_nav: str, page_title: str, i18n_title_key: str = '') -> dict:
@@ -56,12 +60,18 @@ def login_page(request):
             'display_name': actual_name,
             'department': prof.department if prof else dept,
         })
+    firebase_cfg = get_firebase_web_config()
     return render(
         request,
         'dashboard/login.html',
         {
             'locked_notice': locked_notice,
             'quick_accounts': quick_accounts,
+            'firebase_web_config_json': json.dumps(firebase_cfg),
+            'firebase_enabled': is_firebase_web_configured(),
+            'zalo_enabled': is_zalo_configured(),
+            'zalo_verify_token': getattr(settings, 'ZALO_VERIFY_TOKEN', ''),
+            'social_error': (request.GET.get('social_error') or '').strip(),
         },
     )
 
@@ -69,6 +79,54 @@ def login_page(request):
 def logout_page(request):
     logout(request)
     return redirect('/login')
+
+
+def register_page(request):
+    ensure_seed_data()
+    if request.user.is_authenticated:
+        profile = get_user_profile(request.user)
+        if not (profile and profile.is_locked):
+            return redirect('/overview')
+    firebase_cfg = get_firebase_web_config()
+    return render(
+        request,
+        'dashboard/register.html',
+        {
+            'firebase_web_config_json': json.dumps(firebase_cfg),
+            'firebase_enabled': is_firebase_web_configured(),
+            'zalo_enabled': is_zalo_configured(),
+            'zalo_verify_token': getattr(settings, 'ZALO_VERIFY_TOKEN', ''),
+        },
+    )
+
+
+def forgot_password_page(request):
+    ensure_seed_data()
+    return render(
+        request,
+        'dashboard/forgot_password.html',
+        {
+            'smtp_configured': bool(getattr(settings, 'EMAIL_SMTP_CONFIGURED', False)),
+        },
+    )
+
+
+def custom_404_page(request, exception=None):
+    is_auth = bool(request.user and request.user.is_authenticated)
+    profile = get_user_profile(request.user) if is_auth else None
+    role_label = get_role_label(profile.role) if profile else ''
+    display_name = (profile.display_name or request.user.username) if (is_auth and profile) else ''
+    return render(
+        request,
+        'dashboard/404.html',
+        {
+            'requested_path': request.path,
+            'is_authenticated': is_auth,
+            'display_name': display_name,
+            'role_label': role_label,
+        },
+        status=404,
+    )
 
 
 @web_login_required
@@ -120,7 +178,7 @@ def alerts_page(request):
         .order_by('username')
         .values_list('username', flat=True)
     )
-    ctx.update({'handlers': handlers})
+    ctx.update({'handlers': handlers, 'handlers_json': json.dumps(handlers)})
     return render(request, 'dashboard/alerts.html', ctx)
 
 
@@ -147,7 +205,27 @@ def timeline_page(request, user_id=None):
 @web_login_required
 def cases_page(request):
     ctx = _base_context(request, 'cases', 'Incident Investigation & Case Queue', 'page.cases.title')
-    assignees = list(User.objects.order_by('username').values_list('username', flat=True))
+    staff_users = (
+        User.objects.select_related('profile')
+        .filter(
+            profile__role__in=[
+                UserProfile.ROLE_ANALYST,
+                UserProfile.ROLE_MANAGER,
+                UserProfile.ROLE_ADMIN,
+            ]
+        )
+        .exclude(username__startswith='google_')
+        .exclude(username__startswith='facebook_')
+        .exclude(username__startswith='zalo_')
+        .order_by('username')
+    )
+    assignees = [
+        {
+            'username': u.username,
+            'label': (u.profile.display_name or u.username) if hasattr(u, 'profile') else u.username,
+        }
+        for u in staff_users
+    ]
     ctx.update({
         'assignees': assignees,
         'preselect_event': request.GET.get('event_id', ''),

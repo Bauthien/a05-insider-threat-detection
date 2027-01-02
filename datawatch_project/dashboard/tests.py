@@ -410,6 +410,270 @@ class DataWatchRBACAndWorkflowTests(TestCase):
         self.assertFalse(User.objects.filter(username='admin').exists())
         self.assertTrue(AuditLog.objects.filter(action='Account Renamed').count() >= 2)
 
+    def test_firebase_social_login_google_facebook_and_lock(self):
+        from unittest.mock import patch
+        from django.contrib.auth.models import User
+
+        client = Client()
+
+        # Login page renders Google, Facebook, and Zalo buttons
+        login_html = client.get('/login').content.decode('utf-8')
+        self.assertIn('btn-social-google', login_html)
+        self.assertIn('btn-social-facebook', login_html)
+        self.assertIn('btn-social-zalo', login_html)
+
+        # Missing id_token returns 400
+        self.assertEqual(
+            client.post('/api/auth/firebase', data=json.dumps({}), content_type='application/json').status_code,
+            400,
+        )
+
+        # Unconfigured Firebase Admin returns 503
+        with patch('dashboard.social_auth.verify_firebase_id_token', side_effect=RuntimeError('Not configured')):
+            resp_503 = client.post(
+                '/api/auth/firebase',
+                data=json.dumps({'id_token': 'dummy', 'provider': 'google'}),
+                content_type='application/json',
+            )
+            self.assertEqual(resp_503.status_code, 503)
+
+        # Valid Google Firebase ID token creates user, sets session + JWT, and writes AuditLog
+        mock_google_claims = {
+            'uid': 'fb_google_uid_001',
+            'email': 'tuong.demo@gmail.com',
+            'name': 'Tuong Demo',
+            'firebase': {'sign_in_provider': 'google.com'},
+        }
+        with patch('dashboard.social_auth.verify_firebase_id_token', return_value=mock_google_claims):
+            resp_ok = client.post(
+                '/api/auth/firebase',
+                data=json.dumps({'id_token': 'valid-google-token', 'provider': 'google'}),
+                content_type='application/json',
+            )
+            self.assertEqual(resp_ok.status_code, 200)
+            body = resp_ok.json()
+            self.assertTrue(body['ok'])
+            self.assertEqual(body['provider'], 'google')
+            self.assertTrue(body['token'])
+            self.assertEqual(body['user']['email'], 'tuong.demo@gmail.com')
+            self.assertEqual(client.get('/overview').status_code, 200)
+
+        self.assertTrue(AuditLog.objects.filter(action='Social Login', reviewer_username=body['user']['username']).exists())
+
+        # Locking the social user blocks subsequent Firebase sign-in (403)
+        u = User.objects.get(username=body['user']['username'])
+        u.profile.is_locked = True
+        u.profile.save(update_fields=['is_locked'])
+        with patch('dashboard.social_auth.verify_firebase_id_token', return_value=mock_google_claims):
+            resp_locked = client.post(
+                '/api/auth/firebase',
+                data=json.dumps({'id_token': 'valid-google-token', 'provider': 'google'}),
+                content_type='application/json',
+            )
+            self.assertEqual(resp_locked.status_code, 403)
+
+    def test_zalo_oauth_pkce_login_and_callback(self):
+        from unittest.mock import MagicMock, patch
+        from django.test import override_settings
+
+        client = Client()
+
+        # When unconfigured, /api/auth/zalo/login redirects with social_error=zalo_not_configured
+        with override_settings(ZALO_APP_ID='', ZALO_APP_SECRET=''):
+            r_unconf = client.get('/api/auth/zalo/login')
+            self.assertEqual(r_unconf.status_code, 302)
+            self.assertIn('zalo_not_configured', r_unconf['Location'])
+
+        # When configured, /api/auth/zalo/login redirects to Zalo OAuth v4 with PKCE challenge & state
+        with override_settings(ZALO_APP_ID='123456789', ZALO_APP_SECRET='secret_zalo_key', ZALO_CALLBACK_URL=''):
+            r_start = client.get('/api/auth/zalo/login')
+            self.assertEqual(r_start.status_code, 302)
+            self.assertIn('oauth.zaloapp.com/v4/permission', r_start['Location'])
+            self.assertIn('code_challenge=', r_start['Location'])
+
+            state_val = client.session['zalo_oauth_state']
+
+            mock_token_resp = MagicMock()
+            mock_token_resp.json.return_value = {'access_token': 'zalo_access_tok_123'}
+            mock_profile_resp = MagicMock()
+            mock_profile_resp.json.return_value = {
+                'id': '9988776655',
+                'name': 'Nguyen Tuong Zalo',
+                'picture': {'data': {'url': 'https://example.com/avatar.jpg'}},
+            }
+
+            with patch('dashboard.social_auth.requests.post', return_value=mock_token_resp), \
+                 patch('dashboard.social_auth.requests.get', return_value=mock_profile_resp), \
+                 patch('dashboard.social_auth.sync_zalo_user_to_firebase', return_value='mock-fb-custom-tok'):
+                r_cb = client.get(f'/api/auth/zalo/callback?code=zalo_code_abc&state={state_val}')
+                self.assertEqual(r_cb.status_code, 302)
+                self.assertEqual(r_cb['Location'], '/overview')
+
+            self.assertEqual(client.get('/overview').status_code, 200)
+            self.assertTrue(AuditLog.objects.filter(action='Social Login', reason_note__icontains='Zalo').exists())
+
+    def test_self_registration_defaults_to_viewer_and_logs_audit(self):
+        client = Client()
+
+        # Login links to /register, and /register renders cleanly
+        self.assertIn('/register', client.get('/login').content.decode('utf-8'))
+        reg_html = client.get('/register').content.decode('utf-8')
+        self.assertIn('register-form', reg_html)
+        self.assertIn('/login', reg_html)
+
+        # Short password rejected (400)
+        self.assertEqual(
+            client.post('/api/auth/register', json.dumps({
+                'display_name': 'New User', 'username': 'newuser1', 'password': '123', 'confirm_password': '123',
+            }), content_type='application/json').status_code,
+            400,
+        )
+
+        # Mismatched password confirmation rejected (400)
+        self.assertEqual(
+            client.post('/api/auth/register', json.dumps({
+                'display_name': 'New User', 'username': 'newuser1', 'password': 'Password@1', 'confirm_password': 'Password@2',
+            }), content_type='application/json').status_code,
+            400,
+        )
+
+        # Duplicate username rejected (400)
+        self.assertEqual(
+            client.post('/api/auth/register', json.dumps({
+                'display_name': 'Dup Analyst', 'username': 'analyst', 'password': 'Password@1', 'confirm_password': 'Password@1',
+            }), content_type='application/json').status_code,
+            400,
+        )
+
+        # Valid registration succeeds (201), assigns Viewer role, writes AuditLog, and enforces Viewer RBAC
+        r_ok = client.post('/api/auth/register', json.dumps({
+            'display_name': 'Minh Khoa',
+            'username': 'minhkhoa_01',
+            'email': 'minhkhoa@example.com',
+            'password': 'Password@123',
+            'confirm_password': 'Password@123',
+        }), content_type='application/json')
+        self.assertEqual(r_ok.status_code, 201)
+        body = r_ok.json()
+        self.assertTrue(body['ok'])
+        self.assertTrue(body['token'])
+        self.assertEqual(body['user']['role'], 'viewer')
+        self.assertEqual(client.get('/overview').status_code, 200)
+        self.assertEqual(client.get('/audit').status_code, 403)
+        self.assertTrue(AuditLog.objects.filter(action='Account Registered', reviewer_username='minhkhoa_01').exists())
+
+    def test_friendly_404_page_for_unknown_routes(self):
+        # Unauthenticated visitor gets friendly 404 with Sign In / Create Account links
+        guest = Client()
+        r_guest = guest.get('/duong-dan-khong-ton-tai-123')
+        self.assertEqual(r_guest.status_code, 404)
+        guest_html = r_guest.content.decode('utf-8')
+        self.assertIn('/duong-dan-khong-ton-tai-123', guest_html)
+        self.assertIn('dw-404-sweep', guest_html)
+        self.assertIn('/login', guest_html)
+        self.assertIn('/register', guest_html)
+
+        # Authenticated user gets friendly 404 with Overview / Alerts / Logs / Profile links
+        auth_client, _ = self._login_api('analyst', 'Analyst@123')
+        r_auth = auth_client.get('/missing-soc-page')
+        self.assertEqual(r_auth.status_code, 404)
+        auth_html = r_auth.content.decode('utf-8')
+        self.assertIn('/missing-soc-page', auth_html)
+        self.assertIn('/overview', auth_html)
+        self.assertIn('/alerts', auth_html)
+
+    def test_forgot_password_email_otp_flow(self):
+        import re
+        from django.core import mail
+
+        client = Client()
+
+        # Login page links to /forgot-password, and /forgot-password renders cleanly
+        self.assertIn('/forgot-password', client.get('/login').content.decode('utf-8'))
+        fp_html = client.get('/forgot-password').content.decode('utf-8')
+        self.assertIn('fp-form-step1', fp_html)
+        self.assertIn('dw-otp-input', fp_html)
+
+        # Register an account with an email
+        r_reg = client.post('/api/auth/register', json.dumps({
+            'display_name': 'Reset Tester',
+            'username': 'reset_tester',
+            'email': 'reset.tester@example.com',
+            'password': 'OldPassword@1',
+            'confirm_password': 'OldPassword@1',
+        }), content_type='application/json')
+        self.assertEqual(r_reg.status_code, 201)
+        client.get('/logout')
+
+        # Unknown email returns 404
+        self.assertEqual(
+            client.post('/api/auth/forgot-password/request', json.dumps({'email': 'nobody@example.com'}), content_type='application/json').status_code,
+            404,
+        )
+
+        # Valid email sends a 6-digit OTP email and logs AuditLog
+        mail.outbox.clear()
+        r_req = client.post(
+            '/api/auth/forgot-password/request',
+            json.dumps({'email': 'reset.tester@example.com'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_req.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('reset.tester@example.com', mail.outbox[0].to)
+        m = re.search(r'\b(\d{6})\b', mail.outbox[0].body)
+        self.assertIsNotNone(m)
+        otp_code = m.group(1)
+        self.assertTrue(AuditLog.objects.filter(action='Password Reset Requested', reviewer_username='reset_tester').exists())
+
+        # Wrong OTP rejected (400)
+        wrong_code = '000000' if otp_code != '000000' else '111111'
+        self.assertEqual(
+            client.post('/api/auth/forgot-password/verify', json.dumps({
+                'email': 'reset.tester@example.com', 'code': wrong_code,
+            }), content_type='application/json').status_code,
+            400,
+        )
+
+        # Correct OTP verifies (200)
+        self.assertEqual(
+            client.post('/api/auth/forgot-password/verify', json.dumps({
+                'email': 'reset.tester@example.com', 'code': otp_code,
+            }), content_type='application/json').status_code,
+            200,
+        )
+
+        # Reset password succeeds (200)
+        r_rst = client.post('/api/auth/forgot-password/reset', json.dumps({
+            'email': 'reset.tester@example.com',
+            'code': otp_code,
+            'new_password': 'NewPassword@99',
+            'confirm_password': 'NewPassword@99',
+        }), content_type='application/json')
+        self.assertEqual(r_rst.status_code, 200)
+        self.assertTrue(AuditLog.objects.filter(action='Password Reset Completed', reviewer_username='reset_tester').exists())
+
+        # Reusing the same OTP fails (400)
+        self.assertEqual(
+            client.post('/api/auth/forgot-password/reset', json.dumps({
+                'email': 'reset.tester@example.com',
+                'code': otp_code,
+                'new_password': 'AnotherPassword@1',
+                'confirm_password': 'AnotherPassword@1',
+            }), content_type='application/json').status_code,
+            400,
+        )
+
+        # Logging in with the NEW password succeeds (200), old password fails (401)
+        self.assertEqual(
+            client.post('/api/auth/login', json.dumps({'username': 'reset_tester', 'password': 'OldPassword@1'}), content_type='application/json').status_code,
+            401,
+        )
+        self.assertEqual(
+            client.post('/api/auth/login', json.dumps({'username': 'reset_tester', 'password': 'NewPassword@99'}), content_type='application/json').status_code,
+            200,
+        )
+
 
 class Phase1DataAndSimulationTests(TestCase):
     def setUp(self):

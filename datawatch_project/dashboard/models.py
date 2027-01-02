@@ -368,3 +368,20 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f'{self.timestamp:%Y-%m-%d %H:%M} | {self.reviewer_username} | {self.action}'
+
+
+class PasswordResetCode(models.Model):
+    """Stores short-lived hashed 6-digit email OTP codes for password recovery."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='password_reset_codes')
+    email = models.EmailField(db_index=True)
+    code_hash = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    attempts = models.IntegerField(default=0)
+    is_used = models.BooleanField(default=False, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f'OTP({self.user.username}, used={self.is_used})'

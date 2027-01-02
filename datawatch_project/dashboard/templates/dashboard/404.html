@@ -1,0 +1,486 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 — Page Not Found | DataWatch</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>if (localStorage.getItem('dw_theme') === 'dark') document.documentElement.classList.add('dw-dark');</script>
+  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=9" />
+  <style>
+    html.dw-dark #e404-path-val,
+    html.dw-dark #e404-typo-route {
+      color: #79B8FF !important;
+    }
+    @keyframes dwRadarSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes dwFloatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes dwPingSoft {
+      0% { opacity: 0.75; transform: scale(0.92); }
+      70% { opacity: 0.15; transform: scale(1.18); }
+      100% { opacity: 0; transform: scale(1.24); }
+    }
+    .dw-404-sweep {
+      transform-origin: 120px 100px;
+      animation: dwRadarSpin 6.5s linear infinite;
+    }
+    .dw-404-float {
+      animation: dwFloatSlow 3.6s ease-in-out infinite;
+    }
+    .dw-404-ring {
+      transform-origin: 120px 100px;
+      animation: dwPingSoft 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    .dw-404-num {
+      background: linear-gradient(135deg, #2563EB 0%, #3B82F6 48%, #0EA5A4 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    html.dw-dark .dw-404-num {
+      background: linear-gradient(135deg, #60A5FA 0%, #38BDF8 50%, #2DD4BF 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dw-404-sweep, .dw-404-float, .dw-404-ring { animation: none; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F4F7FB] text-[#0F172A] flex flex-col">
+  <!-- Minimal Full-Width Top Bar (Zero Dark-Mode Seams) -->
+  <header class="w-full !bg-transparent !border-0">
+    <div class="w-full max-w-5xl mx-auto px-6 py-3.5 flex items-center justify-between">
+    <a href="{% if is_authenticated %}/overview{% else %}/login{% endif %}" class="flex items-center gap-2.5 group">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white flex items-center justify-center shadow-md shadow-blue-500/25 group-hover:scale-105 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="text-base font-extrabold tracking-tight text-slate-900 leading-tight">DataWatch</div>
+        <div id="e404-brand-sub" class="text-[11px] font-medium text-slate-500">Insider Risk DSS</div>
+      </div>
+    </a>
+
+    <div class="flex items-center gap-2">
+      <!-- Light / Dark Mode Toggle -->
+      <button type="button" onclick="toggle404Theme(event)" class="dw-theme-toggle" title="Chế độ Sáng / Tối — Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
+        <span id="e404-theme-light" class="dw-theme-circle dw-theme-light active">
+          <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.25"/>
+            <path stroke-linecap="round" d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+        </span>
+        <span id="e404-theme-dark" class="dw-theme-circle dw-theme-dark">
+          <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor">
+            <path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+        </span>
+      </button>
+
+      <!-- VN / US Language Toggle -->
+      <button type="button" onclick="toggle404Lang()" class="dw-flag-toggle" title="Tiếng Việt / English">
+        <span id="e404-flag-vn" class="dw-flag-circle active">
+          <svg viewBox="0 0 36 36" class="w-full h-full">
+            <circle cx="18" cy="18" r="18" fill="#DA251D"/>
+            <polygon fill="#FFFF00" points="18,7.5 20.6,15.3 28.8,15.3 22.2,20.1 24.7,27.9 18,23.1 11.3,27.9 13.8,20.1 7.2,15.3 15.4,15.3"/>
+          </svg>
+        </span>
+        <span id="e404-flag-us" class="dw-flag-circle">
+          <svg viewBox="0 0 36 36" class="w-full h-full">
+            <defs><clipPath id="usCircleClip404"><circle cx="18" cy="18" r="18"/></clipPath></defs>
+            <g clip-path="url(#usCircleClip404)">
+              <rect width="36" height="36" fill="#FFFFFF"/>
+              <rect y="0" width="36" height="2.8" fill="#B22234"/><rect y="5.5" width="36" height="2.8" fill="#B22234"/>
+              <rect y="11.1" width="36" height="2.8" fill="#B22234"/><rect y="16.6" width="36" height="2.8" fill="#B22234"/>
+              <rect y="22.2" width="36" height="2.8" fill="#B22234"/><rect y="27.7" width="36" height="2.8" fill="#B22234"/>
+              <rect y="33.2" width="36" height="2.8" fill="#B22234"/>
+              <rect x="0" y="0" width="19" height="19.4" fill="#3C3B6E"/>
+              <circle cx="4.5" cy="4.5" r="1.1" fill="#FFF"/><circle cx="9.5" cy="4.5" r="1.1" fill="#FFF"/><circle cx="14.5" cy="4.5" r="1.1" fill="#FFF"/>
+              <circle cx="7" cy="9.5" r="1.1" fill="#FFF"/><circle cx="12" cy="9.5" r="1.1" fill="#FFF"/>
+              <circle cx="4.5" cy="14.5" r="1.1" fill="#FFF"/><circle cx="9.5" cy="14.5" r="1.1" fill="#FFF"/><circle cx="14.5" cy="14.5" r="1.1" fill="#FFF"/>
+            </g>
+          </svg>
+        </span>
+      </button>
+    </div>
+    </div>
+  </header>
+
+  <!-- Main Friendly Radar & Shield 404 Card -->
+  <main class="flex-1 flex items-center justify-center px-4 pb-6">
+    <div class="w-full max-w-2xl bg-white rounded-3xl border border-[#E2EAF6] shadow-2xl shadow-blue-900/5 overflow-hidden">
+      <!-- Soft DDR Geometric Top Strip with Friendly Animated Radar + Shield SVG -->
+      <div class="dw-ddr-hero !rounded-none !border-0 !border-b !border-[#DCE7F7] px-6 pt-5 pb-4 text-center">
+        <div class="relative z-10 flex flex-col items-center">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-blue-200 text-[#2563EB] text-[11px] font-bold tracking-wide shadow-sm mb-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="e404-pill">SYSTEM SAFE &bull; ROUTE NOT FOUND</span>
+          </div>
+
+          <!-- Friendly Radar & Shield SVG Illustration (with Lucian #089 Cursor-Tracking Needle) -->
+          <svg id="e404-radar-svg" class="w-52 h-36 mx-auto" viewBox="0 0 240 190" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="radarSweepGrad" x1="120" y1="100" x2="188" y2="52" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2563EB" stop-opacity="0.34"/>
+                <stop offset="100%" stop-color="#0EA5A4" stop-opacity="0.02"/>
+              </linearGradient>
+              <linearGradient id="shieldGrad404" x1="92" y1="62" x2="148" y2="140" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2563EB"/>
+                <stop offset="100%" stop-color="#0EA5A4"/>
+              </linearGradient>
+            </defs>
+
+            <!-- Concentric Radar Circles -->
+            <circle cx="120" cy="100" r="74" stroke="#BFDBFE" stroke-width="1.2" stroke-dasharray="4 5"/>
+            <circle cx="120" cy="100" r="54" stroke="#93C5FD" stroke-width="1.2" stroke-opacity="0.7"/>
+            <circle cx="120" cy="100" r="34" stroke="#60A5FA" stroke-width="1.2" stroke-opacity="0.5"/>
+            <circle class="dw-404-ring" cx="120" cy="100" r="54" stroke="#3B82F6" stroke-width="1.5"/>
+
+            <!-- Subtle Radar Crosshair -->
+            <line x1="40" y1="100" x2="200" y2="100" stroke="#DBEAFE" stroke-width="1"/>
+            <line x1="120" y1="20" x2="120" y2="180" stroke="#DBEAFE" stroke-width="1"/>
+
+            <!-- Smooth Rotating / Cursor-Tracking Radar Beam -->
+            <g id="e404-radar-needle" class="dw-404-sweep" style="transform-origin: 120px 100px;">
+              <path d="M120 100 L120 26 A74 74 0 0 1 184 63 Z" fill="url(#radarSweepGrad)"/>
+              <line x1="120" y1="100" x2="120" y2="26" stroke="#2563EB" stroke-width="2" stroke-opacity="0.75"/>
+            </g>
+
+            <!-- Floating Friendly Shield + Magnifying Glass -->
+            <g class="dw-404-float">
+              <path d="M120 58 L152 72 V100 C152 122 138 138 120 145 C102 138 88 122 88 100 V72 L120 58 Z"
+                fill="url(#shieldGrad404)" stroke="#FFFFFF" stroke-width="3"/>
+              <!-- Friendly Question / Search Mark inside Shield -->
+              <circle cx="117" cy="96" r="11" stroke="#FFFFFF" stroke-width="3" fill="rgba(255,255,255,0.14)"/>
+              <line x1="125" y1="104" x2="133" y2="112" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+            </g>
+
+            <!-- Decorative Friendly Signal Dots -->
+            <circle cx="174" cy="60" r="4" fill="#0EA5A4"/>
+            <circle cx="68" cy="134" r="3.5" fill="#3B82F6" fill-opacity="0.7"/>
+            <circle cx="178" cy="132" r="3" fill="#60A5FA" fill-opacity="0.6"/>
+          </svg>
+
+          <div id="e404-code" class="text-5xl sm:text-6xl font-black tracking-tight dw-404-num leading-none mt-0.5 transition-all">404</div>
+        </div>
+      </div>
+
+      <!-- Content & Recovery Actions -->
+      <div class="p-6 text-center">
+        <h1 id="e404-heading" class="text-xl sm:text-2xl font-extrabold text-slate-900">
+          Oops! We couldn't find that page
+        </h1>
+        <p id="e404-desc" class="text-sm text-slate-500 mt-2 max-w-md mx-auto leading-relaxed">
+          The page you're looking for doesn't exist or may have been moved. Don't worry — your DataWatch workspace is safe and running normally.
+        </p>
+
+        <!-- Requested Wrong Path Pill + Lucian #089 Typo Auto-Fix Suggestion -->
+        <div class="mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2EAF6] text-xs font-mono text-slate-600 max-w-full overflow-x-auto">
+          <span id="e404-path-lbl" class="font-sans font-semibold text-slate-400">Path:</span>
+          <span id="e404-path-val" class="text-[#2563EB] font-semibold">{{ requested_path }}</span>
+        </div>
+
+        <div id="e404-typo-wrap" class="hidden mt-3 flex justify-center">
+          <button id="e404-typo-btn" type="button" onclick="apply404TypoFix()"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="e404-typo-text"></span>
+            <span class="font-mono font-bold text-[#2563EB]" id="e404-typo-route"></span>
+            <span>→</span>
+          </button>
+        </div>
+
+        <!-- Primary & Secondary CTA Buttons -->
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {% if is_authenticated %}
+          <a id="e404-primary-btn" href="/overview"
+            class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white hover:from-blue-700 hover:to-blue-600 shadow-md shadow-blue-500/20 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h3m10-11v10a1 1 0 01-1 1h-3"/>
+            </svg>
+            <span id="e404-primary-text">Back to Overview</span>
+          </a>
+          {% else %}
+          <a id="e404-primary-btn" href="/login"
+            class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white hover:from-blue-700 hover:to-blue-600 shadow-md shadow-blue-500/20 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14"/>
+            </svg>
+            <span id="e404-primary-text">Go to Sign In</span>
+          </a>
+          {% endif %}
+
+          <button type="button" onclick="goBackSafe()"
+            class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl bg-[#F8FAFC] border border-[#DCE5F2] text-slate-700 hover:bg-slate-100 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+            </svg>
+            <span id="e404-back-text">Go Back</span>
+          </button>
+        </div>
+
+        <!-- Quick Navigation Shortcuts -->
+        <div class="mt-5 pt-4 border-t border-slate-100">
+          <p id="e404-quick-lbl" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
+            Quick destinations
+          </p>
+          {% if is_authenticated %}
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <a href="/overview" class="p-3 rounded-2xl border border-[#E6ECF5] bg-[#F8FAFC] hover:border-blue-400 hover:bg-blue-50/50 transition font-semibold text-slate-700 flex flex-col items-center gap-1.5">
+              <svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span id="e404-q-ov">Overview</span>
+            </a>
+            <a href="/alerts" class="p-3 rounded-2xl border border-[#E6ECF5] bg-[#F8FAFC] hover:border-blue-400 hover:bg-blue-50/50 transition font-semibold text-slate-700 flex flex-col items-center gap-1.5">
+              <svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+              <span id="e404-q-al">Security Alerts</span>
+            </a>
+            <a href="/logs" class="p-3 rounded-2xl border border-[#E6ECF5] bg-[#F8FAFC] hover:border-blue-400 hover:bg-blue-50/50 transition font-semibold text-slate-700 flex flex-col items-center gap-1.5">
+              <svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+              <span id="e404-q-lg">Activity Logs</span>
+            </a>
+            <a href="/profile" class="p-3 rounded-2xl border border-[#E6ECF5] bg-[#F8FAFC] hover:border-blue-400 hover:bg-blue-50/50 transition font-semibold text-slate-700 flex flex-col items-center gap-1.5">
+              <svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+              <span id="e404-q-pf">My Profile</span>
+            </a>
+          </div>
+          {% else %}
+          <div class="grid grid-cols-2 gap-2.5 text-xs max-w-sm mx-auto">
+            <a href="/login" class="p-3 rounded-2xl border border-[#E6ECF5] bg-[#F8FAFC] hover:border-blue-400 hover:bg-blue-50/50 transition font-semibold text-slate-700 flex flex-col items-center gap-1.5">
+              <svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14"/></svg>
+              <span id="e404-q-in">Sign In</span>
+            </a>
+            <a href="/register" class="p-3 rounded-2xl border border-[#E6ECF5] bg-[#F8FAFC] hover:border-blue-400 hover:bg-blue-50/50 transition font-semibold text-slate-700 flex flex-col items-center gap-1.5">
+              <svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+              <span id="e404-q-reg">Create Account</span>
+            </a>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let e404Lang = localStorage.getItem('dw_lang') || 'en';
+    let e404Theme = localStorage.getItem('dw_theme') === 'dark' ? 'dark' : 'light';
+    const e404IsAuth = "{{ is_authenticated|yesno:'true,false' }}" === "true";
+
+    function render404Theme() {
+      const dark = e404Theme === 'dark';
+      document.documentElement.classList.toggle('dw-dark', dark);
+      document.getElementById('e404-theme-light').classList.toggle('active', !dark);
+      document.getElementById('e404-theme-dark').classList.toggle('active', dark);
+    }
+
+    function toggle404Theme(ev) {
+      e404Theme = e404Theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('dw_theme', e404Theme);
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (document.startViewTransition && !reduced) {
+        const btn = (ev && ev.currentTarget) || document.querySelector('.dw-theme-toggle');
+        const rect = btn ? btn.getBoundingClientRect() : null;
+        const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+        const y = rect ? rect.top + rect.height / 2 : 60;
+        const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+        document.documentElement.classList.add('dw-vt-theme');
+        const vt = document.startViewTransition(() => render404Theme());
+        vt.ready.then(() => {
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+            { duration: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+          );
+        }).catch(() => {});
+        vt.finished.finally(() => document.documentElement.classList.remove('dw-vt-theme'));
+        return;
+      }
+      render404Theme();
+    }
+
+    function render404Lang() {
+      const vi = e404Lang === 'vi';
+      document.documentElement.lang = e404Lang;
+      document.title = vi ? '404 — Không tìm thấy trang | DataWatch' : '404 — Page Not Found | DataWatch';
+      document.getElementById('e404-flag-vn').classList.toggle('active', vi);
+      document.getElementById('e404-flag-us').classList.toggle('active', !vi);
+      document.getElementById('e404-brand-sub').textContent = vi ? 'Giám sát an ninh' : 'Insider Risk DSS';
+      document.getElementById('e404-pill').textContent = vi
+        ? 'HỆ THỐNG AN TOÀN • KHÔNG TÌM THẤY ĐƯỜNG DẪN'
+        : 'SYSTEM SAFE • ROUTE NOT FOUND';
+      document.getElementById('e404-heading').textContent = vi
+        ? 'Rất tiếc! Không tìm thấy trang bạn yêu cầu'
+        : "Oops! We couldn't find that page";
+      document.getElementById('e404-desc').textContent = vi
+        ? 'Đường dẫn này không tồn tại hoặc đã được di chuyển. Đừng lo — không gian làm việc DataWatch của bạn vẫn an toàn và hoạt động bình thường.'
+        : "The page you're looking for doesn't exist or may have been moved. Don't worry — your DataWatch workspace is safe and running normally.";
+      document.getElementById('e404-path-lbl').textContent = vi ? 'Đường dẫn:' : 'Path:';
+      document.getElementById('e404-primary-text').textContent = e404IsAuth
+        ? (vi ? 'Quay về Tổng quan' : 'Back to Overview')
+        : (vi ? 'Đi tới Đăng nhập' : 'Go to Sign In');
+      document.getElementById('e404-back-text').textContent = vi ? 'Quay lại trang trước' : 'Go Back';
+      document.getElementById('e404-quick-lbl').textContent = vi ? 'Lối tắt nhanh' : 'Quick destinations';
+
+      const setTxt = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+      setTxt('e404-q-ov', vi ? 'Tổng quan' : 'Overview');
+      setTxt('e404-q-al', vi ? 'Cảnh báo bảo mật' : 'Security Alerts');
+      setTxt('e404-q-lg', vi ? 'Giám sát hoạt động' : 'Activity Logs');
+      setTxt('e404-q-pf', vi ? 'Hồ sơ cá nhân' : 'My Profile');
+      setTxt('e404-q-in', vi ? 'Đăng nhập' : 'Sign In');
+      setTxt('e404-q-reg', vi ? 'Đăng ký tài khoản' : 'Create Account');
+    }
+
+    function toggle404Lang() {
+      e404Lang = e404Lang === 'vi' ? 'en' : 'vi';
+      localStorage.setItem('dw_lang', e404Lang);
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (document.startViewTransition && !reduced) {
+        document.documentElement.classList.add('dw-vt-lang');
+        const vt = document.startViewTransition(() => render404Lang());
+        vt.finished.finally(() => document.documentElement.classList.remove('dw-vt-lang'));
+        return;
+      }
+      render404Lang();
+    }
+
+    function goBackSafe() {
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.href = e404IsAuth ? '/overview' : '/login';
+      }
+    }
+
+    // Lucian #089 Cursor-Tracking Radar Compass + Damerau-Levenshtein Typo Auto-Fix
+    const e404RequestedPath = "{{ requested_path|escapejs }}";
+    const e404Routes = e404IsAuth
+      ? ['/overview', '/alerts', '/logs', '/cases', '/anomalies', '/risk-analysis', '/monitored-users', '/reports', '/audit', '/profile', '/admin-panel']
+      : ['/login', '/register', '/forgot-password', '/overview'];
+    let e404BestMatch = '';
+
+    function damerauDist(a, b) {
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+          if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+            dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
+          }
+        }
+      }
+      return dp[m][n];
+    }
+
+    function detect404Suggestion() {
+      const clean = (e404RequestedPath || '').toLowerCase().replace(/\/+$/, '') || '/';
+      let best = null;
+      e404Routes.forEach((route) => {
+        const d = damerauDist(clean, route);
+        const maxLen = Math.max(clean.length, route.length, 1);
+        const score = 1 - d / maxLen;
+        if ((d <= 3 || score >= 0.52) && (!best || score > best.score)) {
+          best = { route, score };
+        }
+      });
+      e404BestMatch = best ? best.route : '';
+      const wrap = document.getElementById('e404-typo-wrap');
+      if (!wrap) return;
+      if (e404BestMatch && e404BestMatch !== clean) {
+        const vi = e404Lang === 'vi';
+        document.getElementById('e404-typo-text').textContent = vi ? 'Có phải bạn muốn vào' : 'Did you mean';
+        document.getElementById('e404-typo-route').textContent = e404BestMatch;
+        wrap.classList.remove('hidden');
+      } else {
+        wrap.classList.add('hidden');
+      }
+    }
+
+    function apply404TypoFix() {
+      if (!e404BestMatch) return;
+      const pathEl = document.getElementById('e404-path-val');
+      const codeEl = document.getElementById('e404-code');
+      const target = e404BestMatch;
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced || !pathEl) {
+        window.location.href = target;
+        return;
+      }
+      let cur = pathEl.textContent || '';
+      const erase = () => {
+        if (cur.length > 1) {
+          cur = cur.slice(0, -1);
+          pathEl.textContent = cur;
+          setTimeout(erase, 24);
+        } else {
+          let j = 1;
+          const type = () => {
+            pathEl.textContent = target.slice(0, ++j);
+            if (j < target.length) {
+              setTimeout(type, 36);
+            } else {
+              pathEl.classList.remove('text-[#2563EB]');
+              pathEl.classList.add('text-emerald-600');
+              if (codeEl) codeEl.textContent = '200';
+              setTimeout(() => { window.location.href = target; }, 320);
+            }
+          };
+          type();
+        }
+      };
+      erase();
+    }
+
+    // Spring needle tracking cursor over radar
+    (function initRadarCompass() {
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const svg = document.getElementById('e404-radar-svg');
+      const needle = document.getElementById('e404-radar-needle');
+      if (reduced || !svg || !needle) return;
+      let a = 0, v = 0, tgt = 0, raf = 0, last = 0, tracking = false;
+      function step(now) {
+        raf = 0;
+        const dt = Math.min(0.032, (now - last) / 1000);
+        last = now;
+        v += (180 * (tgt - a) - 16 * v) * dt;
+        a += v * dt;
+        needle.style.transform = `rotate(${a.toFixed(1)}deg)`;
+        if (tracking && (Math.abs(v) > 0.08 || Math.abs(tgt - a) > 0.08)) {
+          raf = requestAnimationFrame(step);
+        }
+      }
+      document.addEventListener('pointermove', (e) => {
+        const r = svg.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height * (100 / 190);
+        const deg = Math.atan2(e.clientX - cx, -(e.clientY - cy)) * 180 / Math.PI;
+        if (!tracking) {
+          tracking = true;
+          needle.classList.remove('dw-404-sweep');
+        }
+        tgt = a + ((((deg - a) % 360) + 540) % 360) - 180;
+        if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+      }, { passive: true });
+    })();
+
+    render404Theme();
+    render404Lang();
+    detect404Suggestion();
+    const _origToggle404Lang = toggle404Lang;
+    toggle404Lang = function () {
+      _origToggle404Lang();
+      setTimeout(detect404Suggestion, 60);
+    };
+  </script>
+</body>
+</html>

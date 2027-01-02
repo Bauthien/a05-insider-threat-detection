@@ -14,10 +14,10 @@
   </div>
 </div>
 
-<!-- MITIGA 3-COLUMN FORENSIC INVESTIGATION WORKBENCH -->
-<div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+<!-- MITIGA 3-COLUMN FORENSIC INVESTIGATION WORKBENCH (Side-by-Side on 1024px+ Desktops) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
   <!-- COLUMN 1 (3 cols): LINES OF EFFORT / CASE QUEUE -->
-  <section class="xl:col-span-3 dw-card p-4">
+  <section class="lg:col-span-3 dw-card p-3.5">
     <div class="flex items-center justify-between mb-3">
       <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Case Queue</h2>
       <span id="case-queue-count" class="px-2 py-0.5 text-[11px] font-bold bg-blue-50 text-[#2563EB] rounded-full font-mono">0</span>
@@ -47,7 +47,7 @@
         <option value="All">All assignees</option>
         <option value="Unassigned">Unassigned</option>
         {% for a in assignees %}
-        <option value="{{ a }}">{{ a }}</option>
+        <option value="{{ a.username }}">{{ a.label }} (@{{ a.username }})</option>
         {% endfor %}
       </select>
     </div>
@@ -56,7 +56,7 @@
   </section>
 
   <!-- COLUMN 2 (5 cols): MITIGA INCIDENT TIMELINE & EVIDENCE STREAM -->
-  <section class="xl:col-span-5 space-y-5">
+  <section class="lg:col-span-5 space-y-4">
     <div class="dw-card p-5">
       <!-- Timeline Header: Entries Counter + Multi-Color Categories Bar (MITIGA Signature) -->
       <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
@@ -97,7 +97,7 @@
   </section>
 
   <!-- COLUMN 3 (4 cols): MITIGA TIMELINE ENTRY & CASE DETAILS + DECISION PANEL -->
-  <section class="xl:col-span-4 dw-card p-5 xl:sticky xl:top-28">
+  <section class="lg:col-span-4 dw-card p-4 lg:sticky lg:top-24">
     <div class="flex items-start justify-between gap-2 pb-3.5 border-b border-slate-100">
       <div>
         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Timeline Entry Details</p>

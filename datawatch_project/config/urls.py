@@ -1,17 +1,24 @@
 from django.contrib import admin
-from django.urls import path
+from django.urls import path, re_path
 
-from dashboard import api_views, views
+from dashboard import api_views, social_auth, views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
 
     # Web Portal Routes (9 Unified INSIGHT SECURITY + DataWatch Modules + Profile)
     path('', views.root_redirect, name='root'),
+    path('zalo_verifier<str:token>.html', social_auth.zalo_site_verification_file, name='zalo_verify_file'),
     path('login', views.login_page, name='login'),
     path('login/', views.login_page),
+    path('register', views.register_page, name='register'),
+    path('register/', views.register_page),
+    path('forgot-password', views.forgot_password_page, name='forgot_password'),
+    path('forgot-password/', views.forgot_password_page),
     path('logout', views.logout_page, name='logout'),
     path('logout/', views.logout_page),
+    path('404', views.custom_404_page, name='page_404'),
+    path('404/', views.custom_404_page),
 
     # 1. Overview
     path('overview', views.overview_page, name='overview'),
@@ -64,6 +71,20 @@ urlpatterns = [
     # Shared REST API (Web + Flutter Mobile Sync)
     path('api/auth/login', api_views.api_login, name='api_login'),
     path('api/auth/login/', api_views.api_login),
+    path('api/auth/register', api_views.api_register, name='api_register'),
+    path('api/auth/register/', api_views.api_register),
+    path('api/auth/forgot-password/request', api_views.api_forgot_password_request, name='api_forgot_password_request'),
+    path('api/auth/forgot-password/request/', api_views.api_forgot_password_request),
+    path('api/auth/forgot-password/verify', api_views.api_forgot_password_verify, name='api_forgot_password_verify'),
+    path('api/auth/forgot-password/verify/', api_views.api_forgot_password_verify),
+    path('api/auth/forgot-password/reset', api_views.api_forgot_password_reset, name='api_forgot_password_reset'),
+    path('api/auth/forgot-password/reset/', api_views.api_forgot_password_reset),
+    path('api/auth/firebase', social_auth.api_firebase_login, name='api_firebase_login'),
+    path('api/auth/firebase/', social_auth.api_firebase_login),
+    path('api/auth/zalo/login', social_auth.api_zalo_login, name='api_zalo_login'),
+    path('api/auth/zalo/login/', social_auth.api_zalo_login),
+    path('api/auth/zalo/callback', social_auth.api_zalo_callback, name='api_zalo_callback'),
+    path('api/auth/zalo/callback/', social_auth.api_zalo_callback),
     path('api/auth/logout', api_views.api_logout, name='api_logout'),
     path('api/auth/logout/', api_views.api_logout),
     path('api/auth/change-password', api_views.api_change_password, name='api_change_password'),
@@ -138,4 +159,9 @@ urlpatterns = [
     path('api/events/<str:event_id>/decision/', api_views.api_case_decision),
     path('api/demo/replay', api_views.api_demo_replay_alias, name='api_demo_replay_alias'),
     path('api/demo/replay/', api_views.api_demo_replay_alias),
+
+    # Friendly custom 404 fallback for unmatched web routes (works in both DEBUG=True and DEBUG=False)
+    re_path(r'^(?!static/|admin/|api/).+$', views.custom_404_page, name='catchall_404'),
 ]
+
+handler404 = 'dashboard.views.custom_404_page'

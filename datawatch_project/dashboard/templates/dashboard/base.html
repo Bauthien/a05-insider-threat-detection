@@ -8,22 +8,28 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script>if (localStorage.getItem('dw_theme') === 'dark') document.documentElement.classList.add('dw-dark');</script>
-  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=6" />
+  <script>
+    if (localStorage.getItem('dw_theme') === 'dark') document.documentElement.classList.add('dw-dark');
+    if (localStorage.getItem('dw_sidebar_rail') === '1') document.documentElement.classList.add('dw-sidebar-rail');
+  </script>
+  <link rel="stylesheet" href="{% static 'dashboard/app.css' %}?v=9" />
 </head>
 <body class="bg-[#F4F7FB] text-[#0F172A] font-sans antialiased">
   <div class="flex min-h-screen">
-    <!-- Left Light Enterprise Sidebar (QAX X-WING style: White + #2563EB Active Pill) -->
-    <aside id="dw-sidebar" class="w-64 shrink-0 dw-sidebar-light flex flex-col justify-between p-4">
+    <!-- Left Light Enterprise Sidebar (QAX X-WING style + Lucian #417 Collapsible Sticky Rail) -->
+    <aside id="dw-sidebar" class="w-56 xl:w-60 shrink-0 dw-sidebar-light flex flex-col justify-between p-3.5">
+      <button type="button" id="dw-rail-toggle-btn" class="dw-rail-toggle" onclick="DataWatch.toggleSidebarRail()" aria-label="Collapse or expand sidebar" title="Thu gọn / Mở rộng thanh bên (Sidebar Rail)">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg>
+      </button>
       <div>
         <!-- Logo & System Name -->
-        <a href="/overview" class="flex items-center gap-3 px-2 py-2.5 mb-5">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white font-extrabold text-base flex items-center justify-center shadow-md shadow-blue-500/25">
+        <a href="/overview" class="flex items-center gap-3 px-2 py-2.5 mb-5" title="DataWatch — Insider Risk DSS">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white font-extrabold text-base flex items-center justify-center shrink-0 shadow-md shadow-blue-500/25">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/>
             </svg>
           </div>
-          <div class="min-w-0">
+          <div class="min-w-0 dw-rail-label">
             <span class="font-extrabold text-[15px] tracking-tight text-slate-900 block truncate" data-i18n="brand.title">DataWatch</span>
             <span class="text-[11px] font-medium text-slate-400 block truncate" data-i18n="brand.subtitle">Insider Risk DSS</span>
           </div>
@@ -32,72 +38,72 @@
         <p class="dw-nav-group !mt-0" data-i18n="nav.section.main">Monitor &amp; analyze</p>
         <nav class="space-y-1">
           <!-- 1. Overview -->
-          <a href="/overview" class="dw-nav-link {% if active_nav == 'overview' %}active{% endif %}">
+          <a href="/overview" title="Overview" class="dw-nav-link {% if active_nav == 'overview' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-              <span data-i18n="nav.overview">Overview</span>
+              <span class="dw-rail-label" data-i18n="nav.overview">Overview</span>
             </span>
           </a>
           <!-- 2. Activity Monitoring -->
-          <a href="/logs" class="dw-nav-link {% if active_nav == 'logs' %}active{% endif %}">
+          <a href="/logs" title="Activity Monitoring" class="dw-nav-link {% if active_nav == 'logs' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
-              <span data-i18n="nav.logs">Activity Monitoring</span>
+              <span class="dw-rail-label" data-i18n="nav.logs">Activity Monitoring</span>
             </span>
           </a>
           <!-- 3. Anomaly Detection -->
-          <a href="/anomalies" class="dw-nav-link {% if active_nav == 'anomalies' %}active{% endif %}">
+          <a href="/anomalies" title="Anomaly Detection" class="dw-nav-link {% if active_nav == 'anomalies' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>
-              <span data-i18n="nav.anomalies">Anomaly Detection</span>
+              <span class="dw-rail-label" data-i18n="nav.anomalies">Anomaly Detection</span>
             </span>
           </a>
           <!-- 4. Risk Analysis -->
-          <a href="/risk-analysis" class="dw-nav-link {% if active_nav == 'risk_analysis' %}active{% endif %}">
+          <a href="/risk-analysis" title="Risk Analysis" class="dw-nav-link {% if active_nav == 'risk_analysis' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3v18M6 13v8M16 8v13M21 16v5"/></svg>
-              <span data-i18n="nav.risk_analysis">Risk Analysis</span>
+              <span class="dw-rail-label" data-i18n="nav.risk_analysis">Risk Analysis</span>
             </span>
           </a>
 
           <p class="dw-nav-group" data-i18n="nav.section.respond">Respond &amp; investigate</p>
           <!-- 5. Security Alerts -->
-          <a href="/alerts" class="dw-nav-link {% if active_nav == 'alerts' %}active{% endif %}">
+          <a href="/alerts" title="Security Alerts" aria-label="Security Alerts" class="dw-nav-link {% if active_nav == 'alerts' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-              <span data-i18n="nav.alerts">Security Alerts</span>
+              <span class="dw-rail-label" data-i18n="nav.alerts">Security Alerts</span>
             </span>
             <span id="nav-alert-badge" class="hidden px-1.5 min-w-[20px] text-center text-[11px] font-bold rounded-full bg-red-500 text-white"></span>
           </a>
           <!-- 6. Incident Investigation (Cases + Timeline) -->
-          <a href="/cases" class="dw-nav-link {% if active_nav == 'cases' or active_nav == 'timeline' %}active{% endif %}">
+          <a href="/cases" title="Incident Investigation" class="dw-nav-link {% if active_nav == 'cases' or active_nav == 'timeline' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
-              <span data-i18n="nav.cases">Incident Investigation</span>
+              <span class="dw-rail-label" data-i18n="nav.cases">Incident Investigation</span>
             </span>
           </a>
 
           <p class="dw-nav-group" data-i18n="nav.section.manage">Administration</p>
           <!-- 7. Monitored User Management -->
-          <a href="/monitored-users" class="dw-nav-link {% if active_nav == 'monitored_users' %}active{% endif %}">
+          <a href="/monitored-users" title="User Management" class="dw-nav-link {% if active_nav == 'monitored_users' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
-              <span data-i18n="nav.monitored_users">User Management</span>
+              <span class="dw-rail-label" data-i18n="nav.monitored_users">User Management</span>
             </span>
           </a>
           <!-- 8. Reports & Audit Trail -->
-          <a href="/reports" class="dw-nav-link {% if active_nav == 'reports' or active_nav == 'audit' %}active{% endif %}">
+          <a href="/reports" title="Reports" class="dw-nav-link {% if active_nav == 'reports' or active_nav == 'audit' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-3M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-              <span data-i18n="nav.reports">Reports</span>
+              <span class="dw-rail-label" data-i18n="nav.reports">Reports</span>
             </span>
           </a>
           <!-- 9. System Settings & Model Lab -->
           {% if perms.can_view_admin_panel %}
-          <a href="/admin-panel" class="dw-nav-link {% if active_nav == 'admin_panel' %}active{% endif %}">
+          <a href="/admin-panel" title="Settings" class="dw-nav-link {% if active_nav == 'admin_panel' %}active{% endif %}">
             <span class="flex items-center gap-2.5">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-              <span data-i18n="nav.admin_panel">Settings</span>
+              <span class="dw-rail-label" data-i18n="nav.admin_panel">Settings</span>
             </span>
           </a>
           {% endif %}
@@ -107,23 +113,25 @@
       <!-- Sidebar Footer: Light Card with Avatar, Role & Sign out -->
       <div class="pt-4 border-t border-slate-100 space-y-3">
         {% if request.user.is_authenticated %}
-        <div class="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E6ECF5]">
-          <a href="/profile" class="flex items-center gap-2.5 group">
+        <div class="dw-rail-profile-card p-3 rounded-2xl bg-[#F8FAFC] border border-[#E6ECF5]">
+          <a href="/profile" class="flex items-center gap-2.5 group" title="{{ profile.display_name|default:request.user.username }}">
             <div class="w-9 h-9 rounded-full bg-gradient-to-br from-[#2563EB] to-[#6366F1] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-sm">
               {{ user_initials }}
             </div>
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 dw-rail-label">
               <p class="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600">{{ profile.display_name|default:request.user.username }}</p>
               <p class="text-[11px] text-slate-500 truncate">{{ role_label }}</p>
             </div>
           </a>
-          <a href="/logout" onclick="localStorage.removeItem('dw_jwt_token');"
-            class="mt-2.5 block w-full text-center py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 hover:text-slate-900 transition"
-            data-i18n="nav.signout">Sign out</a>
+          <a href="/logout" onclick="localStorage.removeItem('dw_jwt_token');" title="Sign out"
+            class="mt-2.5 flex items-center justify-center gap-1.5 w-full text-center py-1.5 px-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 hover:text-slate-900 transition">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h5a2 2 0 012 2v1"/></svg>
+            <span class="dw-rail-signout-txt" data-i18n="nav.signout">Sign out</span>
+          </a>
         </div>
         {% endif %}
-        <div class="text-[11px] text-slate-400 px-1.5">
-          <p class="font-semibold text-slate-600">PostgreSQL 17 &bull; PostGIS 3.7</p>
+        <div class="dw-rail-footer-meta text-[11px] text-slate-400 px-1.5">
+          <p class="font-semibold text-slate-600">PostgreSQL 18 &bull; PostGIS 3.6</p>
           <p>Offline / Sandbox &bull; Synthetic Data</p>
         </div>
       </div>
@@ -151,15 +159,26 @@
             </div>
           </div>
 
-          <!-- Right: Global Search + VN/US Flag Toggle + Notification Bell + Date + User Avatar -->
+          <!-- Right: Command K Search (#471/#046) + Guided Tour (#197) + Theme + Lang + Bell + Date + Avatar -->
           <div class="flex flex-wrap items-center gap-2.5">
-            <!-- Global Search (QAX pill style) -->
-            <form onsubmit="DataWatch.handleGlobalSearch(event)" class="relative hidden md:block w-60 xl:w-64">
-              <input id="hdr-global-search" type="text" data-i18n-placeholder="hdr.search"
-                placeholder="Search U-015, EV-210, IP..."
-                class="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F4F7FB] border border-[#E6ECF5] rounded-full focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400" />
-              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
-            </form>
+            <!-- Lucian #471 Command K 3D Keycap Trigger -->
+            <button id="dw-cmdk-trigger" type="button" onclick="DataWatch.openCommandPalette()" class="dw-cmdk-btn hidden md:inline-flex" aria-label="Open Command Palette (Ctrl+K)">
+              <svg class="dw-cmdk-ic" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+              <span class="dw-cmdk-label" data-i18n="hdr.search">Search U-015, EV-210, IP...</span>
+              <span class="dw-cmdk-keys" aria-hidden="true">
+                <kbd id="dw-key-mod" class="dw-keycap is-wide"><span>Ctrl</span></kbd>
+                <kbd id="dw-key-k" class="dw-keycap"><span>K</span></kbd>
+              </span>
+            </button>
+
+            <!-- Lucian #197 Quick Guided Tour Trigger -->
+            <button id="hdr-tour-btn" type="button" onclick="DataWatch.startTour()" title="Hướng dẫn nhanh / Quick Interactive Tour" aria-label="Start Guided Tour"
+              class="p-2 rounded-full bg-[#F4F7FB] border border-[#E6ECF5] text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 9.5a2.5 2.5 0 114.2 1.8c-.9.7-1.7 1.2-1.7 2.4m0 3h.01"/>
+              </svg>
+            </button>
 
             <!-- HORIZONTAL CIRCULAR LIGHT / DARK MODE TOGGLE BUTTON (Right next to Language Toggle) -->
             <button type="button" onclick="DataWatch.toggleTheme(event)" title="Chế độ Sáng / Tối — Light / Dark Mode"
@@ -250,7 +269,11 @@
         <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-2 text-slate-500">
             <span class="px-2.5 py-0.5 text-[11px] font-bold tracking-wide bg-blue-50 text-blue-700 border border-blue-200 rounded-full">ILLUSTRATIVE DATA</span>
-            <span>Run ID: <strong id="hdr-run-id" class="text-slate-800 font-mono">{{ state.current_run_id }}</strong></span>
+            <span class="inline-flex items-center gap-1">Run ID: <strong id="hdr-run-id" class="text-slate-800 font-mono">{{ state.current_run_id }}</strong>
+              <button type="button" onclick="DataWatch.copyText(document.getElementById('hdr-run-id').textContent.trim(), this)" class="dw-copy-btn" title="Copy Run ID" aria-label="Copy Run ID">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+              </button>
+            </span>
             <span class="text-slate-300">&bull;</span>
             <span>Model: <strong id="hdr-model-version" class="text-slate-800 font-mono">{{ state.model_version }}</strong></span>
             <span id="hdr-live" class="dw-live text-[11px]" data-state="on"><i></i><span data-live-text>Live</span></span>
@@ -285,7 +308,7 @@
       </header>
 
       <!-- Main Page Body -->
-      <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+      <main class="flex-1 p-3.5 sm:p-5 pb-16 max-w-[1600px] w-full mx-auto">
         {% block content %}{% endblock %}
       </main>
     </div>
@@ -313,11 +336,59 @@
     </div>
   </div>
 
-  <!-- Global Toast Container -->
-  <div id="dw-toast-container"></div>
+  <!-- Lucian #046/#429 Global Command Palette (Ctrl+K / ⌘K) -->
+  <div id="dw-cmd-backdrop" class="dw-cmd-backdrop" onclick="if (event.target === this) DataWatch.closeCommandPalette()" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="dw-cmd-dialog">
+      <form onsubmit="DataWatch.submitCommandPalette(event)" class="flex items-center gap-2.5 px-4 py-3 border-b border-slate-100">
+        <svg class="w-4 h-4 text-[#2563EB] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+        <input id="hdr-global-search" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="hdr.search"
+          placeholder="Search U-015, EV-210, IP, page or action..."
+          class="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none !border-0 !shadow-none !p-0" />
+        <kbd class="px-1.5 py-0.5 text-[10px] font-mono font-bold text-slate-400 bg-slate-100 border border-slate-200 rounded">ESC</kbd>
+      </form>
+      <div id="dw-cmd-list" class="max-h-80 overflow-y-auto p-2 space-y-0.5"></div>
+      <div class="px-4 py-2 bg-[#F8FAFC] border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+        <span id="dw-cmd-hint"><strong class="font-mono text-slate-600">↑↓</strong> Navigate &bull; <strong class="font-mono text-slate-600">↵</strong> Open</span>
+        <span id="dw-cmd-brand">DataWatch Command Palette</span>
+      </div>
+    </div>
+  </div>
 
-  <script src="{% static 'dashboard/i18n.js' %}?v=6"></script>
-  <script src="{% static 'dashboard/app.js' %}?v=6"></script>
+  <!-- Lucian #450 Floating Back-to-Top Progress Ring -->
+  <button id="dw-btt-btn" type="button" onclick="DataWatch.scrollToTop()" class="dw-btt" aria-label="Back to top" title="Lên đầu trang / Back to top">
+    <svg class="dw-btt-ring" viewBox="0 0 44 44" aria-hidden="true">
+      <circle class="tr" cx="22" cy="22" r="19.5"/>
+      <circle class="pr" cx="22" cy="22" r="19.5"/>
+    </svg>
+    <svg class="dw-btt-arrow" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 14.5V4M4.5 8 9 3.5 13.5 8"/></svg>
+  </button>
+
+  <!-- Lucian #197 Guided Spotlight Onboarding Tour -->
+  <div id="dw-tour-root" class="dw-tour-root" role="dialog" aria-modal="true" aria-label="DataWatch Guided Tour">
+    <svg id="dw-tour-svg" class="dw-tour-svg" aria-hidden="true"><path id="dw-tour-path" fill-rule="evenodd"/></svg>
+    <div id="dw-tour-ring" class="dw-tour-ring" aria-hidden="true"></div>
+    <div id="dw-tour-tip" class="dw-tour-tip">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <span id="dw-tour-step-lbl" class="text-[11px] font-extrabold text-[#2563EB] tracking-wide">1 / 5</span>
+        <button type="button" onclick="DataWatch.endTour()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-700" id="dw-tour-skip">Skip</button>
+      </div>
+      <h4 id="dw-tour-title" class="text-sm font-extrabold text-slate-900"></h4>
+      <p id="dw-tour-desc" class="text-xs text-slate-500 mt-1 leading-relaxed"></p>
+      <div class="mt-4 flex items-center justify-between gap-2">
+        <span id="dw-tour-dots" class="dw-tour-dots" aria-hidden="true"></span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="dw-tour-prev" onclick="DataWatch.stepTour(-1)" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">Back</button>
+          <button type="button" id="dw-tour-next" onclick="DataWatch.stepTour(1)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] text-white hover:bg-blue-700">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Toast Container -->
+  <div id="dw-toast-container" aria-live="polite" aria-label="Notifications"></div>
+
+  <script src="{% static 'dashboard/i18n.js' %}?v=9"></script>
+  <script src="{% static 'dashboard/app.js' %}?v=9"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

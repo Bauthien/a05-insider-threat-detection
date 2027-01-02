@@ -9,7 +9,7 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0"/></svg>
       </span>
     </div>
-    <p id="al-kpi-all" class="text-3xl font-extrabold text-slate-900 mt-2 font-mono">0</p>
+    <p id="al-kpi-all" class="text-3xl font-extrabold text-slate-900 mt-2 font-mono">&mdash;</p>
   </button>
 
   <button type="button" onclick="setAlertTab('Pending')" class="dw-card dw-card-link p-4">
@@ -19,7 +19,7 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
       </span>
     </div>
-    <p id="al-kpi-new" class="text-3xl font-extrabold text-[#DC2626] mt-2 font-mono">0</p>
+    <p id="al-kpi-new" class="text-3xl font-extrabold text-[#DC2626] mt-2 font-mono">&mdash;</p>
   </button>
 
   <button type="button" onclick="setAlertTab('Verifying')" class="dw-card dw-card-link p-4">
@@ -29,7 +29,7 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
       </span>
     </div>
-    <p id="al-kpi-verifying" class="text-3xl font-extrabold text-[#D97706] mt-2 font-mono">0</p>
+    <p id="al-kpi-verifying" class="text-3xl font-extrabold text-[#D97706] mt-2 font-mono">&mdash;</p>
   </button>
 
   <button type="button" onclick="setAlertTab('Closed')" class="dw-card dw-card-link p-4">
@@ -39,7 +39,7 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
       </span>
     </div>
-    <p id="al-kpi-closed" class="text-3xl font-extrabold text-[#16A34A] mt-2 font-mono">0</p>
+    <p id="al-kpi-closed" class="text-3xl font-extrabold text-[#16A34A] mt-2 font-mono">&mdash;</p>
   </button>
 </section>
 
@@ -78,28 +78,57 @@
     <table class="w-full text-xs text-left">
       <thead class="font-semibold uppercase text-slate-400 bg-[#F8FAFC] border-b border-slate-100">
         <tr>
-          <th class="py-3 px-3.5 whitespace-nowrap">Alert ID</th>
-          <th class="py-3 px-2.5 whitespace-nowrap" data-i18n="common.user_id">User ID</th>
-          <th class="py-3 px-2.5 whitespace-nowrap">Alert Type</th>
-          <th class="py-3 px-2.5 whitespace-nowrap" data-i18n="common.score">Risk Score</th>
-          <th class="py-3 px-2.5 whitespace-nowrap" data-i18n="common.severity">Severity</th>
-          <th class="py-3 px-2.5 whitespace-nowrap" data-i18n="common.assignee">Assignee</th>
-          <th class="py-3 px-2.5 whitespace-nowrap" data-i18n="common.status">Status</th>
-          <th class="py-3 px-3.5 text-right whitespace-nowrap" data-i18n="common.action">Actions</th>
+          <th class="py-2.5 px-2 whitespace-nowrap">Alert ID</th>
+          <th class="py-2.5 px-1.5 whitespace-nowrap" data-i18n="common.user_id">Account</th>
+          <th class="py-2.5 px-1.5 whitespace-nowrap">Alert Type</th>
+          <th class="py-2.5 px-1.5 whitespace-nowrap" data-i18n="common.score">Risk</th>
+          <th class="py-2.5 px-1.5 whitespace-nowrap" data-i18n="common.assignee">Assignee</th>
+          <th class="py-2.5 px-1.5 whitespace-nowrap" data-i18n="common.status">Status</th>
+          <th class="py-2.5 px-2 text-right whitespace-nowrap" data-i18n="common.action">Actions</th>
         </tr>
       </thead>
       <tbody id="alerts-tbody" class="divide-y divide-slate-100"></tbody>
     </table>
   </div>
 </section>
+
+<!-- Lucian #273 Quick-Peek Alert Side Drawer (supports J / K / Esc keyboard navigation) -->
+<div id="al-peek-backdrop" class="dw-drawer-backdrop" onclick="if (event.target === this) closeAlertPeek()" role="dialog" aria-modal="true" aria-label="Alert Quick Peek">
+  <div class="dw-drawer-panel flex flex-col justify-between">
+    <div>
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="al-peek-id" class="font-mono text-base font-extrabold text-slate-900">EV-000</span>
+          <button type="button" onclick="DataWatch.copyText(document.getElementById('al-peek-id').textContent.trim(), this)" class="dw-copy-btn" title="Copy Alert ID" aria-label="Copy Alert ID">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          </button>
+          <span id="al-peek-status"></span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="stepAlertPeek(-1)" class="px-2 py-1 text-xs font-mono font-bold rounded-lg bg-[#F4F7FB] border border-slate-200 text-slate-600 hover:bg-slate-100" title="Previous alert (K)">↑</button>
+          <button type="button" onclick="stepAlertPeek(1)" class="px-2 py-1 text-xs font-mono font-bold rounded-lg bg-[#F4F7FB] border border-slate-200 text-slate-600 hover:bg-slate-100" title="Next alert (J)">↓</button>
+          <button type="button" onclick="closeAlertPeek()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="al-peek-body" class="mt-4 space-y-4"></div>
+    </div>
+
+    <div class="pt-4 mt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+      <span id="al-peek-kbd-hint" class="text-[11px] text-slate-400 font-mono">J / K: Next / Prev &bull; ESC: Close</span>
+      <div id="al-peek-actions" class="flex flex-wrap items-center gap-2"></div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
-<script id="alerts-handlers-json" type="application/json">[{% for h in handlers %}"{{ h }}"{% if not forloop.last %},{% endif %}{% endfor %}]</script>
 <script>
   const canDecide = "{{ perms.can_decide_review_monitor }}" === "True";
   const canClose = "{{ perms.can_close_case }}" === "True";
-  const availableHandlers = JSON.parse(document.getElementById('alerts-handlers-json').textContent || '[]');
+  const availableHandlers = JSON.parse('{{ handlers_json|escapejs }}' || '[]');
   const query = new URLSearchParams(window.location.search);
   let activeAlertTab = query.get('status') || 'All';
   let cachedAlerts = null;
@@ -120,55 +149,149 @@
     const res = await DataWatch.apiFetch('/api/cases?status=All');
     if (!res.ok) return;
     const all = res.data.cases || [];
-    document.getElementById('al-kpi-all').textContent = all.length;
-    document.getElementById('al-kpi-new').textContent = all.filter((a) => a.case_status === 'Pending').length;
-    document.getElementById('al-kpi-verifying').textContent = all.filter((a) => ['In Review', 'Monitoring', 'Escalated'].includes(a.case_status)).length;
-    document.getElementById('al-kpi-closed').textContent = all.filter((a) => a.case_status === 'Closed').length;
+    DataWatch.animateNumber(document.getElementById('al-kpi-all'), all.length);
+    DataWatch.animateNumber(document.getElementById('al-kpi-new'), all.filter((a) => a.case_status === 'Pending').length);
+    DataWatch.animateNumber(document.getElementById('al-kpi-verifying'), all.filter((a) => ['In Review', 'Monitoring', 'Escalated'].includes(a.case_status)).length);
+    DataWatch.animateNumber(document.getElementById('al-kpi-closed'), all.filter((a) => a.case_status === 'Closed').length);
   }
+
+  let peekEventId = null;
+
+  function openAlertPeek(eventId) {
+    const items = (cachedAlerts && cachedAlerts.cases) || [];
+    const item = items.find((c) => c.event_id === eventId);
+    if (!item) return;
+    peekEventId = eventId;
+    document.querySelectorAll('#alerts-tbody tr[data-alert-id]').forEach((r) => {
+      r.classList.toggle('dw-row-active', r.dataset.alertId === eventId);
+    });
+    const vi = DataWatch.getLang() === 'vi';
+    const kbdHint = document.getElementById('al-peek-kbd-hint');
+    if (kbdHint) {
+      kbdHint.textContent = vi ? 'J / K: Kế tiếp / Trước • ESC: Đóng' : 'J / K: Next / Prev • ESC: Close';
+    }
+    document.getElementById('al-peek-id').textContent = item.event_id;
+    document.getElementById('al-peek-status').innerHTML = DataWatch.caseStatusBadgeHtml(item.case_status);
+    const reasons = Array.isArray(item.top_reasons) ? item.top_reasons : [];
+    document.getElementById('al-peek-body').innerHTML = `
+      <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E6ECF5] text-center">
+        ${DataWatch.gaugeHtml(item.score, item.risk)}
+        <div class="mt-2">${DataWatch.riskBadgeHtml(item.risk)}</div>
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E6ECF5]">
+          <p class="text-[11px] text-slate-400 font-semibold">${vi ? 'Tài khoản' : 'Account'}</p>
+          <p class="font-mono font-bold text-slate-900 mt-0.5">${DataWatch.escapeHtml(item.user_id)}</p>
+          <p class="text-[11px] text-slate-500">${DataWatch.escapeHtml(DataWatch.phrase(item.department))}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E6ECF5]">
+          <p class="text-[11px] text-slate-400 font-semibold">${vi ? 'Thời điểm & Loại' : 'Occurred & Channel'}</p>
+          <p class="font-mono font-bold text-slate-900 mt-0.5">${DataWatch.escapeHtml(item.occurred_at)}</p>
+          <div class="mt-1">${DataWatch.logTypeBadgeHtml(item.primary_log_type || 'Logon')}</div>
+        </div>
+      </div>
+      <div>
+        <p class="text-xs font-bold text-slate-700 mb-1.5">${vi ? 'Mẫu bất thường' : 'Anomaly Pattern'}</p>
+        <p class="text-xs text-slate-600 p-3 rounded-xl bg-[#F8FAFC] border border-[#E6ECF5] leading-relaxed">${DataWatch.escapeHtml(DataWatch.term(item.anomaly_pattern_label))}</p>
+      </div>
+      ${reasons.length ? `
+      <div>
+        <p class="text-xs font-bold text-slate-700 mb-1.5">${vi ? 'Tín hiệu giải thích chính' : 'Top Explainable Signals'}</p>
+        <ul class="space-y-1.5">${reasons.slice(0, 4).map((r) => `
+          <li class="text-xs p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E6ECF5] flex items-center justify-between gap-2">
+            <span class="text-slate-700">${DataWatch.escapeHtml(DataWatch.phrase(r.label || r.reason || String(r)))}</span>
+            ${r.contribution ? `<span class="font-mono font-bold text-[#2563EB] shrink-0">+${r.contribution}</span>` : ''}
+          </li>`).join('')}
+        </ul>
+      </div>` : ''}
+    `;
+
+    document.getElementById('al-peek-actions').innerHTML = `
+      <a href="/cases?event_id=${encodeURIComponent(item.event_id)}" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#F4F7FB] border border-slate-200 text-slate-700 hover:bg-slate-100">${vi ? 'Mở hồ sơ đầy đủ →' : 'Full Investigation →'}</a>
+      ${canDecide ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(item.event_id)}','open_review','${vi ? `Chuyển ${DataWatch.escapeHtml(item.event_id)} sang Đang xác minh` : `Move ${DataWatch.escapeHtml(item.event_id)} to Verifying`}')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] text-white hover:bg-blue-700">${DataWatch.escapeHtml(DataWatch.phrase('Verify'))}</button>` : ''}
+      ${canClose ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(item.event_id)}','close_case','${vi ? `Đánh dấu ${DataWatch.escapeHtml(item.event_id)} là Đã xử lý` : `Mark ${DataWatch.escapeHtml(item.event_id)} as Resolved`}')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">${DataWatch.escapeHtml(DataWatch.phrase('Resolve'))}</button>` : ''}
+    `;
+    document.getElementById('al-peek-backdrop')?.classList.add('open');
+    DataWatch.updateBackToTop();
+  }
+
+  function closeAlertPeek() {
+    peekEventId = null;
+    document.getElementById('al-peek-backdrop')?.classList.remove('open');
+    document.querySelectorAll('#alerts-tbody tr.dw-row-active').forEach((r) => r.classList.remove('dw-row-active'));
+    DataWatch.updateBackToTop();
+  }
+
+  function stepAlertPeek(delta) {
+    const items = (cachedAlerts && cachedAlerts.cases) || [];
+    if (!items.length || !peekEventId) return;
+    const idx = items.findIndex((c) => c.event_id === peekEventId);
+    if (idx < 0) return;
+    const nextIdx = (idx + delta + items.length) % items.length;
+    openAlertPeek(items[nextIdx].event_id);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (!peekEventId) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === 'Escape') { closeAlertPeek(); return; }
+    if (e.key === 'j' || e.key === 'J' || e.key === 'ArrowDown') { e.preventDefault(); stepAlertPeek(1); }
+    if (e.key === 'k' || e.key === 'K' || e.key === 'ArrowUp') { e.preventDefault(); stepAlertPeek(-1); }
+  });
 
   function renderAlerts(d) {
     cachedAlerts = d;
     const tbody = document.getElementById('alerts-tbody');
     const items = d.cases || [];
     if (!items.length) {
-      tbody.innerHTML = DataWatch.emptyRowHtml(8);
+      tbody.innerHTML = DataWatch.emptyRowHtml(7);
       return;
     }
 
     tbody.innerHTML = items.map((a) => {
       const assigneeCell = canDecide
-        ? `<select onchange="assignAlertHandler('${DataWatch.escapeHtml(a.event_id)}', this.value)" class="max-w-[116px] text-xs border border-[#DCE5F2] rounded-lg px-2 py-1 bg-[#F8FAFC] hover:bg-white truncate">
+        ? `<select onchange="assignAlertHandler('${DataWatch.escapeHtml(a.event_id)}', this.value)" class="max-w-[96px] text-[11px] border border-[#DCE5F2] rounded-lg px-1.5 py-1 bg-[#F8FAFC] hover:bg-white truncate">
             <option value="">${DataWatch.escapeHtml(DataWatch.term(a.assigned_to))}</option>
             ${availableHandlers.map((h) => `<option value="${h}" ${a.assigned_to === h ? 'selected' : ''}>@${h}</option>`).join('')}
           </select>`
-        : `<span class="text-slate-600">${DataWatch.escapeHtml(DataWatch.term(a.assigned_to))}</span>`;
+        : `<span class="text-slate-600 text-[11px] truncate block max-w-[92px]">${DataWatch.escapeHtml(DataWatch.term(a.assigned_to))}</span>`;
 
       const vi = DataWatch.getLang() === 'vi';
       const actionBtns = `
         <div class="inline-flex items-center gap-1">
-          <a href="/cases?event_id=${encodeURIComponent(a.event_id)}" class="px-2 py-1 text-[11px] rounded-lg bg-[#F4F7FB] border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100">${DataWatch.escapeHtml(DataWatch.phrase('Detail'))}</a>
-          ${canDecide ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(a.event_id)}','open_review','${vi ? `Chuyển ${DataWatch.escapeHtml(a.event_id)} sang Đang xác minh` : `Move ${DataWatch.escapeHtml(a.event_id)} to Verifying`}')" class="px-2 py-1 text-[11px] rounded-lg bg-blue-50 text-[#2563EB] font-semibold hover:bg-blue-100">${DataWatch.escapeHtml(DataWatch.phrase('Verify'))}</button>` : ''}
-          ${canClose ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(a.event_id)}','close_case','${vi ? `Đánh dấu ${DataWatch.escapeHtml(a.event_id)} là Đã xử lý` : `Mark ${DataWatch.escapeHtml(a.event_id)} as Resolved`}')" class="px-2 py-1 text-[11px] rounded-lg bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-100">${DataWatch.escapeHtml(DataWatch.phrase('Resolve'))}</button>` : ''}
-          ${canDecide ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(a.event_id)}','dismiss_alert','${vi ? `Loại bỏ ${DataWatch.escapeHtml(a.event_id)} (Cảnh báo sai)` : `Dismiss ${DataWatch.escapeHtml(a.event_id)} as Invalid / False Positive`}')" class="px-2 py-1 text-[11px] rounded-lg bg-amber-50 text-amber-800 font-semibold hover:bg-amber-100">${DataWatch.escapeHtml(DataWatch.phrase('Dismiss'))}</button>` : ''}
+          <button type="button" onclick="openAlertPeek('${DataWatch.escapeHtml(a.event_id)}')" title="${vi ? 'Xem nhanh' : 'Quick Peek'}" class="px-2 py-1 text-[11px] rounded-lg bg-[#EFF6FF] border border-blue-200 text-[#2563EB] font-semibold hover:bg-blue-100">${vi ? 'Xem' : 'Peek'}</button>
+          <a href="/cases?event_id=${encodeURIComponent(a.event_id)}" class="px-2 py-1 text-[11px] rounded-lg bg-[#F4F7FB] border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100">${vi ? 'Hồ sơ' : 'Detail'}</a>
+          ${canDecide ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(a.event_id)}','open_review','${vi ? `Chuyển ${DataWatch.escapeHtml(a.event_id)} sang Đang xác minh` : `Move ${DataWatch.escapeHtml(a.event_id)} to Verifying`}')" class="px-1.5 py-1 text-[11px] rounded-lg bg-blue-50 text-[#2563EB] font-semibold hover:bg-blue-100">${DataWatch.escapeHtml(DataWatch.phrase('Verify'))}</button>` : ''}
+          ${canClose ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(a.event_id)}','close_case','${vi ? `Đánh dấu ${DataWatch.escapeHtml(a.event_id)} là Đã xử lý` : `Mark ${DataWatch.escapeHtml(a.event_id)} as Resolved`}')" class="px-1.5 py-1 text-[11px] rounded-lg bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-100">${DataWatch.escapeHtml(DataWatch.phrase('Resolve'))}</button>` : ''}
+          ${canDecide ? `<button type="button" onclick="promptAlertDecision('${DataWatch.escapeHtml(a.event_id)}','dismiss_alert','${vi ? `Loại bỏ ${DataWatch.escapeHtml(a.event_id)} (Cảnh báo sai)` : `Dismiss ${DataWatch.escapeHtml(a.event_id)} as Invalid / False Positive`}')" class="px-1.5 py-1 text-[11px] rounded-lg bg-amber-50 text-amber-800 font-semibold hover:bg-amber-100">${DataWatch.escapeHtml(DataWatch.phrase('Dismiss'))}</button>` : ''}
         </div>
       `;
 
       return `
-        <tr class="hover:bg-[#F8FAFC] transition">
-          <td class="py-3 px-3.5 whitespace-nowrap">
-            <div class="font-mono font-bold text-slate-900">${DataWatch.escapeHtml(a.event_id)}</div>
+        <tr data-alert-id="${DataWatch.escapeHtml(a.event_id)}" class="hover:bg-[#F8FAFC] transition ${peekEventId === a.event_id ? 'dw-row-active' : ''}">
+          <td class="py-2.5 px-2 whitespace-nowrap">
+            <div class="inline-flex items-center gap-0.5 font-mono font-bold text-slate-900">
+              <button type="button" onclick="openAlertPeek('${DataWatch.escapeHtml(a.event_id)}')" class="hover:text-[#2563EB] hover:underline">${DataWatch.escapeHtml(a.event_id)}</button>
+              <button type="button" onclick="DataWatch.copyText('${DataWatch.escapeHtml(a.event_id)}', this)" class="dw-copy-btn" title="Copy Alert ID" aria-label="Copy Alert ID">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+              </button>
+            </div>
             <div class="font-mono text-[10px] text-slate-400 mt-0.5" title="${DataWatch.escapeHtml(a.occurred_at)}">${DataWatch.escapeHtml(a.occurred_at.slice(5, 16))}</div>
           </td>
-          <td class="py-3 px-2.5 whitespace-nowrap">
+          <td class="py-2.5 px-1.5 whitespace-nowrap">
             <span class="font-mono font-bold text-slate-900">${DataWatch.escapeHtml(a.user_id)}</span>
-            <span class="text-[11px] text-slate-400 block">${DataWatch.escapeHtml(DataWatch.phrase(a.department))}</span>
+            <span class="text-[10.5px] text-slate-400 block">${DataWatch.escapeHtml(DataWatch.phrase(a.department))}</span>
           </td>
-          <td class="py-3 px-2.5 font-medium text-slate-700 max-w-[155px] truncate" title="${DataWatch.escapeHtml(DataWatch.term(a.anomaly_pattern_label))}">${DataWatch.escapeHtml(DataWatch.term(a.anomaly_pattern_label))}</td>
-          <td class="py-3 px-2.5">${DataWatch.scoreBarHtml(a.score, a.risk)}</td>
-          <td class="py-3 px-2.5">${DataWatch.riskBadgeHtml(a.risk)}</td>
-          <td class="py-3 px-2.5">${assigneeCell}</td>
-          <td class="py-3 px-2.5">${DataWatch.caseStatusBadgeHtml(a.case_status)}</td>
-          <td class="py-3 px-3.5 text-right whitespace-nowrap">${actionBtns}</td>
+          <td class="py-2.5 px-1.5 font-medium text-slate-700 max-w-[110px] truncate" title="${DataWatch.escapeHtml(DataWatch.term(a.anomaly_pattern_label))}">${DataWatch.escapeHtml(DataWatch.term(a.anomaly_pattern_label))}</td>
+          <td class="py-2.5 px-1.5 whitespace-nowrap">
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono font-extrabold text-slate-900">${a.score}</span>
+              ${DataWatch.riskBadgeHtml(a.risk, false)}
+            </div>
+          </td>
+          <td class="py-2.5 px-1.5">${assigneeCell}</td>
+          <td class="py-2.5 px-1.5">${DataWatch.caseStatusBadgeHtml(a.case_status)}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">${actionBtns}</td>
         </tr>
       `;
     }).join('');
@@ -176,7 +299,7 @@
 
   async function loadAlerts() {
     const tbody = document.getElementById('alerts-tbody');
-    if (!cachedAlerts) tbody.innerHTML = DataWatch.loadingRowHtml(8);
+    if (!cachedAlerts) tbody.innerHTML = DataWatch.loadingRowHtml(7);
     const p = new URLSearchParams({
       status: activeAlertTab,
       risk: document.getElementById('al-tier').value,
@@ -184,7 +307,7 @@
     });
     const res = await DataWatch.apiFetch(`/api/cases?${p.toString()}`);
     if (!res.ok) {
-      tbody.innerHTML = DataWatch.errorRowHtml(8, res.data.error, 'loadAlerts()');
+      tbody.innerHTML = DataWatch.errorRowHtml(7, res.data.error, 'loadAlerts()');
       return;
     }
     renderAlerts(res.data);
@@ -230,7 +353,10 @@
   }
 
   window.onDataWatchStateChanged = () => loadAlerts();
-  window.onLanguageChanged = () => { if (cachedAlerts) renderAlerts(cachedAlerts); };
+  window.onLanguageChanged = () => {
+    if (cachedAlerts) renderAlerts(cachedAlerts);
+    if (peekEventId) openAlertPeek(peekEventId);
+  };
   if (query.get('risk')) document.getElementById('al-tier').value = query.get('risk');
   highlightAlertTabs();
   loadAlerts();

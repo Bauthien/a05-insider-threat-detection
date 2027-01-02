@@ -1,13 +1,20 @@
 import csv
 import io
 import json
+import re
+import secrets
+from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import User
+from django.core.mail import EmailMultiAlternatives
 from django.core.paginator import Paginator
 from django.db import connection
 from django.db.models import Avg, Count, Max, Q
 from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -26,11 +33,11 @@ from .models import (
     FacilityZone,
     ModelMetric,
     MonitoredUser,
+    PasswordResetCode,
     RiskEvent,
     SimulationRun,
     SystemState,
     UserProfile,
-    Workstation,
 )
 from .services import (
     ANOMALY_PATTERN_LABELS,
@@ -165,9 +172,321 @@ def api_login(request):
 
 @csrf_exempt
 @require_POST
+def api_register(request):
+    ensure_seed_data()
+    data = _json_body(request)
+    username = (data.get('username') or '').strip()
+    display_name = (data.get('display_name') or '').strip()[:120]
+    email = (data.get('email') or '').strip().lower()
+    password = data.get('password') or ''
+    confirm_password = data.get('confirm_password') or ''
+
+    if not username or not password:
+        return JsonResponse({'error': 'Username and password are required.'}, status=400)
+    if not re.match(r'^[A-Za-z0-9._-]{3,32}$', username):
+        return JsonResponse(
+            {'error': 'Username must be 3–32 characters using only letters, numbers, ".", "_", or "-".'},
+            status=400,
+        )
+    if email and not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+        return JsonResponse({'error': 'Please enter a valid email address.'}, status=400)
+    if len(password) < 6:
+        return JsonResponse({'error': 'Password must be at least 6 characters.'}, status=400)
+    if confirm_password and password != confirm_password:
+        return JsonResponse({'error': 'Password and confirmation do not match.'}, status=400)
+    if User.objects.filter(username__iexact=username).exists():
+        return JsonResponse({'error': 'This username is already taken. Please choose another.'}, status=400)
+    if email and User.objects.filter(email__iexact=email).exists():
+        return JsonResponse({'error': 'An account with this email already exists.'}, status=400)
+
+    user = User.objects.create_user(username=username, email=email, password=password)
+    if display_name:
+        parts = display_name.split(None, 1)
+        user.first_name = parts[0][:30]
+        user.last_name = parts[1][:30] if len(parts) > 1 else ''
+        user.save(update_fields=['first_name', 'last_name'])
+
+    profile = UserProfile.objects.create(
+        user=user,
+        role=UserProfile.ROLE_VIEWER,
+        display_name=display_name or username,
+        department='Self-Registered',
+    )
+
+    state = SystemState.get_solo()
+    AuditLog.objects.create(
+        event_id='AUTH',
+        monitored_user_code='-',
+        reviewer=user,
+        reviewer_username=user.username,
+        reviewer_role=get_role_label(profile.role),
+        action='Account Registered',
+        reason_note=f"Self-registered portal account (default role: Viewer). Email: {email or 'n/a'}",
+        platform=AuditLog.PLATFORM_WEB,
+        run_id=state.current_run_id,
+        model_version=state.model_version,
+        handling_seconds=1,
+    )
+
+    login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    token = create_jwt_token(user)
+    perms = get_permissions_for_role(profile.role, state.admin_raw_log_restricted)
+
+    return JsonResponse({
+        'ok': True,
+        'token': token,
+        'token_type': 'Bearer',
+        'expires_in': 7200,
+        'user': {
+            'id': user.id,
+            'username': user.username,
+            'display_name': profile.display_name or user.username,
+            'email': user.email,
+            'role': profile.role,
+            'role_label': get_role_label(profile.role),
+            'department': profile.department,
+        },
+        'permissions': perms,
+        'redirect_url': '/overview',
+    }, status=201)
+
+
+@csrf_exempt
+@require_POST
 def api_logout(request):
     logout(request)
     return JsonResponse({'ok': True, 'redirect_url': '/login'})
+
+
+def _mask_email(email: str) -> str:
+    if '@' not in email:
+        return email
+    local, domain = email.split('@', 1)
+    if len(local) <= 2:
+        masked_local = local[0] + '*'
+    else:
+        masked_local = local[:2] + '*' * min(4, len(local) - 2)
+    return f'{masked_local}@{domain}'
+
+
+def _find_user_for_password_reset(identifier: str) -> User | None:
+    ident = (identifier or '').strip()
+    if not ident:
+        return None
+    if '@' in ident:
+        return User.objects.filter(email__iexact=ident).order_by('id').first()
+    user = User.objects.filter(username__iexact=ident).order_by('id').first()
+    if user and (user.email or '').strip():
+        return user
+    return None
+
+
+@csrf_exempt
+@require_POST
+def api_forgot_password_request(request):
+    ensure_seed_data()
+    data = _json_body(request)
+    identifier = (data.get('email') or data.get('identifier') or '').strip()
+    if not identifier:
+        return JsonResponse({'error': 'Please enter your registered email address.'}, status=400)
+
+    user = _find_user_for_password_reset(identifier)
+    if not user or not (user.email or '').strip():
+        return JsonResponse(
+            {'error': 'No account with a registered email matches that input.'},
+            status=404,
+        )
+
+    profile = get_user_profile(user)
+    if (profile and profile.is_locked) or not user.is_active:
+        return JsonResponse(
+            {'error': 'This portal account is currently locked by the System Administrator.'},
+            status=403,
+        )
+
+    target_email = user.email.strip().lower()
+    PasswordResetCode.objects.filter(user=user, is_used=False).update(is_used=True)
+
+    code = f'{secrets.randbelow(1000000):06d}'
+    expires_at = timezone.now() + timedelta(minutes=10)
+    PasswordResetCode.objects.create(
+        user=user,
+        email=target_email,
+        code_hash=make_password(code),
+        expires_at=expires_at,
+    )
+
+    display_name = (profile.display_name if profile and profile.display_name else user.username)
+    subject = f'[DataWatch] Mã xác nhận đặt lại mật khẩu: {code}'
+    plain_body = (
+        f'Xin chào {display_name} (@{user.username}),\n\n'
+        f'Mã xác nhận đặt lại mật khẩu DataWatch của bạn là: {code}\n'
+        f'Mã có hiệu lực trong 10 phút và chỉ sử dụng được một lần.\n\n'
+        f'Hello {display_name},\n'
+        f'Your DataWatch password reset verification code is: {code} (valid for 10 minutes).\n'
+        f'If you did not request this, please ignore this email.\n'
+    )
+    html_body = (
+        '<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;'
+        'background:#F8FAFC;border-radius:16px;border:1px solid #E2E8F0;color:#0F172A;">'
+        '<div style="font-weight:800;font-size:18px;color:#2563EB;margin-bottom:8px;">DataWatch Security</div>'
+        f'<p style="font-size:14px;margin:0 0 12px;">Xin chào <strong>{display_name}</strong> (@{user.username}),</p>'
+        '<p style="font-size:13px;color:#475569;margin:0 0 16px;">Sử dụng mã 6 số dưới đây để xác minh yêu cầu đặt lại mật khẩu của bạn (hiệu lực 10 phút):</p>'
+        f'<div style="font-size:32px;font-weight:800;letter-spacing:8px;text-align:center;padding:16px;border-radius:12px;'
+        f'background:#EFF6FF;border:1px solid #BFDBFE;color:#1D4ED8;margin:16px 0;">{code}</div>'
+        '<p style="font-size:12px;color:#64748B;margin:16px 0 0;">If you did not request a password reset, you can safely ignore this email.</p>'
+        '</div>'
+    )
+
+    smtp_configured = bool(getattr(settings, 'EMAIL_SMTP_CONFIGURED', False))
+    try:
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=plain_body,
+            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@datawatch.local'),
+            to=[target_email],
+        )
+        msg.attach_alternative(html_body, 'text/html')
+        msg.send(fail_silently=False)
+    except Exception as exc:
+        return JsonResponse(
+            {'error': f'Failed to send verification email via SMTP: {exc}'},
+            status=502,
+        )
+
+    state = SystemState.get_solo()
+    AuditLog.objects.create(
+        event_id='AUTH',
+        monitored_user_code='-',
+        reviewer=user,
+        reviewer_username=user.username,
+        reviewer_role=get_role_label(profile.role if profile else UserProfile.ROLE_VIEWER),
+        action='Password Reset Requested',
+        reason_note=f"Sent 6-digit OTP to {_mask_email(target_email)} ({'SMTP' if smtp_configured else 'Sandbox Console'}).",
+        platform=AuditLog.PLATFORM_WEB,
+        run_id=state.current_run_id,
+        model_version=state.model_version,
+        handling_seconds=1,
+    )
+
+    payload = {
+        'ok': True,
+        'email': target_email,
+        'masked_email': _mask_email(target_email),
+        'expires_in_minutes': 10,
+        'delivery_mode': 'smtp' if smtp_configured else 'sandbox',
+        'message': f'A 6-digit verification code has been sent to {_mask_email(target_email)}.',
+    }
+    if not smtp_configured and getattr(settings, 'DEBUG', False):
+        payload['sandbox_code'] = code
+    return JsonResponse(payload)
+
+
+def _validate_otp_record(identifier: str, raw_code: str) -> tuple[User | None, PasswordResetCode | None, JsonResponse | None]:
+    code = re.sub(r'\s+', '', (raw_code or '').strip())
+    if not re.match(r'^\d{6}$', code):
+        return None, None, JsonResponse({'error': 'Please enter the exact 6-digit verification code.'}, status=400)
+
+    user = _find_user_for_password_reset(identifier)
+    if not user:
+        return None, None, JsonResponse({'error': 'Invalid or expired verification code.'}, status=400)
+
+    reset_obj = PasswordResetCode.objects.filter(user=user, is_used=False).order_by('-created_at', '-id').first()
+    if not reset_obj:
+        return None, None, JsonResponse({'error': 'No active verification code found. Please request a new code.'}, status=400)
+
+    if reset_obj.expires_at < timezone.now():
+        reset_obj.is_used = True
+        reset_obj.save(update_fields=['is_used'])
+        return None, None, JsonResponse({'error': 'Verification code has expired. Please request a new code.'}, status=400)
+
+    if reset_obj.attempts >= 5:
+        reset_obj.is_used = True
+        reset_obj.save(update_fields=['is_used'])
+        return None, None, JsonResponse({'error': 'Too many invalid attempts. Please request a new code.'}, status=429)
+
+    if not check_password(code, reset_obj.code_hash):
+        reset_obj.attempts += 1
+        if reset_obj.attempts >= 5:
+            reset_obj.is_used = True
+            reset_obj.save(update_fields=['attempts', 'is_used'])
+            return None, None, JsonResponse({'error': 'Too many invalid attempts. Please request a new code.'}, status=429)
+        reset_obj.save(update_fields=['attempts'])
+        remaining = 5 - reset_obj.attempts
+        return None, None, JsonResponse(
+            {'error': f'Incorrect verification code ({remaining} attempt(s) remaining).'},
+            status=400,
+        )
+
+    return user, reset_obj, None
+
+
+@csrf_exempt
+@require_POST
+def api_forgot_password_verify(request):
+    data = _json_body(request)
+    identifier = (data.get('email') or data.get('identifier') or '').strip()
+    code = data.get('code') or ''
+    user, _, err = _validate_otp_record(identifier, code)
+    if err:
+        return err
+    return JsonResponse({
+        'ok': True,
+        'username': user.username,
+        'message': 'Verification code confirmed. You may now set a new password.',
+    })
+
+
+@csrf_exempt
+@require_POST
+def api_forgot_password_reset(request):
+    data = _json_body(request)
+    identifier = (data.get('email') or data.get('identifier') or '').strip()
+    code = data.get('code') or ''
+    new_password = data.get('new_password') or ''
+    confirm_password = data.get('confirm_password') or ''
+
+    if len(new_password) < 6:
+        return JsonResponse({'error': 'New password must be at least 6 characters.'}, status=400)
+    if new_password != confirm_password:
+        return JsonResponse({'error': 'New password and confirmation do not match.'}, status=400)
+
+    user, reset_obj, err = _validate_otp_record(identifier, code)
+    if err:
+        return err
+
+    profile = get_user_profile(user)
+    if (profile and profile.is_locked) or not user.is_active:
+        return JsonResponse(
+            {'error': 'This portal account is currently locked by the System Administrator.'},
+            status=403,
+        )
+
+    user.set_password(new_password)
+    user.save()
+    reset_obj.is_used = True
+    reset_obj.save(update_fields=['is_used'])
+
+    state = SystemState.get_solo()
+    AuditLog.objects.create(
+        event_id='AUTH',
+        monitored_user_code='-',
+        reviewer=user,
+        reviewer_username=user.username,
+        reviewer_role=get_role_label(profile.role if profile else UserProfile.ROLE_VIEWER),
+        action='Password Reset Completed',
+        reason_note=f'Password reset successfully via 6-digit email OTP ({_mask_email(reset_obj.email)}).',
+        platform=AuditLog.PLATFORM_WEB,
+        run_id=state.current_run_id,
+        model_version=state.model_version,
+        handling_seconds=1,
+    )
+
+    return JsonResponse({
+        'ok': True,
+        'message': 'Password reset successfully. You can now sign in with your new password.',
+        'redirect_url': '/login',
+    })
 
 
 @csrf_exempt

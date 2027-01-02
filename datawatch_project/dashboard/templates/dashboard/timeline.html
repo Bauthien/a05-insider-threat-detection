@@ -115,7 +115,7 @@
 
 {% block scripts %}
 <script>
-  let tlWindow = {{ state.window_days }};
+  let tlWindow = Number("{{ state.window_days }}");
   let tlUser = "{{ selected_user_id|escapejs }}";
 
   function highlightTlWindow() {
